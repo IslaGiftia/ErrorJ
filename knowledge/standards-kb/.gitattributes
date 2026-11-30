@@ -1,0 +1,12 @@
+* text=auto
+
+# Windows 启动脚本用 CRLF，macOS / Linux 脚本必须是 LF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+
+# 图片按二进制处理，避免换行符转换损坏文件
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.svg text

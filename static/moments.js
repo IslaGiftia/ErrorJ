@@ -846,6 +846,7 @@
 
   function buildMoment(moment) {
     var item = el("article", "mo-card mo-item " + (moment.can_save ? "can-save" : "no-save"));
+    item.classList.toggle("is-hidden", Boolean(moment.hidden));
     item.dataset.focusId = String(moment.id || "");
     var avatar = document.createElement("img");
     avatar.className = "mo-avatar";
@@ -858,6 +859,7 @@
     var head = el("div", "mo-item-head");
     head.appendChild(el("span", "mo-nick", "Error酱"));
     if (moment.pinned) head.appendChild(el("span", "mo-pin-badge", "置顶"));
+    if (moment.hidden) head.appendChild(el("span", "mo-hidden-badge", "已隐藏"));
     head.appendChild(timeNode("mo-time", moment.created_at));
     // 顺序和留言页保持一致：时间 -> 设备信息 -> IP 属地
     // （「·」由 .mo-device::before 提供，正好落在时间和设备之间）
@@ -892,6 +894,20 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pinned: !moment.pinned }),
       }).then(function () {
+        return loadMoments();
+      }).catch(function (err) {
+        toast(err.message);
+      });
+    }
+
+    function toggleHidden() {
+      api("/api/moments/" + moment.id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hidden: !moment.hidden }),
+      }).then(function () {
+        toast(moment.hidden ? "已展示" : "已隐藏");
+        if (window.ErrorSidebar) window.ErrorSidebar.refresh();
         return loadMoments();
       }).catch(function (err) {
         toast(err.message);
@@ -945,6 +961,10 @@
 
     if (moment.can_manage) {
       menuItems.push({ label: moment.pinned ? "取消置顶" : "置顶", onPick: togglePin });
+      menuItems.push({
+        label: moment.hidden ? "展示" : "隐藏",
+        onPick: toggleHidden,
+      });
       menuItems.push({ label: "编辑", onPick: startEdit });
       menuItems.push({ label: "删除", danger: true, hold: true, onPick: removeMoment });
     } else {

@@ -1,0 +1,176 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import app
+
+
+class MomentVisibilityTests(unittest.TestCase):
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self._db_patch = patch.object(
+            app, "DB_PATH", Path(self._temp.name) / "inventory.db"
+        )
+        self._db_patch.start()
+        app.RATE_LIMITS.clear()
+        app.init_db()
+        self.stamp = app.now_text()
+        self.moment_id = app.execute(
+            """INSERT INTO moments (content, kind, created_at)
+               VALUES (?, 'post', ?)""",
+            ("只让管理员看到的动态", self.stamp),
+        )
+        app.execute(
+            """INSERT INTO activity_log
+                   (created_at, actor_kind, action, target_type, target_id, summary)
+               VALUES (?, 'owner', 'moment_create', 'moment', ?, ?)""",
+            (self.stamp, self.moment_id, "发布动态"),
+        )
+        self.member_id = app.execute(
+            """INSERT INTO users
+                   (username, nickname, password_hash, status, role, created_at, updated_at)
+               VALUES ('member1', '成员一', 'hash', 'approved', 'member', ?, ?)""",
+            (self.stamp, self.stamp),
+        )
+        app.execute(
+            """INSERT INTO user_notifications
+                   (user_id, kind, module, target_id, actor, text, created_at)
+               VALUES (?, 'moment_new', 'moments', ?, '管理员', '更新了动态', ?)""",
+            (self.member_id, self.moment_id, self.stamp),
+        )
+
+    def tearDown(self):
+        self._db_patch.stop()
+        self._temp.cleanup()
+
+    def handler(self, kind="owner"):
+        handler = object.__new__(app.InventoryHandler)
+        handler.headers = {"User-Agent": "test", "Host": "example.test"}
+        handler.command = "PATCH"
+        handler.session_identity = lambda: {
+            "kind": kind,
+            "user_id": 0 if kind == "owner" else self.member_id,
+            "username": kind,
+            "nickname": kind,
+        }
+        handler.is_admin = lambda: kind in ("owner", "admin")
+        handler.client_ip = lambda: "127.0.0.1"
+        handler.log_activity = lambda *args, **kwargs: None
+        responses = []
+        handler.send_json = lambda status, payload: responses.append(
+            (status, payload)
+        )
+        return handler, responses
+
+    def get_moments(self, handler):
+        responses = []
+        handler.send_json = lambda status, payload: responses.append(
+            (status, payload)
+        )
+        handler.api_moments({})
+        return responses[-1][1]
+
+    def guest_handler(self):
+        handler = object.__new__(app.InventoryHandler)
+        handler.session_identity = lambda: None
+        handler.is_admin = lambda: False
+        return handler
+
+    def set_hidden(self, hidden):
+        handler, responses = self.handler()
+        with patch.object(app, "get_payload", return_value={"hidden": hidden}):
+            handler.api_moment_item(f"/api/moments/{self.moment_id}")
+        self.assertEqual(responses[-1][1]["hidden"], hidden)
+        return handler
+
+    def test_hidden_moment_is_admin_only_and_reappears_when_shown(self):
+        owner, _ = self.handler()
+        member, _ = self.handler("member")
+        self.assertIn(
+            self.moment_id,
+            {row["id"] for row in self.get_moments(owner)},
+        )
+
+        self.set_hidden(True)
+        self.assertNotIn(
+            self.moment_id,
+            {row["id"] for row in self.get_moments(member)},
+        )
+        owner_rows = self.get_moments(owner)
+        hidden_row = next(row for row in owner_rows if row["id"] == self.moment_id)
+        self.assertTrue(hidden_row["hidden"])
+        self.assertNotIn(
+            self.moment_id,
+            {row["id"] for row in self.get_moments(self.guest_handler())},
+        )
+        self.assertFalse(
+            any(
+                item["target_id"] == self.moment_id
+                for item in app.sidebar_activities()
+                if item.get("action") == "moment_create"
+            )
+        )
+        self.assertIsNotNone(
+            app.query_one(
+                """SELECT seen_at FROM user_notifications
+                   WHERE module = 'moments' AND target_id = ?""",
+                (self.moment_id,),
+            )["seen_at"]
+        )
+
+        self.set_hidden(False)
+        self.assertIn(
+            self.moment_id,
+            {row["id"] for row in self.get_moments(member)},
+        )
+        self.assertTrue(
+            any(
+                item["target_id"] == self.moment_id
+                for item in app.sidebar_activities()
+                if item.get("action") == "moment_create"
+            )
+        )
+
+    def test_hidden_moment_rejects_member_like_and_image_access(self):
+        app.execute("UPDATE moments SET hidden = 1 WHERE id = ?", (self.moment_id,))
+        app.execute(
+            """INSERT INTO moment_files
+                   (moment_id, file_name, file_path, created_at)
+               VALUES (?, 'hidden.png', 'moment_images/hidden.png', ?)""",
+            (self.moment_id, self.stamp),
+        )
+        member, responses = self.handler("member")
+        member.api_site_like_toggle(
+            {"target_type": "moment", "target_id": self.moment_id}
+        )
+        self.assertIn("error", responses[-1][1])
+
+        handler = object.__new__(app.InventoryHandler)
+        self.assertFalse(
+            handler.data_file_allowed(
+                "moment_images/hidden.png",
+                {"kind": "member", "user_id": self.member_id},
+            )
+        )
+        self.assertTrue(
+            handler.data_file_allowed(
+                "moment_images/hidden.png",
+                {"kind": "owner", "user_id": 0},
+            )
+        )
+
+    def test_update_log_cannot_be_hidden(self):
+        log_id = app.execute(
+            """INSERT INTO moments (content, kind, created_at)
+               VALUES ('【更新日志】测试', 'log', ?)""",
+            (self.stamp,),
+        )
+        handler, responses = self.handler()
+        with patch.object(app, "get_payload", return_value={"hidden": True}):
+            handler.api_moment_item(f"/api/moments/{log_id}")
+        self.assertIn("error", responses[-1][1])
+
+
+if __name__ == "__main__":
+    unittest.main()

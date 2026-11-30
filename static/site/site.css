@@ -879,9 +879,19 @@ html[data-theme="dark"] .theme-glyph__moon {
 }
 
 .landing-three .landing-credit-block {
-  width: 100%;
-  margin: 18px 0 0;
+  position: absolute;
+  right: 20px;
+  bottom: max(32px, env(safe-area-inset-bottom, 0px));
+  left: 20px;
+  width: auto;
+  margin: 0;
   text-align: center;
+}
+
+.landing-credit-spacer {
+  width: 100%;
+  height: 32px;
+  margin: 18px 0 0;
 }
 
 .landing-record a {
@@ -1252,6 +1262,14 @@ html[data-theme="dark"] .theme-glyph__moon {
     min-height: var(--touch-target);
   }
 
+  .landing-three .landing-credit-block {
+    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .landing-credit-spacer {
+    height: var(--touch-target);
+  }
+
   .auth-menu {
     top: 56px;
     right: 12px;
@@ -1366,6 +1384,7 @@ body[data-page] .under-construction {
 /* Three compact entries keep the original landing card design. */
 .landing-three {
   --dock-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  position: relative;
   padding: 30px 20px;
 }
 

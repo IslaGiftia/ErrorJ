@@ -704,7 +704,7 @@ class MessageAttachmentVisibilityTests(unittest.TestCase):
         )
         return handler
 
-    def test_public_users_only_receive_published_images(self):
+    def test_public_users_receive_published_attachments_without_download(self):
         uploader_files = self.handler(self.owner_id).site_message_files_map(
             [self.message_id]
         )[self.message_id]
@@ -719,9 +719,22 @@ class MessageAttachmentVisibilityTests(unittest.TestCase):
         )[self.message_id]
 
         self.assertEqual({item["purpose"] for item in uploader_files}, {"attachment", "image"})
-        self.assertEqual([item["purpose"] for item in other_files], ["image"])
-        self.assertEqual([item["purpose"] for item in guest_files], ["image"])
+        self.assertEqual({item["purpose"] for item in other_files}, {"attachment", "image"})
+        self.assertEqual({item["purpose"] for item in guest_files}, {"attachment", "image"})
         self.assertEqual({item["purpose"] for item in admin_files}, {"attachment", "image"})
+        for files in (other_files, guest_files):
+            attachment = next(
+                item for item in files if item["purpose"] == "attachment"
+            )
+            self.assertFalse(attachment["can_save"])
+            self.assertTrue(attachment["download_restricted"])
+            self.assertEqual(attachment["url"], "")
+        for files in (uploader_files, admin_files):
+            attachment = next(
+                item for item in files if item["purpose"] == "attachment"
+            )
+            self.assertTrue(attachment["can_save"])
+            self.assertFalse(attachment["download_restricted"])
 
     def test_private_attachment_download_is_limited_to_uploader_and_admin(self):
         path = f"/api/site/message-files/{self.attachment_id}"
@@ -3676,8 +3689,10 @@ class ComplianceWorkflowTests(unittest.TestCase):
         end = css.index("}", start)
         footer_rule = css[start:end]
         self.assertNotIn("position: fixed", footer_rule)
-        self.assertNotIn("bottom:", footer_rule)
+        self.assertIn("position: absolute", footer_rule)
+        self.assertIn("bottom: max(", footer_rule)
         self.assertIn("text-align: center", footer_rule)
+        self.assertIn('class="landing-credit-spacer"', html)
 
     def test_notification_summary_includes_all_admin_queues(self):
         stamp = app.now_text()

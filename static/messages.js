@@ -84,11 +84,11 @@
     var hint = $("messageUploadHint");
     if (hint) {
       hint.textContent =
-        "单条最多 " + MAX_ATTACHMENTS + " 个私有附件，单个不超过 " +
+        "单条最多 " + MAX_ATTACHMENTS + " 个附件，单个不超过 " +
         window.ErrorUploadLimits.label(MAX_ATTACHMENT_BYTES) +
         "；配图最多 " + MAX_IMAGES + " 张，单张不超过 " +
         window.ErrorUploadLimits.label(MAX_IMAGE_BYTES) +
-        "。私有附件仅上传者本人和管理员可下载。";
+        "。附件对所有人可见，仅发布者本人和管理员可下载。";
     }
   }
 
@@ -360,7 +360,7 @@
         "附件 " + pendingAttachments.length + " 个 · 配图 " +
         pendingImages.length + " 张";
     } else {
-      hint.textContent = "附件仅上传者本人和管理员可下载";
+      hint.textContent = "附件对所有人可见，仅发布者本人和管理员可下载";
     }
     updateMessageSubmitAppearance();
     refreshIcons();
@@ -778,8 +778,11 @@
         node.rel = "noopener";
         if (file.private_attachment) {
           node.classList.add("mg-file-private");
-          node.title = "私有附件，仅上传者本人和管理员可下载";
+          node.title = "附件仅发布者本人和管理员可下载";
         }
+      } else if (file.download_restricted || !url) {
+        node = el("span", "mg-file mg-file-restricted");
+        node.title = "附件对所有人可见，仅发布者本人和管理员可下载";
       } else {
         node = el("button", "mg-file mg-file-view");
         node.type = "button";
@@ -792,7 +795,7 @@
       var icon = document.createElement("i");
       icon.setAttribute(
         "data-lucide",
-        file.private_attachment ? "lock" : "file"
+        file.private_attachment && !canSave ? "lock" : "file"
       );
       node.appendChild(icon);
       node.appendChild(el("span", "mg-file-name", file.file_name));
@@ -800,7 +803,11 @@
         node.appendChild(el("span", "mg-file-size", "审核中"));
       }
       node.appendChild(el("span", "mg-file-size", formatSize(file.file_size)));
-      if (!canSave) node.appendChild(el("span", "mg-file-view-tag", "查看"));
+      if (file.download_restricted) {
+        node.appendChild(el("span", "mg-file-view-tag", "不可下载"));
+      } else if (!canSave) {
+        node.appendChild(el("span", "mg-file-view-tag", "查看"));
+      }
       else if (file.private_attachment) {
         node.appendChild(el("span", "mg-file-view-tag", "下载"));
       }
@@ -992,7 +999,7 @@
     );
   }
 
-  function buildMoreMenu(message, canDelete, canReport) {
+  function buildMoreMenu(message, canDelete, canReport, canHide) {
     var more = el("div", "mg-more");
     var btn = el("button", "mg-more-btn");
     btn.type = "button";
@@ -1004,6 +1011,20 @@
     var menu = el("div", "mg-more-menu");
     menu.hidden = true;
     menu.setAttribute("role", "menu");
+    if (canHide) {
+      var hideBtn = el(
+        "button",
+        "mg-more-item",
+        message.hidden ? "展示" : "隐藏"
+      );
+      hideBtn.type = "button";
+      hideBtn.setAttribute("role", "menuitem");
+      hideBtn.addEventListener("click", function () {
+        closeAllMoreMenus();
+        toggleMessageVisibility(message);
+      });
+      menu.appendChild(hideBtn);
+    }
     if (canDelete) {
       var delBtn = el("button", "mg-more-item is-danger", "删除");
       delBtn.type = "button";
@@ -1055,8 +1076,24 @@
       });
   }
 
+  function toggleMessageVisibility(message) {
+    api("/api/site/messages/" + message.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: !message.hidden }),
+    })
+      .then(function () {
+        toast(message.hidden ? "已展示" : "已隐藏");
+        return loadMessages();
+      })
+      .catch(function (err) {
+        toast(err.message);
+      });
+  }
+
   function buildMessage(message) {
     var item = el("article", "mg-item " + (message.can_save ? "can-save" : "no-save"));
+    item.classList.toggle("is-hidden", Boolean(message.hidden));
     var head = el("div", "mg-item-head");
     head.appendChild(el("span", "mg-nick", message.nickname || "匿名"));
     head.appendChild(timeNode("mg-time", message.created_at));
@@ -1073,6 +1110,9 @@
     } else if (message.rejected) {
       head.appendChild(el("span", "mg-status is-rejected", "未通过审核"));
     }
+    if (message.hidden) {
+      head.appendChild(el("span", "mg-status is-hidden", "已隐藏"));
+    }
     item.appendChild(head);
     if (message.content) {
       item.appendChild(el("p", "mg-text", message.content));
@@ -1087,8 +1127,9 @@
     }
     var canDelete = Boolean(message.can_delete);
     var canReport = message.status === "approved" && !message.mine;
-    if (canDelete || canReport) {
-      social.appendChild(buildMoreMenu(message, canDelete, canReport));
+    var canHide = Boolean(message.can_hide);
+    if (canDelete || canReport || canHide) {
+      social.appendChild(buildMoreMenu(message, canDelete, canReport, canHide));
     }
     if (social.childElementCount) {
       item.appendChild(social);

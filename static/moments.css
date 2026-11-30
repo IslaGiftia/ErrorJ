@@ -657,6 +657,19 @@ body .mo-composer #momentContent:focus-visible {
   font-size: var(--type-caption);
 }
 
+.mo-hidden-badge {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--mo-danger) 34%, var(--mo-border));
+  border-radius: var(--radius-pill);
+  background: var(--mo-danger-soft);
+  color: var(--mo-danger);
+  font-size: var(--type-caption);
+}
+
+.mo-item.is-hidden {
+  border-style: dashed;
+}
+
 .mo-time {
   color: var(--mo-faint);
   font-size: 12px;

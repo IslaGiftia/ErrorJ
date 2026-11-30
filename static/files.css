@@ -421,7 +421,7 @@ html.is-embed .fl-top {
 }
 
 html.is-embed body {
-  background: transparent;
+  background: var(--fl-bg);
 }
 
 html.is-embed .fl-main {

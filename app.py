@@ -50,6 +50,7 @@ mimetypes.add_type("audio/aac", ".aac")
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+KNOWLEDGE_DIR = BASE_DIR / "knowledge"
 DATA_DIR = BASE_DIR / "data"
 PROMPTS_SEED_PATH = BASE_DIR / "config" / "prompts-seed.json"
 DB_PATH = DATA_DIR / "inventory.db"
@@ -437,6 +438,7 @@ PAGE_VIEW_PATHS = {
     "/moments",
     "/map",
     "/downloads",
+    "/docs/standards/",
     "/recommendations",
     "/music",
     "/books",
@@ -518,7 +520,7 @@ UPLOAD_LIMIT_SCHEMA = (
     {
         "key": "message_file",
         "label": "留言附件",
-        "description": "单条留言允许上传的私有附件数量、单个大小和合计大小。",
+        "description": "单条留言允许上传的附件数量、单个大小和合计大小。",
         "count": True,
         "total": True,
         "max_count": MESSAGE_FILE_MAX_COUNT,
@@ -1178,6 +1180,7 @@ def init_db():
                 reviewed_by TEXT,
                 reviewed_at TEXT,
                 review_note TEXT,
+                hidden INTEGER NOT NULL DEFAULT 0,
                 device_info TEXT,
                 created_at TEXT NOT NULL
             );
@@ -1224,6 +1227,7 @@ def init_db():
                 show_region INTEGER NOT NULL DEFAULT 0,
                 -- post = 手动发布的动态；log = 更新日志（由导入脚本写入）
                 kind TEXT NOT NULL DEFAULT 'post',
+                hidden INTEGER NOT NULL DEFAULT 0,
                 device_info TEXT,
                 created_at TEXT NOT NULL
             );
@@ -1902,6 +1906,10 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
             # 老数据里更新日志是靠内容前缀写进去的，这里只回填这一次；
             # 之后新导入的日志由 tools/import_changelog_moments.py 自己写 kind='log'。
             conn.execute("UPDATE moments SET kind = 'log' WHERE content LIKE '【更新日志】%'")
+        if "hidden" not in moment_columns:
+            conn.execute(
+                "ALTER TABLE moments ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0"
+            )
         session_columns = [
             row[1] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()
         ]
@@ -2073,6 +2081,10 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
             ("reviewed_by", "ALTER TABLE site_messages ADD COLUMN reviewed_by TEXT"),
             ("reviewed_at", "ALTER TABLE site_messages ADD COLUMN reviewed_at TEXT"),
             ("review_note", "ALTER TABLE site_messages ADD COLUMN review_note TEXT"),
+            (
+                "hidden",
+                "ALTER TABLE site_messages ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
+            ),
         ):
             if column not in message_columns:
                 conn.execute(ddl)
@@ -2386,6 +2398,41 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
                 "INSERT INTO app_meta (key, value) VALUES ('reference_projects_pruned_v2', ?)",
                 (stamp,),
             )
+        reference_release_synced = conn.execute(
+            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261130'"
+        ).fetchone()
+        if not reference_release_synced:
+            target_title = "Error酱 2026-11-30 发布记录"
+            target = next(
+                (row for row in reference_seed_rows() if row[0] == target_title),
+                None,
+            )
+            if target:
+                title, url, description, sort_order = target
+                existing = conn.execute(
+                    "SELECT id FROM reference_projects WHERE title = ?",
+                    (title,),
+                ).fetchone()
+                stamp = now_text()
+                if existing:
+                    conn.execute(
+                        """UPDATE reference_projects
+                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
+                           WHERE id = ?""",
+                        (url, description, sort_order, stamp, existing["id"]),
+                    )
+                else:
+                    conn.execute(
+                        """INSERT INTO reference_projects
+                               (title, url, description, sort_order, created_at, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (title, url, description, sort_order, stamp, stamp),
+                    )
+                conn.execute(
+                    """INSERT INTO app_meta
+                           (key, value) VALUES ('reference_projects_release_20261130', ?)""",
+                    (stamp,),
+                )
         seed_data(conn)
         conn.commit()
     finally:
@@ -5951,7 +5998,8 @@ def sidebar_stats():
            WHERE parent_id IS NULL AND status = 'approved'"""
     )["n"]
     moments = query_one(
-        "SELECT COUNT(*) AS n FROM moments WHERE IFNULL(kind, 'post') <> 'log'"
+        """SELECT COUNT(*) AS n FROM moments
+           WHERE IFNULL(kind, 'post') <> 'log' AND IFNULL(hidden, 0) = 0"""
     )["n"]
     return {
         "user_total": int(approved),
@@ -6379,8 +6427,9 @@ def sidebar_target_names(ids_by_type):
         id_list = sorted(ids)
         placeholders = ",".join("?" for _ in id_list)
         selected = f"id, {column} AS value" + (f", {extra} AS extra" if extra else "")
+        visibility = " AND IFNULL(hidden, 0) = 0" if target_type == "moment" else ""
         for row in query(
-            f"SELECT {selected} FROM {table} WHERE id IN ({placeholders})",
+            f"SELECT {selected} FROM {table} WHERE id IN ({placeholders}){visibility}",
             tuple(id_list),
         ):
             value = " ".join(str(row.get("value") or "").split())
@@ -8625,6 +8674,19 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return bool(
                 identity and identity.get("kind") in ("owner", "admin")
             )
+        if relative.startswith("moment_images/"):
+            hidden_file = query_one(
+                """SELECT 1 AS hidden
+                   FROM moment_files f
+                   JOIN moments m ON m.id = f.moment_id
+                   WHERE f.file_path = ? AND IFNULL(m.hidden, 0) = 1
+                   LIMIT 1""",
+                (relative,),
+            )
+            if hidden_file and not (
+                identity and identity.get("kind") in ("owner", "admin")
+            ):
+                return False
         for prefix, permissions in DATA_PERMISSION_RULES:
             if relative.startswith(prefix):
                 if identity is None:
@@ -10104,12 +10166,15 @@ class InventoryHandler(BaseHTTPRequestHandler):
             pass
 
     def send_file(self, path):
-        if not STATIC_DIR.is_dir():
+        self.send_file_from(STATIC_DIR, path)
+
+    def send_file_from(self, root, path):
+        if not root.is_dir():
             self.send_error(404)
             return
         try:
-            full = (STATIC_DIR / path).resolve()
-            full.relative_to(STATIC_DIR.resolve())
+            full = (root / path).resolve()
+            full.relative_to(root.resolve())
         except (ValueError, OSError):
             self.send_error(403)
             return
@@ -10144,6 +10209,35 @@ class InventoryHandler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
         self.end_headers()
         self.wfile.write(body)
+
+    def send_knowledge_file(self, site, relative):
+        root = (KNOWLEDGE_DIR / site).resolve()
+        try:
+            root.relative_to(KNOWLEDGE_DIR.resolve())
+        except (ValueError, OSError):
+            self.send_error(404)
+            return
+        if not root.is_dir():
+            self.send_error(404)
+            return
+        relative = relative.lstrip("/")
+        try:
+            full = (root / relative).resolve()
+            full.relative_to(root)
+        except (ValueError, OSError):
+            self.send_error(403)
+            return
+        if full.is_dir():
+            full = full / "index.html"
+        elif not full.is_file() and not Path(relative).suffix:
+            candidates = (root / f"{relative}.html", root / relative / "index.html")
+            full = next((candidate for candidate in candidates if candidate.is_file()), full)
+        try:
+            target = full.resolve().relative_to(root).as_posix()
+        except (ValueError, OSError):
+            self.send_error(404)
+            return
+        self.send_file_from(root, target)
 
     def maybe_gzip(self, body, content_type):
         """文本类资源按需压缩，返回 (True, 压缩后字节) 或 None。"""
@@ -10277,6 +10371,14 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.send_file("books.html")
             elif path == "/downloads":
                 self.send_file("downloads.html")
+            elif path in ("/docs", "/docs/"):
+                self.redirect("/docs/standards/")
+                return
+            elif path == "/docs/standards":
+                self.redirect("/docs/standards/")
+                return
+            elif path.startswith("/docs/standards/"):
+                self.send_knowledge_file("standards", path[len("/docs/standards/") :])
             elif path == "/files":
                 self.send_file("files.html")
             elif path == "/favicon.ico":
@@ -10706,6 +10808,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_aa_expense_update(int(path.rsplit("/", 1)[1]))
             elif re.fullmatch(r"/api/books/\d+", path):
                 self.api_book_item(path)
+            elif re.fullmatch(r"/api/site/messages/\d+", path):
+                payload = get_payload(self)
+                if payload is not None:
+                    self.api_site_message_visibility(path, payload)
             elif re.fullmatch(r"/api/moments/\d+", path):
                 self.api_moment_item(path)
             elif re.fullmatch(r"/api/map/categories/\d+", path):
@@ -12397,12 +12503,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
     def site_message_files_map(self, message_ids):
         """
         按留言 ID 分组返回附件，供列表接口一次性取回。
-        配图按公开规则展示；附件只返回给上传者本人和管理员。
+        配图和已通过审核的附件对所有访客可见；附件下载仍只允许上传者和管理员。
         """
         if not message_ids:
             return {}
         identity = self.session_identity()
-        viewer_signed_in = identity is not None
         viewer_id = None
         if identity:
             viewer_id = 0 if identity.get("kind") == "owner" else identity.get("user_id")
@@ -12437,12 +12542,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 and uploader_id is not None
                 and int(uploader_id) == int(viewer_id)
             )
-            if purpose == "attachment" and not (is_admin or owned):
-                continue
             visible = approved or is_admin or owned
-            if purpose == "image" and not visible:
+            if not visible:
                 continue
             is_image = purpose == "image"
+            can_save = bool(is_admin or owned)
             entry = {
                 "id": row["id"],
                 "status": file_status,
@@ -12450,7 +12554,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "purpose": purpose,
                 "is_image": is_image,
                 "visible": visible,
-                "can_save": bool(is_admin or owned),
+                "can_save": can_save,
                 "locked": False,
             }
             if purpose == "attachment":
@@ -12459,12 +12563,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
                         "file_name": row["file_name"],
                         "file_size": row["file_size"],
                         "mime_type": row["mime_type"],
-                        "url": f"/api/site/message-files/{row['id']}",
+                        "url": (
+                            f"/api/site/message-files/{row['id']}"
+                            if can_save
+                            else ""
+                        ),
                         "pending": not approved,
                         "private_attachment": True,
+                        "download_restricted": not can_save,
                     }
                 )
-            elif visible and (viewer_signed_in or is_image):
+            else:
                 entry.update(
                     {
                         "file_name": row["file_name"],
@@ -12783,8 +12892,13 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "SELECT id, user_id, status FROM site_messages WHERE id = ?", (target_id,)
             )
         else:
-            row = query_one("SELECT id FROM moments WHERE id = ?", (target_id,))
+            row = query_one(
+                "SELECT id, hidden FROM moments WHERE id = ?", (target_id,)
+            )
         if not row:
+            api_error(self, 404, "要点赞的内容不存在。")
+            return
+        if target_type == "moment" and row.get("hidden") and not self.is_admin():
             api_error(self, 404, "要点赞的内容不存在。")
             return
         if target_type == "message" and row.get("status") != "approved" and not self.is_admin():
@@ -12842,12 +12956,25 @@ class InventoryHandler(BaseHTTPRequestHandler):
         is_admin = self.is_admin()
         all_rows = query(
             """SELECT id, nickname, content, parent_id, user_id, ip, ip_region,
-                      show_region, status, reviewed_by, reviewed_at, review_note,
-                      device_info, created_at
+                      show_region, hidden, status, reviewed_by, reviewed_at,
+                      review_note, device_info, created_at
                FROM site_messages
                ORDER BY COALESCE(parent_id, id) DESC, id ASC"""
         )
         by_id_all = {int(row["id"]): row for row in all_rows}
+
+        def hidden_in_thread(row):
+            current = row
+            guard = 0
+            while current and guard < 50:
+                guard += 1
+                if current.get("hidden"):
+                    return True
+                parent_id = current.get("parent_id")
+                if not parent_id:
+                    break
+                current = by_id_all.get(int(parent_id))
+            return False
 
         def visible_root(row):
             current = row
@@ -12862,6 +12989,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
         else:
             rows = []
             for row in all_rows:
+                if identity is None and hidden_in_thread(row):
+                    continue
                 root = visible_root(row)
                 if not root:
                     continue
@@ -12946,6 +13075,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row["like_users"] = like_user_map.get(int(row["id"]), [])[:12]
             row["can_delete"] = can_delete_row
             row["can_review"] = is_admin
+            row["can_hide"] = is_admin
+            row["hidden"] = bool(row.get("hidden")) if is_admin else False
             row["nickname"] = display_names.get(int(row["id"]), "匿名")
             reply_to = row.get("parent_id")
             row["reply_to"] = (
@@ -13336,13 +13467,15 @@ class InventoryHandler(BaseHTTPRequestHandler):
         """
         identity = self.session_identity()
         viewer_signed_in = identity is not None
-        rows = query(
-            """SELECT id, content, tags, pinned, ip, ip_region, show_region, kind,
-                      device_info, created_at
-               FROM moments
-               ORDER BY pinned DESC, created_at DESC, id DESC"""
-        )
         can_manage = self.is_admin()
+        visibility = "" if can_manage else "WHERE IFNULL(hidden, 0) = 0"
+        rows = query(
+            f"""SELECT id, content, tags, pinned, hidden, ip, ip_region, show_region,
+                       kind, device_info, created_at
+                FROM moments
+                {visibility}
+                ORDER BY pinned DESC, created_at DESC, id DESC"""
+        )
         viewer_id = None
         if identity:
             viewer_id = 0 if identity.get("kind") == "owner" else int(
@@ -13416,6 +13549,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row["pinned"] = bool(row["pinned"])
             # post = 手动发布的动态，log = 更新日志；前端按这个字段分流成两个标签页
             row["kind"] = row.get("kind") or "post"
+            row["hidden"] = bool(row.get("hidden"))
             row["can_manage"] = can_manage
             row["can_save"] = can_manage
             row["region"] = (
@@ -13447,7 +13581,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
             maybe_alert_sensitive("动态评论", content, actor)
             api_error(self, 400, "评论内容包含不允许的词汇，请修改后再发。")
             return
-        if not query_one("SELECT id FROM moments WHERE id = ?", (moment_id,)):
+        moment = query_one(
+            "SELECT id, hidden FROM moments WHERE id = ?", (moment_id,)
+        )
+        if not moment or (moment.get("hidden") and not self.is_admin()):
             api_error(self, 404, "动态不存在。")
             return
         raw_parent = (payload or {}).get("parent_id")
@@ -13512,10 +13649,13 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 401, "请登录后操作")
             return
         row = query_one(
-            "SELECT id, moment_id, user_id FROM moment_comments WHERE id = ?",
+            """SELECT c.id, c.moment_id, c.user_id, m.hidden
+               FROM moment_comments c
+               JOIN moments m ON m.id = c.moment_id
+               WHERE c.id = ?""",
             (comment_id,),
         )
-        if not row:
+        if not row or (row.get("hidden") and not self.is_admin()):
             api_error(self, 404, "评论不存在。")
             return
         user_id = 0 if identity.get("kind") == "owner" else int(identity.get("user_id") or 0)
@@ -13674,6 +13814,28 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return
         payload = get_payload(self)
         if payload is None:
+            return
+        if "hidden" in payload:
+            if str(current.get("kind") or "post") == "log":
+                api_error(self, 400, "更新日志不能隐藏。")
+                return
+            hidden = 1 if payload.get("hidden") else 0
+            execute(
+                "UPDATE moments SET hidden = ? WHERE id = ?",
+                (hidden, moment_id),
+            )
+            if hidden:
+                clear_notification_target("moments", moment_id)
+            self.log_activity(
+                "moment_hide" if hidden else "moment_show",
+                f"{'隐藏' if hidden else '展示'}动态 #{moment_id}",
+                target_type="moment",
+                target_id=moment_id,
+            )
+            self.send_json(
+                200,
+                {"id": moment_id, "hidden": bool(hidden)},
+            )
             return
         try:
             content, tags = self.moment_payload(payload, current)
@@ -16047,6 +16209,31 @@ class InventoryHandler(BaseHTTPRequestHandler):
         )
         self.send_json(200, {"id": row_id})
 
+    def api_site_message_visibility(self, path, payload):
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以隐藏留言。")
+            return
+        item_id = int(path.rsplit("/", 1)[1])
+        current = query_one(
+            "SELECT id, hidden FROM site_messages WHERE id = ?",
+            (item_id,),
+        )
+        if not current:
+            api_error(self, 404, "留言不存在。")
+            return
+        hidden = 1 if payload.get("hidden") else 0
+        execute(
+            "UPDATE site_messages SET hidden = ? WHERE id = ?",
+            (hidden, item_id),
+        )
+        self.log_activity(
+            "message_hide" if hidden else "message_show",
+            f"{'隐藏' if hidden else '展示'}留言 #{item_id}",
+            target_type="message",
+            target_id=item_id,
+        )
+        self.send_json(200, {"id": item_id, "hidden": bool(hidden)})
+
     def api_site_message_delete(self, path):
         identity = self.session_identity()
         if not identity:
@@ -16103,11 +16290,12 @@ class InventoryHandler(BaseHTTPRequestHandler):
 
     def api_site_message_file(self, path):
         """
-        留言配图按公开规则查看；私有附件只允许上传者本人和管理员下载。
+        留言配图和已通过审核的附件对所有人可见；附件下载只允许上传者本人和管理员。
         """
         file_id = int(path.rsplit("/", 1)[1])
         row = query_one(
-            """SELECT f.*, m.status AS message_status, m.user_id AS message_user_id
+            """SELECT f.*, m.status AS message_status, m.user_id AS message_user_id,
+                      m.hidden AS message_hidden
                FROM site_message_files f
                LEFT JOIN site_messages m ON m.id = f.message_id
                WHERE f.id = ?""",
@@ -16117,6 +16305,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 404, "附件不存在。")
             return
         identity = self.session_identity()
+        if row.get("message_hidden") and identity is None:
+            api_error(self, 404, "附件不存在。")
+            return
         is_admin = self.is_admin()
         viewer_id = None
         if identity:
@@ -16171,6 +16362,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
         cutoff = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
         actions = tuple(PUBLIC_ACTIVITY_LABELS)
         placeholders = ",".join("?" for _ in actions)
+        hidden_moment_ids = {
+            int(row["id"])
+            for row in query("SELECT id FROM moments WHERE IFNULL(hidden, 0) = 1")
+        }
         rows = query(
             f"""SELECT a.id, a.action, a.actor_kind, a.user_id, a.created_at, a.summary,
                        a.target_type, a.target_id,
@@ -16186,6 +16381,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
         # 提醒单独收集：公开动态可能有上百条，提醒必须保证不被截断
         alerts = []
         for row in rows:
+            if (
+                str(row.get("target_type") or "") == "moment"
+                and int(row.get("target_id") or 0) in hidden_moment_ids
+            ):
+                continue
             kind = str(row.get("actor_kind") or "guest")
             user_id = int(row.get("user_id") or 0)
             if kind not in ("owner", "admin", "member") or (kind == "member" and user_id <= 0):
@@ -16493,11 +16693,13 @@ class InventoryHandler(BaseHTTPRequestHandler):
             if not target_key.isdigit():
                 raise ValueError("举报对象不正确。")
             row = query_one(
-                """SELECT id, nickname, content, status, created_at
+                """SELECT id, nickname, content, status, hidden, created_at
                    FROM site_messages WHERE id = ?""",
                 (int(target_key),),
             )
-            if not row:
+            if not row or (
+                row.get("hidden") and self.session_identity() is None
+            ):
                 raise LookupError("留言不存在。")
             if row.get("status") != "approved":
                 raise ValueError("只能举报已经审核通过的留言。")
@@ -16516,10 +16718,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
             if not target_key.isdigit():
                 raise ValueError("举报对象不正确。")
             row = query_one(
-                "SELECT id, content, tags, created_at FROM moments WHERE id = ?",
+                "SELECT id, content, tags, created_at, hidden FROM moments WHERE id = ?",
                 (int(target_key),),
             )
-            if not row:
+            if not row or (row.get("hidden") and not self.is_admin()):
                 raise LookupError("动态不存在。")
             return (
                 f"动态 #{row['id']}",

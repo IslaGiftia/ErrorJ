@@ -772,6 +772,11 @@ button.mg-file {
   opacity: 0.75;
 }
 
+.mg-file-restricted {
+  cursor: default;
+  border-style: dashed;
+}
+
 .mg-file-locked .mg-file-size {
   opacity: 0.9;
 }
@@ -1257,6 +1262,15 @@ button.mg-file {
 .mg-status.is-rejected {
   background: rgba(214, 69, 69, 0.12);
   color: #c53f3f;
+}
+
+.mg-status.is-hidden {
+  background: rgba(214, 69, 69, 0.12);
+  color: #c53f3f;
+}
+
+.mg-item.is-hidden {
+  border-style: dashed;
 }
 
 .mg-locked {
