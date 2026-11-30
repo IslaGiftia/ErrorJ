@@ -8821,3 +8821,34 @@ JavaScript   -> messages.js / moments.js / activity.js --check 通过
 浏览器       -> 知识库、暗色文件页、留言/动态隐藏、四种留言权限视角通过
 ```
 
+部署步骤：
+
+```text
+提交：587f4b165f3e951c361635f258da3299b1631eac
+      feat: add knowledge base and content visibility controls
+seed：SHA256 =
+      14a3bda9a86dee4c22f6ef6264d34e87ca321a2822b7a8ab1df0eb02ba9da2df
+备份：/data/errorjiang-backup/20261130-211440
+      inventory.db / changelog-seed.json
+服务器：stop errorjiang -> 备份
+      -> git pull --ff-only -> 587f4b1
+      -> app.init_db() 迁移
+      -> 导入 2026-11-30 -> start errorjiang
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 服务器 HEAD = 587f4b1
+更新日志  -> 2026-11-30 21:08:57，id 834，kind=log
+参考项目  -> id 33，Error酱 2026-11-30 发布记录
+公网页    -> 首页已包含 /docs/standards/ 文档入口
+文档路由  -> 游客访问 /docs/standards/ 正常跳转登录页
+静态文件  -> messages.js / moments.js / site.css / references.html 哈希一致
+知识库    -> knowledge/standards/index.html 哈希一致
+回滚      -> git reset --hard a554515 后重启；
+             数据库与种子均在备份目录
+```
+
