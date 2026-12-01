@@ -8659,6 +8659,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
         """永远公开的基础请求：首页、登录注册、静态资源和登录相关接口。"""
         if path.startswith("/static/"):
             return True
+        if method == "GET":
+            if path in ("/docs", "/docs/", "/docs/standards", "/docs/standards/"):
+                return True
+            if path.startswith("/docs/standards/"):
+                return True
         if path in ALWAYS_PUBLIC_PAGES or path in ALWAYS_PUBLIC_APIS:
             return True
         if method == "GET" and path == "/favicon.ico":

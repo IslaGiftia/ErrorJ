@@ -511,10 +511,10 @@
   }
 
   function loadPrivateLandingData() {
-    if (!authState.owner) return;
-    var canInventory = authState.owner;
-    var canBookmarks = authState.owner;
+    var canInventory = canViewModule("inventory");
+    var canBookmarks = canViewModule("bookmarks");
     var canOwnerModules = authState.owner;
+    if (!canInventory && !canBookmarks && !canOwnerModules) return;
     Promise.all([
       canInventory
         ? fetch("/api/dashboard").then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; })

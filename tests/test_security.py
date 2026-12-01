@@ -431,6 +431,36 @@ class HomeActivityTests(unittest.TestCase):
     def test_notification_unread_api_is_public(self):
         self.assertIn("/api/site/notifications/unread", app.ALWAYS_PUBLIC_APIS)
 
+    def test_knowledge_docs_are_public_to_guests(self):
+        handler = object.__new__(app.InventoryHandler)
+        for path in (
+            "/docs",
+            "/docs/",
+            "/docs/standards",
+            "/docs/standards/",
+            "/docs/standards/guide/",
+            "/docs/standards/assets/style.css",
+        ):
+            self.assertTrue(handler.base_public_allowed(path, "GET"), path)
+        self.assertFalse(
+            handler.base_public_allowed("/docs/standards/", "POST")
+        )
+
+    def test_landing_thumbnails_follow_inventory_and_bookmark_view_permissions(self):
+        script = (app.STATIC_DIR / "site" / "site.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'var canInventory = canViewModule("inventory");', script
+        )
+        self.assertIn(
+            'var canBookmarks = canViewModule("bookmarks");', script
+        )
+        self.assertIn(
+            "if (!canInventory && !canBookmarks && !canOwnerModules) return;",
+            script,
+        )
+
     def test_public_activity_uses_generic_content_labels(self):
         self.assertEqual(app.PUBLIC_ACTIVITY_LABELS["message_create"], "发表了留言")
         self.assertEqual(app.PUBLIC_ACTIVITY_LABELS["book_upload"], "上架了一本电子书")
@@ -3690,6 +3720,7 @@ class ComplianceWorkflowTests(unittest.TestCase):
         footer_rule = css[start:end]
         self.assertNotIn("position: fixed", footer_rule)
         self.assertIn("position: absolute", footer_rule)
+        self.assertIn("z-index: 3", footer_rule)
         self.assertIn("bottom: max(", footer_rule)
         self.assertIn("text-align: center", footer_rule)
         self.assertIn('class="landing-credit-spacer"', html)

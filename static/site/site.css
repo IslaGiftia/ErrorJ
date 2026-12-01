@@ -883,6 +883,7 @@ html[data-theme="dark"] .theme-glyph__moon {
   right: 20px;
   bottom: max(32px, env(safe-area-inset-bottom, 0px));
   left: 20px;
+  z-index: 3;
   width: auto;
   margin: 0;
   text-align: center;
