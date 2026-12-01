@@ -8875,3 +8875,33 @@ JavaScript   -> site.js --check 通过
 日志 dry-run -> 新增 2026-12-01 10:09:10 一条
 ```
 
+部署步骤：
+
+```text
+提交：0368d808962966bbedef602740f4f46a18835679
+      fix: open docs to guests and match landing previews
+seed：SHA256 =
+      fd71980e16e80630420c057a942ca6f148cdcfcb2b52511d666999fcf4acb1c6
+备份：/data/errorjiang-backup/20261201-102002
+      inventory.db / changelog-seed.json
+服务器：stop errorjiang -> 备份
+      -> git pull --ff-only -> 0368d80
+      -> app.init_db() -> 导入 2026-12-01
+      -> start errorjiang
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 服务器 HEAD = 0368d80
+更新日志  -> 2026-12-01 10:09:10，id 835，kind=log
+文档公网  -> https://zhexiyan.cc/docs/standards/ 返回 200
+匿名浏览  -> 文档首页标题正常，不再跳转登录页
+备案链接  -> 浏览器点击打开 https://beian.miit.gov.cn/
+首页入口  -> 文档入口存在；普通账号仓库 / 书签缩略图同管理员
+回滚      -> git reset --hard 1ae8fcc 后重启；
+             数据库与种子均在备份目录
+```
+
