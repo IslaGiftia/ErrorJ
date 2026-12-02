@@ -50,6 +50,23 @@
     return Math.min(MAX_DAYS, days) + " 天前";
   }
 
+  function formatCalendar(value) {
+    var parsed = parse(value);
+    if (!parsed) return String(value || "");
+    var now = new Date();
+    var then = parsed.date;
+    var seconds = Math.max(0, Math.round((now.getTime() - then.getTime()) / 1000));
+    if (seconds < 60) return "刚刚";
+    if (seconds < 3600) return Math.round(seconds / 60) + " 分钟前";
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var thatDay = new Date(then.getFullYear(), then.getMonth(), then.getDate());
+    var dayDiff = Math.round((today.getTime() - thatDay.getTime()) / 86400000);
+    if (dayDiff <= 0) return Math.round(seconds / 3600) + " 小时前";
+    if (dayDiff === 1) return "昨天";
+    if (dayDiff === 2) return "前天";
+    return Math.min(MAX_DAYS, dayDiff) + " 天前";
+  }
+
   function stamp(value) {
     var parsed = parse(value);
     return parsed ? parsed.stamp : String(value || "");
@@ -91,21 +108,23 @@
     if (tooltip) tooltip.hidden = true;
   }
 
-  function attach(node, value) {
+  function attach(node, value, formatter) {
     if (!node) return node;
     var exact = stamp(value);
     if (!exact) return node;
     node.classList.add("relative-time");
     node.dataset.exactTime = exact;
     node.tabIndex = 0;
-    node.setAttribute("aria-label", format(value) + "，具体时间 " + exact);
+    var renderFormat = typeof formatter === "function" ? formatter : format;
+    node.setAttribute("aria-label", renderFormat(value) + "，具体时间 " + exact);
     return node;
   }
 
-  function render(node, value) {
+  function render(node, value, formatter) {
     if (!node) return node;
-    node.textContent = format(value);
-    return attach(node, value);
+    var renderFormat = typeof formatter === "function" ? formatter : format;
+    node.textContent = renderFormat(value);
+    return attach(node, value, renderFormat);
   }
 
   document.addEventListener("mouseover", function (event) {
@@ -138,6 +157,7 @@
   window.ErrorRelativeTime = {
     MAX_DAYS: MAX_DAYS,
     format: format,
+    formatCalendar: formatCalendar,
     stamp: stamp,
     attach: attach,
     render: render,

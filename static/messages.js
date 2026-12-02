@@ -38,12 +38,14 @@
   var toastTimer = null;
   var toastLeaveTimer = null;
   var canPost = false;
+  var signedIn = false;
   var isAdmin = false;
   var viewerLikeName = "";
   var freshTargets = {};
   var jumpFrame = null;
   var dailyRemaining = null;
   var dailyLimit = 0;
+  var quotaEmptyShown = false;
   var lastMessageUnread = null;
   var messagePollBusy = false;
   var messageContentInput = null;
@@ -173,7 +175,7 @@
 
   function formatTime(text) {
     if (window.ErrorRelativeTime) {
-      return window.ErrorRelativeTime.format(text);
+      return window.ErrorRelativeTime.formatCalendar(text);
     }
     var value = String(text || "");
     var match = value.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
@@ -188,15 +190,27 @@
     var seconds = Math.max(0, Math.round((Date.now() - then.getTime()) / 1000));
     if (seconds < 60) return "刚刚";
     if (seconds < 3600) return Math.round(seconds / 60) + " 分钟前";
-    if (seconds < 86400) return Math.round(seconds / 3600) + " 小时前";
-    var days = Math.max(1, Math.floor(seconds / 86400));
-    return Math.min(999999, days) + " 天前";
+    var today = new Date();
+    today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var thatDay = new Date(then.getFullYear(), then.getMonth(), then.getDate());
+    var dayDiff = Math.max(
+      0,
+      Math.round((today.getTime() - thatDay.getTime()) / 86400000)
+    );
+    if (dayDiff === 0) return Math.round(seconds / 3600) + " 小时前";
+    if (dayDiff === 1) return "昨天";
+    if (dayDiff === 2) return "前天";
+    return Math.min(999999, dayDiff) + " 天前";
   }
 
   function timeNode(className, text) {
     var node = el("span", className);
     if (window.ErrorRelativeTime) {
-      window.ErrorRelativeTime.render(node, text);
+      window.ErrorRelativeTime.render(
+        node,
+        text,
+        window.ErrorRelativeTime.formatCalendar
+      );
     } else {
       node.textContent = formatTime(text);
     }
@@ -219,6 +233,14 @@
         button.disabled = full;
       }
     );
+    if (full && !quotaEmptyShown) {
+      quotaEmptyShown = true;
+      toast(
+        signedIn
+          ? "今天的留言额度已用完，明天再尝试。"
+          : "今天的游客留言次数已用完，明天再尝试。"
+      );
+    }
   }
 
   function loadQuota() {
@@ -504,13 +526,20 @@
             kind: item.kind,
           };
         });
-      })
-    ).then(function (files) {
+      }).concat([
+        window.ErrorDeviceInfo
+          ? window.ErrorDeviceInfo.collect()
+          : Promise.resolve({}),
+      ])
+    ).then(function (results) {
+      var files = results.slice(0, -1);
+      var deviceInfo = results[results.length - 1] || {};
       var payload = {
         content: content,
         files: files,
         show_region: $("msgShowRegion").checked,
         show_device: $("msgShowDevice").checked,
+        device_model: deviceInfo.device_model || "",
       };
       if (!withFiles) {
         return api("/api/site/messages", {
@@ -844,7 +873,7 @@
     names.hidden = true;
     sync();
     btn.addEventListener("click", function () {
-      if (!canPost) {
+      if (!signedIn) {
         toast("请登录后操作");
         return;
       }
@@ -907,7 +936,7 @@
     card.classList.remove("is-fresh");
     if (window.ErrorFreshVisibility) window.ErrorFreshVisibility.unwatch(card);
     updateJumpButton();
-    if (!canPost) return;
+    if (!signedIn) return;
     ids.forEach(function (id) {
       api("/api/site/notifications/seen", {
         method: "POST",
@@ -1144,7 +1173,7 @@
 
   function loadMessages() {
     var list = $("messageList");
-    var targetsRequest = canPost
+    var targetsRequest = signedIn
       ? api("/api/site/messages/unread")
           .then(function (data) {
             return (data && data.targets) || [];
@@ -1184,7 +1213,7 @@
   }
 
   function pollMessageNotifications() {
-    if (!canPost || messagePollBusy) return;
+    if (!signedIn || messagePollBusy) return;
     messagePollBusy = true;
     fetch("/api/site/notifications/summary", { cache: "no-store" })
       .then(function (response) {
@@ -1291,7 +1320,7 @@
 
   function initMessageFilters() {
     var dock = $("messageFilter");
-    if (!dock || !canPost) return;
+    if (!dock || !signedIn) return;
     dock.hidden = false;
     syncFilterControl();
     var btn = $("messageFilterBtn");
@@ -1426,7 +1455,7 @@
   $("msgShowRegion").checked = false;
   $("msgShowDevice").checked = false;
   bindVisibilityToggle("msgShowRegionBtn", "msgShowRegion", "IP属地");
-  bindVisibilityToggle("msgShowDeviceBtn", "msgShowDevice", "设备平台");
+  bindVisibilityToggle("msgShowDeviceBtn", "msgShowDevice", "设备信息");
   refreshIcons();
   if (window.ErrorUploadLimits) window.ErrorUploadLimits.apply(applyUploadLimits);
 
@@ -1512,19 +1541,23 @@
   });
 
   api("/api/auth/status").then(function (status) {
-    canPost = Boolean(status.authenticated);
+    signedIn = Boolean(status.authenticated);
+    canPost = status.message_post_allowed !== undefined
+      ? Boolean(status.message_post_allowed)
+      : signedIn;
     isAdmin = Boolean(status.admin || status.owner);
     viewerLikeName = status.owner
       ? "管理员"
       : String(status.username || status.nickname || "");
     $("messageComposerPanel").hidden = !canPost;
     if (canPost) {
-      initMessageFilters();
       loadQuota();
     }
+    if (signedIn) initMessageFilters();
     return loadMessages().then(pollMessageNotifications);
   }).catch(function () {
     canPost = false;
+    signedIn = false;
     isAdmin = false;
     $("messageComposerPanel").hidden = true;
     return loadMessages();

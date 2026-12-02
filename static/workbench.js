@@ -1002,6 +1002,9 @@
   function rolesHtml(data) {
     const guestSet = new Set(data.guest || []);
     const memberSet = new Set(data.member || []);
+    const guestMessage = data.guest_message || {};
+    const guestSettings = guestMessage.settings || {};
+    const guestUsage = guestMessage.usage || {};
     const guestItems = (data.guest_options || [])
       .map(
         (item) => `
@@ -1032,7 +1035,29 @@
           <div class="wb-panel-head"><h2>游客</h2><span class="wb-hint">未登录访客能浏览哪些公开页面</span></div>
           <div class="wb-panel-body">
             <div class="wb-perm-items wb-role-perms">${guestItems}</div>
-            <p class="wb-hint">游客没有任何留言、标记、编辑、下载或导出权限；地图始终不对游客开放。</p>
+            <div class="wb-msg-limit wb-guest-message-settings">
+              <div class="wb-msg-limit-main">
+                <div class="wb-msg-limit-title">
+                  <strong>游客留言与上传</strong>
+                  <span class="wb-chip">${guestSettings.enabled ? "已开启" : "已关闭"}</span>
+                </div>
+                <div class="wb-msg-limit-hint">今日全站游客已提交 ${Number(guestUsage.global_used) || 0} 条。游客留言和附件全部先审后发。</div>
+              </div>
+              <label class="wb-perm-item wb-role-perm"><input id="guestMessageEnabled" type="checkbox"${guestSettings.enabled ? " checked" : ""}><span>允许游客留言和上传文件</span></label>
+              <div class="wb-notify-grid">
+                <label class="wb-field"><span>每个 IP 每天最多</span>
+                  <input id="guestMessagePerIpLimit" type="number" min="0" max="999" value="${Number(guestSettings.per_ip_limit) || 0}">
+                </label>
+                <label class="wb-field"><span>全站游客每天合计</span>
+                  <input id="guestMessageGlobalLimit" type="number" min="0" max="999" value="${Number(guestSettings.global_limit) || 0}">
+                </label>
+              </div>
+              <div class="wb-inline">
+                <button class="wb-btn wb-btn-primary" id="guestMessageSettingsSave" type="button"><i data-lucide="save"></i><span>保存游客权限</span></button>
+                <span class="wb-hint">匿名身份由来源 IP + 浏览器 Cookie 共同确认。</span>
+              </div>
+            </div>
+            <p class="wb-hint">游客没有标记、编辑、下载或导出权限；地图始终不对游客开放。</p>
           </div>
         </section>
         <section class="wb-panel wb-role-card">
@@ -1272,6 +1297,40 @@
     const panel = $("accountPanel");
     if (!panel) return;
     panel.addEventListener("click", async (event) => {
+      const guestSettingsSave = event.target.closest("#guestMessageSettingsSave");
+      if (guestSettingsSave) {
+        const enabled = panel.querySelector("#guestMessageEnabled");
+        const perIp = panel.querySelector("#guestMessagePerIpLimit");
+        const globalLimit = panel.querySelector("#guestMessageGlobalLimit");
+        const perIpValue = Number(perIp ? perIp.value : "");
+        const globalValue = Number(globalLimit ? globalLimit.value : "");
+        if (
+          !Number.isInteger(perIpValue) ||
+          perIpValue < 0 ||
+          perIpValue > 999 ||
+          !Number.isInteger(globalValue) ||
+          globalValue < 0 ||
+          globalValue > 999
+        ) {
+          toast("游客每日条数需为 0-999 的整数");
+          return;
+        }
+        try {
+          await api("/api/admin/guest-message-settings", {
+            method: "POST",
+            body: JSON.stringify({
+              enabled: Boolean(enabled && enabled.checked),
+              per_ip_limit: perIpValue,
+              global_limit: globalValue,
+            }),
+          });
+          toast("游客留言权限已保存");
+          await loadAccountTab("roles");
+        } catch (err) {
+          toast(err.message);
+        }
+        return;
+      }
       const statusBtn = event.target.closest("[data-user-status]");
       if (statusBtn) {
         try {

@@ -104,6 +104,8 @@ RECOMMEND_IMAGE_MAX_BYTES = 15 * 1024 * 1024
 MAX_REQUEST_BYTES = 720 * 1024 * 1024
 AUTH_PATH = DATA_DIR / "auth.json"
 AUTH_COOKIE = "errorjiang_session"
+GUEST_COOKIE = "errorjiang_guest"
+GUEST_COOKIE_MAX_AGE = 365 * 86400
 # 会话签名密钥在数据库里的存放键（见 stored_auth_secret）
 AUTH_SECRET_KEY = "auth_secret"
 AUTH_SESSION_DAYS = 7
@@ -472,6 +474,13 @@ MESSAGE_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 MESSAGE_IMAGE_TOTAL_MAX_BYTES = 15 * 1024 * 1024
 MESSAGE_IMAGE_MAX_COUNT = 9
 MESSAGE_DAILY_LIMIT = 9
+GUEST_MESSAGE_SETTINGS_KEY = "guest_message_settings_v1"
+
+
+class GuestMessageLimitError(Exception):
+    pass
+
+
 REPORT_TARGET_TYPES = ("message", "moment", "book", "recommendation", "music")
 REPORT_TARGET_LABELS = {
     "message": "留言",
@@ -1003,10 +1012,10 @@ def execute(sql, params=()):
         conn.close()
 
 
-def transaction(fn):
+def transaction(fn, immediate=False):
     conn = get_conn()
     try:
-        conn.execute("BEGIN")
+        conn.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
         result = fn(conn)
         conn.commit()
         return result
@@ -1182,6 +1191,10 @@ def init_db():
                 review_note TEXT,
                 hidden INTEGER NOT NULL DEFAULT 0,
                 device_info TEXT,
+                device_model TEXT,
+                browser_name TEXT,
+                client_platform TEXT,
+                guest_token_hash TEXT,
                 created_at TEXT NOT NULL
             );
 
@@ -1229,6 +1242,9 @@ def init_db():
                 kind TEXT NOT NULL DEFAULT 'post',
                 hidden INTEGER NOT NULL DEFAULT 0,
                 device_info TEXT,
+                device_model TEXT,
+                browser_name TEXT,
+                client_platform TEXT,
                 created_at TEXT NOT NULL
             );
 
@@ -2009,13 +2025,16 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
         ):
             if column not in music_columns:
                 conn.execute(ddl)
-        # 「设备信息」：留言和动态都记录一条「来自 <系统>」或管理员自定义的名称
+        # 设备信息：保留展示文案与结构化识别结果，便于以后改展示规则。
         for table in ("site_messages", "moments"):
             table_columns = {
                 row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
             }
-            if "device_info" not in table_columns:
-                conn.execute(f"ALTER TABLE {table} ADD COLUMN device_info TEXT")
+            for column in ("device_info", "device_model", "browser_name", "client_platform"):
+                if column not in table_columns:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+            if table == "site_messages" and "guest_token_hash" not in table_columns:
+                conn.execute("ALTER TABLE site_messages ADD COLUMN guest_token_hash TEXT")
         user_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()
         }
@@ -6943,34 +6962,110 @@ def describe_user_agent(user_agent):
     return f"{device} · {browser}"
 
 
-def device_info_label(user_agent):
-    """
-    留言 / 动态卡片上展示的「设备信息」自动识别结果：只认系统，不认浏览器。
-    判断顺序有讲究：
-      鸿蒙（OpenHarmony / HarmonyOS，鸿蒙 4.x 及以下的 UA 同时带 Android，必须先判；卡片上写「鸿蒙」）→
-      Android（它的 UA 里同时带 Linux）→ iOS（iPhone / iPad / iPod）→
-      iPadOS 13+ 的新 UA 会把自己报成 Macintosh，靠同一个 UA 里的 Mobile 认出来（先于 macOS）→
-      ChromeOS（带 CrOS）→ Windows → macOS → Linux →
-      认不出来（含空 UA）就记「来自 Web」。
-    """
+def user_agent_platform(user_agent):
     text = str(user_agent or "")
     if re.search(r"OpenHarmony|HarmonyOS", text, re.I):
-        return "来自 鸿蒙"
+        return "鸿蒙"
     if re.search(r"Android", text, re.I):
-        return "来自 Android"
-    if re.search(r"iPhone|iPad|iPod", text, re.I):
-        return "来自 iOS"
+        return "Android"
+    if re.search(r"iPhone", text, re.I):
+        return "iPhone"
+    if re.search(r"iPad", text, re.I):
+        return "iPad"
+    if re.search(r"iPod", text, re.I):
+        return "iOS"
     if re.search(r"Macintosh", text, re.I) and re.search(r"Mobile", text, re.I):
-        return "来自 iOS"
-    if re.search(r"CrOS", text):
-        return "来自 ChromeOS"
+        return "iPhone"
+    if re.search(r"CrOS", text, re.I):
+        return "ChromeOS"
     if re.search(r"Windows", text, re.I):
-        return "来自 Windows"
+        return "Windows"
     if re.search(r"Macintosh|Mac OS X", text, re.I):
-        return "来自 macOS"
+        return "macOS"
     if re.search(r"Linux", text, re.I):
-        return "来自 Linux"
-    return "来自 Web"
+        return "Linux"
+    return "Web"
+
+
+def user_agent_browser(user_agent):
+    text = str(user_agent or "").lower()
+    if "qqbrowser" in text or "mqqbrowser" in text:
+        return "QQ浏览器"
+    if "micromessenger" in text:
+        return "微信"
+    if "edg" in text or "edga" in text or "edgios" in text:
+        return "Edge"
+    if "firefox" in text or "fxios" in text:
+        return "Firefox"
+    if "opr/" in text or "opera" in text:
+        return "Opera"
+    if "chrome" in text or "crios" in text or "chromium" in text:
+        return "Chrome"
+    if "safari" in text:
+        return "Safari"
+    return ""
+
+
+def normalize_device_model(value):
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    text = re.sub(r"\s+Build/.*$", "", text, flags=re.I).strip()
+    if not text or text.lower() in {
+        "android",
+        "harmonyos",
+        "openharmony",
+        "unknown",
+        "k",
+        "mobile",
+        "web",
+    }:
+        return ""
+    return text[:80]
+
+
+def device_model_from_user_agent(user_agent):
+    text = str(user_agent or "")
+    harmony = re.search(r"HarmonyOS;\s*([^;)]+)", text, re.I)
+    if harmony:
+        model = normalize_device_model(harmony.group(1))
+        if model:
+            return model
+    for pattern in (
+        r"Android[^;)]*;\s*([^;()]+?)\s+Build/",
+        r"Android[^;)]*;\s*([^;()]+?)\s*[;)]",
+    ):
+        match = re.search(pattern, text, re.I)
+        if match:
+            model = normalize_device_model(match.group(1))
+            if model:
+                return model
+    return ""
+
+
+def device_profile(user_agent, client_model=""):
+    platform = user_agent_platform(user_agent)
+    browser = user_agent_browser(user_agent)
+    model = normalize_device_model(client_model) or device_model_from_user_agent(user_agent)
+    mobile = platform in {"鸿蒙", "Android", "iPhone", "iPad", "iOS"}
+    if mobile and model:
+        info = f"来自 {model}"
+    elif platform in {"鸿蒙", "Android", "iPhone", "iPad", "iOS"}:
+        info = f"来自 {platform}"
+    elif browser:
+        info = f"来自 {browser}"
+    elif platform != "Web":
+        info = f"来自 {platform}"
+    else:
+        info = "来自 Web"
+    return {
+        "device_info": info,
+        "device_model": model if mobile else "",
+        "browser_name": "" if mobile else browser,
+        "client_platform": platform,
+    }
+
+
+def device_info_label(user_agent, client_model=""):
+    return device_profile(user_agent, client_model)["device_info"]
 
 
 def write_activity(
@@ -7178,6 +7273,85 @@ def app_meta_set(key, value):
     execute(
         "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)", (key, str(value))
     )
+
+
+def guest_message_settings_defaults():
+    return {"enabled": True, "per_ip_limit": 5, "global_limit": 9}
+
+
+def normalize_guest_message_settings(payload):
+    defaults = guest_message_settings_defaults()
+    payload = payload or {}
+
+    def limit_value(key):
+        try:
+            value = int(payload.get(key, defaults[key]))
+        except (TypeError, ValueError):
+            raise ValueError("游客留言条数需为 0-999 之间的整数。")
+        if value < 0 or value > 999:
+            raise ValueError("游客留言条数需为 0-999 之间的整数。")
+        return value
+
+    return {
+        "enabled": bool(payload.get("enabled", defaults["enabled"])),
+        "per_ip_limit": limit_value("per_ip_limit"),
+        "global_limit": limit_value("global_limit"),
+    }
+
+
+def guest_message_settings():
+    settings = guest_message_settings_defaults()
+    raw = app_meta_get(GUEST_MESSAGE_SETTINGS_KEY, "")
+    if not raw:
+        return settings
+    try:
+        saved = json.loads(raw)
+    except json.JSONDecodeError:
+        return settings
+    if not isinstance(saved, dict):
+        return settings
+    try:
+        return normalize_guest_message_settings({**settings, **saved})
+    except ValueError:
+        return settings
+
+
+def guest_message_day_start():
+    return datetime.now().strftime("%Y-%m-%d 00:00:00")
+
+
+def guest_message_usage(client_ip):
+    start = guest_message_day_start()
+    per_ip = query_one(
+        """SELECT COUNT(*) AS n FROM site_messages
+           WHERE user_id IS NULL AND ip = ? AND parent_id IS NULL
+             AND created_at >= ?""",
+        (str(client_ip or ""), start),
+    )
+    total = query_one(
+        """SELECT COUNT(*) AS n FROM site_messages
+           WHERE user_id IS NULL AND parent_id IS NULL AND created_at >= ?""",
+        (start,),
+    )
+    return {
+        "per_ip_used": int((per_ip or {}).get("n") or 0),
+        "global_used": int((total or {}).get("n") or 0),
+        "reset_at": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d 00:00:00"),
+    }
+
+
+def guest_message_quota(client_ip):
+    settings = guest_message_settings()
+    usage = guest_message_usage(client_ip)
+    remaining = min(
+        max(0, int(settings["per_ip_limit"]) - usage["per_ip_used"]),
+        max(0, int(settings["global_limit"]) - usage["global_used"]),
+    )
+    return {**settings, **usage, "remaining": remaining if settings["enabled"] else 0}
+
+
+def guest_token_hash(token):
+    return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
 
 
 UPLOAD_LIMIT_META_KEY = "upload_limits_v1"
@@ -8356,7 +8530,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
     # ---------- 登录态 ----------
     def cookies(self):
         jar = {}
-        for part in (self.headers.get("Cookie") or "").split(";"):
+        headers = getattr(self, "headers", None) or {}
+        for part in (headers.get("Cookie") or "").split(";"):
             if "=" in part:
                 name, _, value = part.partition("=")
                 jar[name.strip()] = value.strip()
@@ -8646,6 +8821,41 @@ class InventoryHandler(BaseHTTPRequestHandler):
             cookie += "; Secure"
         return cookie
 
+    def guest_cookie_value(self, token, max_age=GUEST_COOKIE_MAX_AGE):
+        secure = FORCE_SECURE_COOKIES or (self.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+        cookie = (
+            f"{GUEST_COOKIE}={token}; Path=/; Max-Age={max_age}; "
+            "HttpOnly; SameSite=Lax"
+        )
+        if secure:
+            cookie += "; Secure"
+        return cookie
+
+    def ensure_guest_token(self):
+        try:
+            token = str(self.cookies().get(GUEST_COOKIE) or "")
+        except (AttributeError, TypeError):
+            token = ""
+        if re.fullmatch(r"[A-Za-z0-9_-]{20,200}", token):
+            return token, []
+        token = secrets.token_urlsafe(32)
+        return token, [("Set-Cookie", self.guest_cookie_value(token))]
+
+    def guest_owns_message(self, row):
+        row = row or {}
+        if row.get("user_id") is not None:
+            return False
+        stored_hash = str(
+            row.get("guest_token_hash") or row.get("message_guest_token_hash") or ""
+        )
+        row_ip = str(row.get("ip") or row.get("message_ip") or "")
+        if not stored_hash or not row_ip:
+            return False
+        token = str(self.cookies().get(GUEST_COOKIE) or "")
+        if not token or self.client_ip() != row_ip:
+            return False
+        return hmac.compare_digest(guest_token_hash(token), stored_hash)
+
     def origin_allowed(self):
         """同源校验：带 Origin 的写请求必须和本站一致，防 CSRF。"""
         origin = self.headers.get("Origin")
@@ -8754,6 +8964,18 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if path.startswith("/site-files/"):
             relative = unquote(path[len("/site-files/") :])
             return self.data_file_allowed(relative, identity)
+        if identity is None and path == "/api/site/messages/quota" and method == "GET":
+            return True
+        if identity is None and path == "/api/site/messages" and method == "POST":
+            # 是否开放由游客留言设置决定，处理器里统一返回可读的原因。
+            return True
+        if (
+            identity is None
+            and method == "DELETE"
+            and re.fullmatch(r"/api/site/messages/\d+", path)
+        ):
+            # 删除时只认 IP + 匿名 Cookie 的发布者，处理器里再校验。
+            return True
         if method != "GET":
             return False
         rule = guest_page_permission_for_path(path)
@@ -8907,6 +9129,13 @@ class InventoryHandler(BaseHTTPRequestHandler):
         enabled = bool(AUTH_STATE.get("enabled"))
         identity = self.session_identity()
         permissions = []
+        guest_headers = []
+        guest_quota = None
+        message_post_allowed = identity is not None
+        if identity is None:
+            _guest_token, guest_headers = self.ensure_guest_token()
+            guest_quota = guest_message_quota(self.client_ip())
+            message_post_allowed = bool(guest_quota.get("enabled"))
         pending_users = 0
         pending_attachments = 0
         pending_reports = 0
@@ -8940,6 +9169,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "nickname": identity.get("nickname") if identity else "",
                 "owner": bool(identity and identity.get("kind") == "owner"),
                 "admin": bool(identity and identity.get("kind") in ("owner", "admin")),
+                "message_post_allowed": message_post_allowed,
+                "guest_message_quota": guest_quota,
                 "permissions": permissions,
                 "guest_pages": [] if identity else sorted(guest_permission_set()),
                 "map_allowed": self.map_view_allowed(identity) if identity else False,
@@ -8951,6 +9182,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "pending_attachments": pending_attachments,
                 "pending_reports": pending_reports,
             },
+            headers=guest_headers,
         )
 
     def api_login(self, payload, member_only=False):
@@ -9518,6 +9750,45 @@ class InventoryHandler(BaseHTTPRequestHandler):
             },
         )
 
+    def guest_message_admin_payload(self):
+        usage = guest_message_usage("")
+        return {
+            "settings": guest_message_settings(),
+            "defaults": guest_message_settings_defaults(),
+            "usage": {
+                "global_used": usage["global_used"],
+                "reset_at": usage["reset_at"],
+            },
+        }
+
+    def api_admin_guest_message_settings(self):
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以查看游客留言设置。")
+            return
+        self.send_json(200, self.guest_message_admin_payload())
+
+    def api_admin_guest_message_settings_save(self, payload):
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以修改游客留言设置。")
+            return
+        try:
+            settings = normalize_guest_message_settings(payload)
+        except ValueError as exc:
+            api_error(self, 400, str(exc))
+            return
+        app_meta_set(
+            GUEST_MESSAGE_SETTINGS_KEY,
+            json.dumps(settings, ensure_ascii=False, separators=(",", ":")),
+        )
+        write_audit(
+            self.session_identity(),
+            "guest_message_settings",
+            "修改游客留言权限",
+            settings,
+        )
+        self.log_activity("guest_message_settings", "修改游客留言权限")
+        self.send_json(200, {"ok": True, **self.guest_message_admin_payload()})
+
     def role_permission_payload(self):
         member_groups = []
         for group in PERMISSION_GROUPS:
@@ -9543,6 +9814,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
             "member": sorted(role_permission_set(ROLE_MEMBER)),
             "member_defaults": list(DEFAULT_MEMBER_PERMISSIONS),
             "admin_permissions": admin_items,
+            "guest_message": self.guest_message_admin_payload(),
         }
 
     def api_admin_role_permissions(self, params):
@@ -10491,6 +10763,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_admin_notify(query)
             elif path == "/api/admin/upload-limits":
                 self.api_admin_upload_limits()
+            elif path == "/api/admin/guest-message-settings":
+                self.api_admin_guest_message_settings()
             elif path == "/api/references":
                 self.api_reference_projects()
             elif re.fullmatch(r"/api/recommendations/\d+/icon", path):
@@ -10686,6 +10960,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_admin_password(payload)
             elif path == "/api/admin/upload-limits":
                 self.api_admin_upload_limits_save(payload)
+            elif path == "/api/admin/guest-message-settings":
+                self.api_admin_guest_message_settings_save(payload)
             elif path == "/api/site/user-status":
                 self.api_site_user_status_save(payload)
             elif path == "/api/admin/notify/test":
@@ -12520,7 +12796,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
         rows = query(
             f"""SELECT f.id, f.message_id, f.file_name, f.file_path, f.file_size,
                        f.mime_type, f.purpose, f.status, f.uploaded_by,
-                       m.status AS message_status, m.user_id AS message_user_id
+                       m.status AS message_status, m.user_id AS message_user_id,
+                       m.ip AS message_ip, m.guest_token_hash AS message_guest_token_hash
                 FROM site_message_files f
                 LEFT JOIN site_messages m ON m.id = f.message_id
                 WHERE f.message_id IN ({placeholders})
@@ -12547,6 +12824,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 and uploader_id is not None
                 and int(uploader_id) == int(viewer_id)
             )
+            if not owned:
+                owned = self.guest_owns_message(row)
             visible = approved or is_admin or owned
             if not visible:
                 continue
@@ -12632,7 +12911,25 @@ class InventoryHandler(BaseHTTPRequestHandler):
     def api_site_message_quota(self):
         identity = self.session_identity()
         if not identity:
-            api_error(self, 401, "请登录后操作")
+            _token, headers = self.ensure_guest_token()
+            quota = guest_message_quota(self.client_ip())
+            self.send_json(
+                200,
+                {
+                    "guest": True,
+                    "enabled": quota["enabled"],
+                    "limit": min(
+                        int(quota["per_ip_limit"]), int(quota["global_limit"])
+                    ),
+                    "remaining": quota["remaining"],
+                    "per_ip_limit": quota["per_ip_limit"],
+                    "per_ip_used": quota["per_ip_used"],
+                    "global_limit": quota["global_limit"],
+                    "global_used": quota["global_used"],
+                    "reset_at": quota["reset_at"],
+                },
+                headers=headers,
+            )
             return
         user_id = 0 if identity.get("kind") == "owner" else identity.get("user_id")
         used = self.message_daily_used(user_id)
@@ -12962,11 +13259,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
         all_rows = query(
             """SELECT id, nickname, content, parent_id, user_id, ip, ip_region,
                       show_region, hidden, status, reviewed_by, reviewed_at,
-                      review_note, device_info, created_at
+                      review_note, device_info, device_model, browser_name,
+                      client_platform, guest_token_hash, created_at
                FROM site_messages
                ORDER BY COALESCE(parent_id, id) DESC, id ASC"""
         )
         by_id_all = {int(row["id"]): row for row in all_rows}
+
+        def row_is_mine(row):
+            if viewer_id is not None and row.get("user_id") is not None:
+                return int(row.get("user_id") or 0) == int(viewer_id)
+            return self.guest_owns_message(row)
 
         def hidden_in_thread(row):
             current = row
@@ -12999,10 +13302,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 root = visible_root(row)
                 if not root:
                     continue
-                mine = (
-                    viewer_id is not None
-                    and int(row.get("user_id") or 0) == int(viewer_id)
-                )
+                mine = row_is_mine(row)
                 if int(root["id"]) == int(row["id"]):
                     if row.get("status") == "approved" or mine:
                         rows.append(row)
@@ -13011,8 +13311,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
         my_ids = {
             int(row["id"])
             for row in rows
-            if viewer_id is not None
-            and int(row.get("user_id") or 0) == int(viewer_id)
+            if row_is_mine(row)
         }
         liked_ids = liked_target_ids(viewer_id, "message", [row["id"] for row in rows])
         user_ids = sorted(
@@ -13069,10 +13368,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 row["ip_region"] = region
         for row in rows:
             # 管理员可删任意留言；普通账号只能删自己发的（user_id 匹配）
-            owner_match = (
-                viewer_id not in (None, 0)
-                and int(row.get("user_id") or 0) == int(viewer_id)
-            )
+            owner_match = row_is_mine(row)
             can_delete_row = bool(is_admin or owner_match)
             row["files"] = files.get(row["id"], [])
             row["like_count"] = like_count_map.get(int(row["id"]), 0)
@@ -13103,6 +13399,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row.pop("user_id", None)
             row.pop("ip_region", None)
             row.pop("show_region", None)
+            row.pop("guest_token_hash", None)
+            row.pop("device_model", None)
+            row.pop("browser_name", None)
+            row.pop("client_platform", None)
         roots = [row for row in rows if not row.get("parent_id")]
         for root in roots:
             root["replies"] = []
@@ -13177,52 +13477,74 @@ class InventoryHandler(BaseHTTPRequestHandler):
             prepared.append((name, raw, mime_type, stored_name, purpose))
         return prepared, ""
 
-    def device_info_for(self, payload):
-        """
-        留言 / 动态要落库的「设备信息」：
-        要不要公开由提交时的 show_device 开关决定（和「IP属地」一样是可选项，默认不公开，
-        不公开时落空串、卡片上不显示）；文案一律由服务端按 User-Agent 自动识别
-        （来自 Windows / macOS / Linux / 鸿蒙 / Android / iOS / ChromeOS，认不出记「来自 Web」）；
-        不再接受 payload 里的自定义 device_info，防止伪造或出现不一致的设备名称。
-        """
+    def device_profile_for(self, payload):
         payload = payload or {}
         if payload.get("show_device") is not True:
-            return ""
-        return device_info_label(self.headers.get("User-Agent"))
+            return {
+                "device_info": "",
+                "device_model": "",
+                "browser_name": "",
+                "client_platform": "",
+            }
+        return device_profile(
+            self.headers.get("User-Agent"),
+            payload.get("device_model"),
+        )
+
+    def device_info_for(self, payload):
+        return self.device_profile_for(payload)["device_info"]
 
     def api_site_message_create(self, payload):
         """
-        发布独立留言。设备平台要不要公开由 show_device 决定（默认不公开），
-        文案按 User-Agent 自动识别，不接受客户端自定义设备名称。
+        发布独立留言。游客需要开放权限，并同时受 IP + 匿名 Cookie 所有权、
+        每 IP 每日额度和全站游客每日额度约束；游客内容全部先审后发。
         """
         identity = self.session_identity()
-        if not identity:
-            api_error(self, 401, "请登录后操作")
-            return
-        if not rate_allow("message", self.client_ip(), 5, 60):
+        is_guest = identity is None
+        client_ip = self.client_ip()
+        guest_headers = []
+        guest_token_value = ""
+        if is_guest:
+            guest_settings = guest_message_settings()
+            if not guest_settings["enabled"]:
+                api_error(self, 403, "游客留言暂时关闭，请登录后操作。")
+                return
+            guest_token_value, guest_headers = self.ensure_guest_token()
+        if not rate_allow("message", client_ip, 5, 60):
             api_error(self, 429, "留言太频繁，请稍后再试。")
             return
-        user_id = 0 if identity.get("kind") == "owner" else identity.get("user_id")
-        daily_used = self.message_daily_used(user_id)
-        daily_limit = self.message_limit_for_user(user_id)
-        if daily_used >= daily_limit:
-            api_error(
-                self,
-                429,
-                f"今天的留言额度已用完（每天最多 {daily_limit} 条），明天 0 点恢复。",
-            )
-            return
-        author = (
-            query_one("SELECT nickname, username FROM users WHERE id = ?", (user_id,))
-            if user_id
-            else None
-        )
-        if identity.get("kind") == "owner":
-            nickname = "管理员"
-        elif author:
-            nickname = (author.get("nickname") or "").strip()[:16]
+        user_id = None
+        if is_guest:
+            quota = guest_message_quota(client_ip)
+            if quota["per_ip_used"] >= quota["per_ip_limit"]:
+                api_error(self, 429, "这个网络今天的游客留言次数已用完，明天再尝试。")
+                return
+            if quota["global_used"] >= quota["global_limit"]:
+                api_error(self, 429, "今天游客留言总次数已用完，明天再尝试。")
+                return
+            nickname = "游客"
         else:
-            nickname = ""
+            user_id = 0 if identity.get("kind") == "owner" else identity.get("user_id")
+            daily_used = self.message_daily_used(user_id)
+            daily_limit = self.message_limit_for_user(user_id)
+            if daily_used >= daily_limit:
+                api_error(
+                    self,
+                    429,
+                    f"今天的留言额度已用完（每天最多 {daily_limit} 条），明天 0 点恢复。",
+                )
+                return
+            author = (
+                query_one("SELECT nickname, username FROM users WHERE id = ?", (user_id,))
+                if user_id
+                else None
+            )
+            if identity.get("kind") == "owner":
+                nickname = "管理员"
+            elif author:
+                nickname = (author.get("nickname") or "").strip()[:16]
+            else:
+                nickname = ""
         content = str(payload.get("content") or "").strip()
         parent_id = payload.get("parent_id")
         if parent_id not in (None, "", 0, "0"):
@@ -13253,10 +13575,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 400, "留言内容和附件不能同时为空。")
             return
         created_at = now_text()
-        client_ip = self.client_ip()
         show_region = 1 if payload.get("show_region") is True else 0
         ip_region = lookup_ip_region(client_ip) if show_region else ""
-        device_info = self.device_info_for(payload)
+        device = self.device_profile_for(payload)
         saved = []
         storage_limit = UPLOAD_LIMIT_HARD_MAX_BYTES
         try:
@@ -13274,16 +13595,43 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 400, str(exc))
             return
         uploader_id = user_id
-        needs_review = bool(content_has_sensitive or attachment_has_sensitive)
+        guest_token_digest = guest_token_hash(guest_token_value) if is_guest else ""
+        needs_review = bool(
+            is_guest or content_has_sensitive or attachment_has_sensitive
+        )
         message_status = "pending" if needs_review else "approved"
         file_status = message_status
 
         def write(conn):
+            if is_guest:
+                start = guest_message_day_start()
+                per_ip_row = conn.execute(
+                    """SELECT COUNT(*) FROM site_messages
+                       WHERE user_id IS NULL AND ip = ? AND parent_id IS NULL
+                         AND created_at >= ?""",
+                    (client_ip, start),
+                ).fetchone()
+                total_row = conn.execute(
+                    """SELECT COUNT(*) FROM site_messages
+                       WHERE user_id IS NULL AND parent_id IS NULL AND created_at >= ?""",
+                    (start,),
+                ).fetchone()
+                per_ip_used = int((per_ip_row or [0])[0] or 0)
+                global_used = int((total_row or [0])[0] or 0)
+                if per_ip_used >= guest_settings["per_ip_limit"]:
+                    raise GuestMessageLimitError(
+                        "这个网络今天的游客留言次数已用完，明天再尝试。"
+                    )
+                if global_used >= guest_settings["global_limit"]:
+                    raise GuestMessageLimitError(
+                        "今天游客留言总次数已用完，明天再尝试。"
+                    )
             cursor = conn.execute(
                 """INSERT INTO site_messages
                        (nickname, content, parent_id, user_id, ip, ip_region,
-                        show_region, status, device_info, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        show_region, status, device_info, device_model, browser_name,
+                        client_platform, guest_token_hash, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     nickname,
                     content,
@@ -13293,7 +13641,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     ip_region,
                     show_region,
                     message_status,
-                    device_info,
+                    device["device_info"],
+                    device["device_model"],
+                    device["browser_name"],
+                    device["client_platform"],
+                    guest_token_digest,
                     created_at,
                 ),
             )
@@ -13319,7 +13671,12 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return message_id
 
         try:
-            row_id = transaction(write)
+            row_id = transaction(write, immediate=is_guest)
+        except GuestMessageLimitError as exc:
+            for _name, relative, _size, _mime_type, _purpose in saved:
+                remove_data_file(relative)
+            api_error(self, 429, str(exc))
+            return
         except Exception:
             for _name, relative, _size, _mime_type, _purpose in saved:
                 remove_data_file(relative)
@@ -13346,17 +13703,31 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "Error酱：新的留言",
                 f"{nickname}：{excerpt}",
             )
-        self.send_json(
-            200,
-            {
-                "id": row_id,
-                "files": len(saved),
-                "pending_review": message_status == "pending",
-                "daily_limit": daily_limit,
-                "daily_used": daily_used + 1,
-                "daily_remaining": max(0, daily_limit - daily_used - 1),
-            },
-        )
+        if is_guest:
+            quota = guest_message_quota(client_ip)
+            response_daily_limit = min(
+                int(quota["per_ip_limit"]), int(quota["global_limit"])
+            )
+            response_daily_used = max(
+                int(quota["per_ip_used"]), int(quota["global_used"])
+            )
+            response_daily_remaining = quota["remaining"]
+        else:
+            response_daily_limit = daily_limit
+            response_daily_used = daily_used + 1
+            response_daily_remaining = max(0, daily_limit - daily_used - 1)
+        response_payload = {
+            "id": row_id,
+            "files": len(saved),
+            "pending_review": message_status == "pending",
+            "daily_limit": response_daily_limit,
+            "daily_used": response_daily_used,
+            "daily_remaining": response_daily_remaining,
+        }
+        if guest_headers:
+            self.send_json(200, response_payload, headers=guest_headers)
+        else:
+            self.send_json(200, response_payload)
 
     def api_site_photos(self, params):
         rows = query("SELECT * FROM site_photos ORDER BY album, sort_order, id DESC")
@@ -13738,7 +14109,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
         client_ip = self.client_ip()
         show_region = 1 if payload.get("show_region") is True else 0
         ip_region = lookup_ip_region(client_ip) if show_region else ""
-        device_info = self.device_info_for(payload)
+        device = self.device_profile_for(payload)
         saved = []
         storage_limit = upload_limit("moment_image")["max_file_bytes"]
         try:
@@ -13757,9 +14128,21 @@ class InventoryHandler(BaseHTTPRequestHandler):
             cursor = conn.execute(
                 """INSERT INTO moments
                        (content, tags, pinned, ip, ip_region, show_region, kind,
-                        device_info, created_at)
-                   VALUES (?, ?, 0, ?, ?, ?, 'post', ?, ?)""",
-                (content, tags, client_ip, ip_region, show_region, device_info, created_at),
+                        device_info, device_model, browser_name, client_platform,
+                        created_at)
+                   VALUES (?, ?, 0, ?, ?, ?, 'post', ?, ?, ?, ?, ?)""",
+                (
+                    content,
+                    tags,
+                    client_ip,
+                    ip_region,
+                    show_region,
+                    device["device_info"],
+                    device["device_model"],
+                    device["browser_name"],
+                    device["client_platform"],
+                    created_at,
+                ),
             )
             moment_id = cursor.lastrowid
             for name, relative, size in saved:
@@ -13860,17 +14243,30 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 api_error(self, 400, "说说内容不能为空。")
                 return
         pinned = 1 if payload.get("pinned", current.get("pinned")) else 0
-        # 设备信息：编辑表单提交时按「填了就自定义、留空回自动识别」处理；
-        # 公开开关（show_device）也在这里一起处理；
-        # 只发置顶之类的请求不会带这两个字段，原值保持不变。
-        device_info = current.get("device_info")
+        # 只发置顶之类的请求不会带设备字段，原值保持不变。
         if "show_device" in payload or "device_info" in payload:
-            device_info = self.device_info_for(payload)
-        execute(
-            """UPDATE moments SET content = ?, tags = ?, pinned = ?, device_info = ?
-               WHERE id = ?""",
-            (content, tags, pinned, device_info, moment_id),
-        )
+            device = self.device_profile_for(payload)
+            execute(
+                """UPDATE moments
+                   SET content = ?, tags = ?, pinned = ?, device_info = ?,
+                       device_model = ?, browser_name = ?, client_platform = ?
+                   WHERE id = ?""",
+                (
+                    content,
+                    tags,
+                    pinned,
+                    device["device_info"],
+                    device["device_model"],
+                    device["browser_name"],
+                    device["client_platform"],
+                    moment_id,
+                ),
+            )
+        else:
+            execute(
+                "UPDATE moments SET content = ?, tags = ?, pinned = ? WHERE id = ?",
+                (content, tags, pinned, moment_id),
+            )
         self.log_activity(
             "moment_update",
             f"编辑动态：{(content[:60] if content else '（仅配图）')}"
@@ -16241,24 +16637,25 @@ class InventoryHandler(BaseHTTPRequestHandler):
 
     def api_site_message_delete(self, path):
         identity = self.session_identity()
-        if not identity:
-            api_error(self, 401, "请登录后操作")
-            return
         item_id = int(path.split("/")[4])
         target = query_one(
-            "SELECT id, content, user_id FROM site_messages WHERE id = ?",
+            """SELECT id, content, user_id, ip, guest_token_hash
+               FROM site_messages WHERE id = ?""",
             (item_id,),
         )
         if not target:
             api_error(self, 404, "留言不存在。")
             return
-        # 管理员可删任意留言；普通账号只能删自己发的
+        # 管理员可删任意留言；普通账号只能删自己发的，游客只认 IP + 匿名 Cookie。
         viewer_id = (
-            0 if identity.get("kind") == "owner" else int(identity.get("user_id") or 0)
+            0
+            if identity and identity.get("kind") == "owner"
+            else int((identity or {}).get("user_id") or 0)
         )
-        if not self.is_admin() and (
-            viewer_id == 0 or int(target.get("user_id") or 0) != viewer_id
-        ):
+        owned = self.guest_owns_message(target)
+        if identity and target.get("user_id") is not None:
+            owned = viewer_id != 0 and int(target.get("user_id") or 0) == viewer_id
+        if not self.is_admin() and not owned:
             api_error(self, 403, "只能删除自己的留言。")
             return
         rows = query(
@@ -16300,7 +16697,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
         file_id = int(path.rsplit("/", 1)[1])
         row = query_one(
             """SELECT f.*, m.status AS message_status, m.user_id AS message_user_id,
-                      m.hidden AS message_hidden
+                      m.hidden AS message_hidden, m.ip AS message_ip,
+                      m.guest_token_hash AS message_guest_token_hash
                FROM site_message_files f
                LEFT JOIN site_messages m ON m.id = f.message_id
                WHERE f.id = ?""",
@@ -16310,13 +16708,18 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 404, "附件不存在。")
             return
         identity = self.session_identity()
-        if row.get("message_hidden") and identity is None:
-            api_error(self, 404, "附件不存在。")
-            return
         is_admin = self.is_admin()
         viewer_id = None
         if identity:
             viewer_id = 0 if identity.get("kind") == "owner" else identity.get("user_id")
+        guest_owned = self.guest_owns_message(row)
+        if (
+            row.get("message_hidden")
+            and identity is None
+            and not guest_owned
+        ):
+            api_error(self, 404, "附件不存在。")
+            return
         extension = os.path.splitext(row.get("file_name") or "")[1].lower()
         purpose = str(row.get("purpose") or "").strip().lower()
         if purpose not in {"attachment", "image"}:
@@ -16331,6 +16734,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
             and uploader_id is not None
             and int(uploader_id) == int(viewer_id)
         )
+        if not owned:
+            owned = guest_owned
         if purpose == "attachment":
             if not (is_admin or owned):
                 api_error(self, 403, "只有上传者本人和管理员可以下载附件。")

@@ -53,7 +53,7 @@ class MessageVisibilityTests(unittest.TestCase):
         self._db_patch.stop()
         self._temp.cleanup()
 
-    def handler(self, role="guest"):
+    def handler(self, role="guest", ip="198.51.100.10", guest_token="guest-token-1234567890"):
         handler = object.__new__(app.InventoryHandler)
         if role == "guest":
             identity = None
@@ -71,11 +71,13 @@ class MessageVisibilityTests(unittest.TestCase):
                 "username": role,
             }
         handler.headers = {"User-Agent": "test", "Host": "example.test"}
+        handler.cookies = lambda: {app.GUEST_COOKIE: guest_token} if guest_token else {}
+        handler.client_ip = lambda: ip
         handler.session_identity = lambda: identity
         handler.is_admin = lambda: role == "admin"
         handler.log_activity = lambda *args, **kwargs: None
         responses = []
-        handler.send_json = lambda status, payload: responses.append(
+        handler.send_json = lambda status, payload, headers=None: responses.append(
             (status, payload)
         )
         handler.file_responses = []
@@ -144,6 +146,135 @@ class MessageVisibilityTests(unittest.TestCase):
         )
         self.assertFalse(publisher_responses)
         self.assertEqual(len(publisher.file_responses), 1)
+
+    def test_guest_post_is_pending_and_owned_by_ip_and_cookie(self):
+        handler, responses = self.handler("guest")
+        with patch.object(app, "rate_allow", return_value=True), patch.object(
+            handler, "message_attachments", return_value=([], "")
+        ), patch.object(app, "notify_async"):
+            handler.api_site_message_create({"content": "游客待审核留言"})
+
+        self.assertEqual(responses[-1][0], 200)
+        message_id = responses[-1][1]["id"]
+        row = app.query_one(
+            """SELECT user_id, ip, guest_token_hash, status
+               FROM site_messages WHERE id = ?""",
+            (message_id,),
+        )
+        self.assertIsNone(row["user_id"])
+        self.assertEqual(row["ip"], "198.51.100.10")
+        self.assertEqual(row["status"], "pending")
+        self.assertEqual(
+            row["guest_token_hash"],
+            app.guest_token_hash("guest-token-1234567890"),
+        )
+
+        own_rows = self.messages_for("guest")
+        self.assertIn(message_id, {row["id"] for row in own_rows})
+        wrong_cookie, wrong_responses = self.handler(
+            "guest", guest_token="different-guest-token-123"
+        )
+        wrong_cookie.api_site_messages({})
+        wrong_ids = {row["id"] for row in wrong_responses[-1][1]}
+        self.assertNotIn(message_id, wrong_ids)
+
+        moved_ip, moved_responses = self.handler(
+            "guest", ip="198.51.100.11"
+        )
+        moved_ip.api_site_messages({})
+        moved_ids = {row["id"] for row in moved_responses[-1][1]}
+        self.assertNotIn(message_id, moved_ids)
+
+    def test_guest_attachment_requires_matching_guest_or_admin(self):
+        guest_token = "guest-token-file-1234567890"
+        message_id = app.execute(
+            """INSERT INTO site_messages
+                   (nickname, content, user_id, ip, guest_token_hash, status, created_at)
+               VALUES ('游客', '仅附件', NULL, ?, ?, 'approved', ?)""",
+            (
+                "198.51.100.10",
+                app.guest_token_hash(guest_token),
+                self.stamp,
+            ),
+        )
+        file_id = app.execute(
+            """INSERT INTO site_message_files
+                   (message_id, file_name, file_path, file_size, mime_type,
+                    purpose, status, uploaded_by, created_at)
+               VALUES (?, 'guest.zip', 'site_message_files/guest.zip',
+                       128, 'application/zip', 'attachment', 'approved', NULL, ?)""",
+            (message_id, self.stamp),
+        )
+
+        wrong, wrong_responses = self.handler(
+            "guest", guest_token="other-guest-token-123456"
+        )
+        wrong.api_site_message_file(f"/api/site/message-files/{file_id}")
+        self.assertIn("error", wrong_responses[-1][1])
+        self.assertFalse(wrong.file_responses)
+
+        owner, owner_responses = self.handler(
+            "guest", guest_token=guest_token
+        )
+        owner.api_site_message_file(f"/api/site/message-files/{file_id}")
+        self.assertFalse(owner_responses)
+        self.assertEqual(len(owner.file_responses), 1)
+
+        admin, admin_responses = self.handler("admin")
+        admin.api_site_message_file(f"/api/site/message-files/{file_id}")
+        self.assertFalse(admin_responses)
+        self.assertEqual(len(admin.file_responses), 1)
+
+        member, member_responses = self.handler("member")
+        member.api_site_message_file(f"/api/site/message-files/{file_id}")
+        self.assertIn("error", member_responses[-1][1])
+        self.assertFalse(member.file_responses)
+
+    def test_guest_quota_applies_per_ip_and_globally(self):
+        app.app_meta_set(
+            app.GUEST_MESSAGE_SETTINGS_KEY,
+            '{"enabled": true, "per_ip_limit": 5, "global_limit": 9}',
+        )
+        for index in range(5):
+            app.execute(
+                """INSERT INTO site_messages
+                       (nickname, content, user_id, ip, status, created_at)
+                   VALUES ('游客', ?, NULL, '198.51.100.10', 'pending', ?)""",
+                (f"同 IP {index}", app.now_text()),
+            )
+        for index in range(4):
+            app.execute(
+                """INSERT INTO site_messages
+                       (nickname, content, user_id, ip, status, created_at)
+                   VALUES ('游客', ?, NULL, '198.51.100.11', 'pending', ?)""",
+                (f"其他 IP {index}", app.now_text()),
+            )
+
+        first = app.guest_message_quota("198.51.100.10")
+        second = app.guest_message_quota("198.51.100.11")
+        third = app.guest_message_quota("198.51.100.12")
+        self.assertEqual(first["per_ip_used"], 5)
+        self.assertEqual(first["global_used"], 9)
+        self.assertEqual(first["remaining"], 0)
+        self.assertEqual(second["remaining"], 0)
+        self.assertEqual(third["remaining"], 0)
+
+    def test_guest_settings_are_editable_from_workbench(self):
+        parsed = app.normalize_guest_message_settings(
+            {"enabled": False, "per_ip_limit": 3, "global_limit": 7}
+        )
+        self.assertEqual(
+            parsed,
+            {"enabled": False, "per_ip_limit": 3, "global_limit": 7},
+        )
+        with self.assertRaises(ValueError):
+            app.normalize_guest_message_settings({"per_ip_limit": 1000})
+
+        script = (app.STATIC_DIR / "workbench.js").read_text(encoding="utf-8")
+        self.assertIn("guestMessageEnabled", script)
+        self.assertIn("guestMessagePerIpLimit", script)
+        self.assertIn("guestMessageGlobalLimit", script)
+        self.assertIn("/api/admin/guest-message-settings", script)
 
 
 if __name__ == "__main__":

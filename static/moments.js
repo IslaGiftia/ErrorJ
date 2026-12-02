@@ -130,7 +130,7 @@
 
   function formatTime(text) {
     if (window.ErrorRelativeTime) {
-      return window.ErrorRelativeTime.format(text);
+      return window.ErrorRelativeTime.formatCalendar(text);
     }
     var value = String(text || "");
     var match = value.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
@@ -139,15 +139,27 @@
     var seconds = Math.max(0, Math.round((Date.now() - then.getTime()) / 1000));
     if (seconds < 60) return "刚刚";
     if (seconds < 3600) return Math.round(seconds / 60) + " 分钟前";
-    if (seconds < 86400) return Math.round(seconds / 3600) + " 小时前";
-    var days = Math.max(1, Math.floor(seconds / 86400));
-    return Math.min(999999, days) + " 天前";
+    var today = new Date();
+    today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var thatDay = new Date(then.getFullYear(), then.getMonth(), then.getDate());
+    var dayDiff = Math.max(
+      0,
+      Math.round((today.getTime() - thatDay.getTime()) / 86400000)
+    );
+    if (dayDiff === 0) return Math.round(seconds / 3600) + " 小时前";
+    if (dayDiff === 1) return "昨天";
+    if (dayDiff === 2) return "前天";
+    return Math.min(999999, dayDiff) + " 天前";
   }
 
   function timeNode(className, text) {
     var node = el("span", className);
     if (window.ErrorRelativeTime) {
-      window.ErrorRelativeTime.render(node, text);
+      window.ErrorRelativeTime.render(
+        node,
+        text,
+        window.ErrorRelativeTime.formatCalendar
+      );
     } else {
       node.textContent = formatTime(text);
     }
@@ -317,13 +329,20 @@
         return fileToBase64(file).then(function (data) {
           return { name: file.name, data_base64: data };
         });
-      })
-    ).then(function (images) {
+      }).concat([
+        window.ErrorDeviceInfo
+          ? window.ErrorDeviceInfo.collect()
+          : Promise.resolve({}),
+      ])
+    ).then(function (results) {
+      var images = results.slice(0, -1);
+      var deviceInfo = results[results.length - 1] || {};
       var payload = {
         content: content,
         images: images,
         show_region: $("momentShowRegion").checked,
         show_device: $("momentShowDevice").checked,
+        device_model: deviceInfo.device_model || "",
       };
       if (!withImages) {
         return api("/api/moments", {
@@ -1505,7 +1524,7 @@
   $("momentShowRegion").checked = false;
   $("momentShowDevice").checked = false;
   bindVisibilityToggle("momentShowRegionBtn", "momentShowRegion", "IP属地");
-  bindVisibilityToggle("momentShowDeviceBtn", "momentShowDevice", "设备平台");
+  bindVisibilityToggle("momentShowDeviceBtn", "momentShowDevice", "设备信息");
   refreshIcons();
 
   var momentList = $("momentList");

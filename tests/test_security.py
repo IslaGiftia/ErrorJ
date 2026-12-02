@@ -391,6 +391,31 @@ class MusicDurationTests(unittest.TestCase):
                 self.assertAlmostEqual(stored["duration"], 1.0, places=2)
 
 
+class DeviceProfileTests(unittest.TestCase):
+    def test_pc_uses_browser_name(self):
+        firefox = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
+        edge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36 Edg/131.0"
+        chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
+        qq = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 QQBrowser/10.8"
+        self.assertEqual(app.device_info_label(firefox), "来自 Firefox")
+        self.assertEqual(app.device_info_label(edge), "来自 Edge")
+        self.assertEqual(app.device_info_label(chrome), "来自 Chrome")
+        self.assertEqual(app.device_info_label(qq), "来自 QQ浏览器")
+
+    def test_mobile_prefers_model_and_ios_falls_back(self):
+        android = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro Build/AP1A) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+        iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1"
+        self.assertEqual(
+            app.device_info_label(android, "Xiaomi 14"),
+            "来自 Xiaomi 14",
+        )
+        self.assertEqual(app.device_info_label(iphone), "来自 iPhone")
+
+    def test_unknown_browser_falls_back_to_platform(self):
+        agent = "CustomClient/1.0 (Windows NT 10.0; Win64; x64)"
+        self.assertEqual(app.device_info_label(agent), "来自 Windows")
+
+
 class ClientIpTests(unittest.TestCase):
     def setUp(self):
         self.handler = object.__new__(app.InventoryHandler)
@@ -3278,7 +3303,7 @@ class ComplianceWorkflowTests(unittest.TestCase):
         self.assertEqual(app.LOG_RETENTION_DAYS, 180)
 
     def test_device_info_label(self):
-        """UA 自动识别只认系统：鸿蒙 / Android / iOS 优先，其次 ChromeOS / Windows / macOS / Linux。"""
+        """移动端优先型号/系统，PC 端优先浏览器名称，再回退系统。"""
         windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0"
         android = "Mozilla/5.0 (Linux; Android 14; Pixel 7) Mobile Safari/537.36"
         iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"
@@ -3305,14 +3330,14 @@ class ComplianceWorkflowTests(unittest.TestCase):
             "Mozilla/5.0 (Phone; OpenHarmony 5.0) AppleWebKit/537.36 (KHTML, like Gecko) "
             "Chrome/114.0.0.0 Safari/537.36 ArkWeb/4.1.6.1 Mobile"
         )
-        self.assertEqual(app.device_info_label(windows), "来自 Windows")
-        self.assertEqual(app.device_info_label(android), "来自 Android")
-        self.assertEqual(app.device_info_label(iphone), "来自 iOS")
-        self.assertEqual(app.device_info_label(ipad_new), "来自 iOS")
-        self.assertEqual(app.device_info_label(mac), "来自 macOS")
-        self.assertEqual(app.device_info_label(linux), "来自 Linux")
-        self.assertEqual(app.device_info_label(chromeos), "来自 ChromeOS")
-        self.assertEqual(app.device_info_label(harmony4), "来自 鸿蒙")
+        self.assertEqual(app.device_info_label(windows), "来自 Chrome")
+        self.assertEqual(app.device_info_label(android), "来自 Pixel 7")
+        self.assertEqual(app.device_info_label(iphone), "来自 iPhone")
+        self.assertEqual(app.device_info_label(ipad_new), "来自 iPhone")
+        self.assertEqual(app.device_info_label(mac), "来自 Safari")
+        self.assertEqual(app.device_info_label(linux), "来自 Firefox")
+        self.assertEqual(app.device_info_label(chromeos), "来自 Chrome")
+        self.assertEqual(app.device_info_label(harmony4), "来自 ALN-AL80")
         self.assertEqual(app.device_info_label(open_harmony), "来自 鸿蒙")
         self.assertEqual(app.device_info_label("harmonyos"), "来自 鸿蒙")
         self.assertEqual(app.device_info_label(""), "来自 Web")
@@ -3870,6 +3895,9 @@ class ComplianceWorkflowTests(unittest.TestCase):
             relative,
         )
         self.assertIn('node.dataset.exactTime = exact;', relative)
+        self.assertIn("function formatCalendar(value)", relative)
+        self.assertIn('if (dayDiff === 1) return "昨天";', relative)
+        self.assertIn('if (dayDiff === 2) return "前天";', relative)
         sidebar_css = (app.STATIC_DIR / "site" / "sidebar.css").read_text(
             encoding="utf-8"
         )
@@ -3880,12 +3908,17 @@ class ComplianceWorkflowTests(unittest.TestCase):
         for filename in ("moments.js", "messages.js"):
             script = (app.STATIC_DIR / filename).read_text(encoding="utf-8")
             self.assertIn("window.ErrorRelativeTime", script)
+            self.assertIn("formatCalendar", script)
             self.assertIn("timeNode(", script)
             html = (app.STATIC_DIR / filename.replace(".js", ".html")).read_text(
                 encoding="utf-8"
             )
             self.assertLess(
                 html.index("/static/site/relative-time.js"),
+                html.index("/static/" + filename),
+            )
+            self.assertLess(
+                html.index("/static/site/device-info.js"),
                 html.index("/static/" + filename),
             )
         sidebar = (app.STATIC_DIR / "site" / "sidebar.js").read_text(

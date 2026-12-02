@@ -1074,6 +1074,16 @@ svg {
   background: var(--wb-surface-2, var(--wb-hover));
 }
 
+.wb-guest-message-settings {
+  display: block;
+  margin-top: 14px;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--wb-line);
+  border-radius: 0;
+  background: transparent;
+}
+
 .wb-msg-limit-title {
   display: flex;
   align-items: center;
