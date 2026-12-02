@@ -8921,24 +8921,30 @@ seed：SHA256 =
 部署步骤：
 
 ```text
-提交：待发布
-seed：待计算
+提交：0a4fbba7cf0ec9cb5c9e8db6b731cff58aada80f
+      feat: open guest messages and improve device labels
+seed：SHA256 =
+      6c9920acf71c9a6a139f73971da70e37debc00bce72635eceeafed8b0c10196d
+备份：/data/errorjiang-backup/20261202-0a4fbba
 服务器：stop errorjiang -> 备份
-      -> git pull --ff-only
-      -> app.init_db() -> 导入 2026-12-02
+      -> git pull --ff-only -> 0a4fbba
+      -> app.init_db() -> 导入 2026-12-02（新增 1 条）
       -> start errorjiang
 ```
 
 最终验证：
 
 ```text
-服务      -> 待验证
-健康      -> 待验证
-版本      -> 待验证
-更新日志  -> 待验证
-游客留言  -> 待验证
-设备识别  -> 待验证
-时间显示  -> 待验证
-回滚      -> 保留发布前数据库、WAL / SHM 与 changelog seed 备份
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时 HEAD = 0a4fbba
+更新日志  -> 2026-12-02 23:16:49，id 836，kind=log
+游客接口  -> message_post_allowed=true，额度 5 / 9
+静态文件  -> device-info / relative-time / messages / moments / workbench
+             SHA256 与本机一致
+线上页面  -> 桌面 1440、手机 390 都能看到游客留言编辑区，
+             设备信息按钮正常，无横向溢出
+回滚      -> /data/errorjiang-backup/20261202-0a4fbba
+             含发布前 inventory.db 与 changelog-seed.json
 ```
 
