@@ -689,6 +689,48 @@ class MessageAttachmentTests(unittest.TestCase):
         self.assertEqual(error, "")
         self.assertEqual(prepared[0][4], "attachment")
 
+    def test_wav_and_common_media_formats_are_allowed_as_attachments(self):
+        for extension in (".wav", ".mp3", ".flac", ".mp4", ".mkv", ".docx", ".pptx"):
+            self.assertIn(extension, app.MESSAGE_FILE_EXTENSIONS)
+        payload = {
+            "files": [
+                {
+                    "name": "recording.wav",
+                    "kind": "attachment",
+                    "data_base64": base64.b64encode(b"RIFF\x00\x00\x00\x00WAVE").decode(
+                        "ascii"
+                    ),
+                }
+            ]
+        }
+
+        prepared, error = self.handler.message_attachments(payload)
+
+        self.assertEqual(error, "")
+        self.assertEqual(prepared[0][0], "recording.wav")
+        self.assertEqual(prepared[0][4], "attachment")
+
+    def test_upload_limits_expose_backend_extension_whitelist(self):
+        responses = []
+        self.handler.send_json = lambda status, payload: responses.append(
+            (status, payload)
+        )
+
+        self.handler.api_site_upload_limits()
+
+        allowed = responses[-1][1]["allowed_extensions"]["message_file"]
+        self.assertIn(".wav", allowed)
+        self.assertIn(".docx", allowed)
+        self.assertIn(".mp4", allowed)
+        self.assertEqual(set(allowed), app.MESSAGE_FILE_EXTENSIONS)
+
+    def test_message_uploader_uses_expanded_audio_capable_picker(self):
+        script = (app.STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+        html = (app.STATIC_DIR / "messages.html").read_text(encoding="utf-8")
+        self.assertIn('".wav"', script)
+        self.assertIn('allowed("message_file")', script)
+        self.assertIn("audio/*", html)
+
 
 class MessageAttachmentVisibilityTests(unittest.TestCase):
     def setUp(self):

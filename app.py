@@ -667,31 +667,180 @@ UPLOAD_LIMIT_SCHEMA = (
     },
 )
 MESSAGE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
-MESSAGE_FILE_EXTENSIONS = MESSAGE_IMAGE_EXTENSIONS | {
-    ".7z",
-    ".apk",
-    ".bin",
-    ".brd",
+MESSAGE_AUDIO_EXTENSIONS = {
+    ".aac",
+    ".aif",
+    ".aiff",
+    ".amr",
+    ".ape",
+    ".flac",
+    ".m4a",
+    ".mp3",
+    ".oga",
+    ".ogg",
+    ".opus",
+    ".wav",
+    ".wma",
+}
+MESSAGE_VIDEO_EXTENSIONS = {
+    ".avi",
+    ".flv",
+    ".m2ts",
+    ".m4v",
+    ".mkv",
+    ".mov",
+    ".mp4",
+    ".mts",
+    ".ts",
+    ".webm",
+    ".wmv",
+}
+MESSAGE_DOCUMENT_EXTENSIONS = {
+    ".azw",
+    ".azw3",
+    ".bib",
+    ".cbz",
     ".csv",
-    ".elf",
-    ".exe",
-    ".gz",
-    ".hex",
+    ".doc",
+    ".docm",
+    ".docx",
+    ".dot",
+    ".dotx",
+    ".epub",
+    ".fb2",
+    ".ini",
     ".json",
-    ".kicad_pcb",
-    ".kicad_sch",
+    ".log",
+    ".markdown",
+    ".md",
+    ".mobi",
+    ".odp",
+    ".ods",
+    ".odt",
     ".pdf",
-    ".pcb",
+    ".pot",
+    ".potx",
+    ".ppt",
+    ".pptm",
+    ".pptx",
+    ".rtf",
+    ".tex",
+    ".toml",
+    ".tsv",
+    ".txt",
+    ".xls",
+    ".xlsm",
+    ".xlsx",
+    ".xlt",
+    ".xltx",
+    ".xml",
+    ".yaml",
+    ".yml",
+}
+MESSAGE_ARCHIVE_EXTENSIONS = {
+    ".7z",
+    ".bz2",
+    ".gz",
     ".rar",
-    ".sch",
     ".tar",
     ".tgz",
-    ".txt",
-    ".md",
-    ".xls",
-    ".xlsx",
+    ".xz",
     ".zip",
+    ".zst",
 }
+MESSAGE_CODE_EXTENSIONS = {
+    ".asm",
+    ".bat",
+    ".c",
+    ".cc",
+    ".cmake",
+    ".cpp",
+    ".css",
+    ".h",
+    ".hpp",
+    ".htm",
+    ".html",
+    ".ino",
+    ".js",
+    ".jsx",
+    ".ld",
+    ".less",
+    ".mjs",
+    ".mk",
+    ".ps1",
+    ".py",
+    ".s",
+    ".sass",
+    ".scss",
+    ".sh",
+    ".sql",
+    ".sv",
+    ".svh",
+    ".ts",
+    ".tsx",
+    ".v",
+    ".vhd",
+    ".vhdl",
+}
+MESSAGE_ENGINEERING_EXTENSIONS = {
+    ".bin",
+    ".brd",
+    ".dxf",
+    ".dwg",
+    ".eep",
+    ".elf",
+    ".hex",
+    ".iges",
+    ".igs",
+    ".kicad_pcb",
+    ".kicad_sch",
+    ".map",
+    ".mot",
+    ".pcb",
+    ".sch",
+    ".srec",
+    ".step",
+    ".stl",
+    ".stp",
+    ".uf2",
+}
+MESSAGE_PACKAGE_EXTENSIONS = {
+    ".aab",
+    ".apk",
+    ".deb",
+    ".dmg",
+    ".exe",
+    ".img",
+    ".iso",
+    ".msi",
+    ".pkg",
+    ".rpm",
+}
+MESSAGE_FONT_EXTENSIONS = {".otf", ".ttf", ".woff", ".woff2"}
+MESSAGE_ATTACHMENT_IMAGE_EXTENSIONS = {
+    ".ai",
+    ".avif",
+    ".eps",
+    ".heic",
+    ".heif",
+    ".ico",
+    ".psd",
+    ".svg",
+    ".tif",
+    ".tiff",
+}
+MESSAGE_FILE_EXTENSIONS = (
+    MESSAGE_IMAGE_EXTENSIONS
+    | MESSAGE_AUDIO_EXTENSIONS
+    | MESSAGE_VIDEO_EXTENSIONS
+    | MESSAGE_DOCUMENT_EXTENSIONS
+    | MESSAGE_ARCHIVE_EXTENSIONS
+    | MESSAGE_CODE_EXTENSIONS
+    | MESSAGE_ENGINEERING_EXTENSIONS
+    | MESSAGE_PACKAGE_EXTENSIONS
+    | MESSAGE_FONT_EXTENSIONS
+    | MESSAGE_ATTACHMENT_IMAGE_EXTENSIONS
+)
 WORKBENCH_CATEGORIES = {"source", "firmware", "document", "image", "other"}
 WORKBENCH_REPAIR_STATUSES = {"open", "repairing", "completed", "cancelled"}
 WORKBENCH_EXTENSIONS = {
@@ -9066,7 +9215,16 @@ class InventoryHandler(BaseHTTPRequestHandler):
         return False
 
     def api_site_upload_limits(self):
-        self.send_json(200, {"limits": upload_limits()})
+        self.send_json(
+            200,
+            {
+                "limits": upload_limits(),
+                "allowed_extensions": {
+                    "message_file": sorted(MESSAGE_FILE_EXTENSIONS),
+                    "message_image": sorted(MESSAGE_IMAGE_EXTENSIONS),
+                },
+            },
+        )
 
     def api_site_user_status_save(self, payload):
         """本人设置自己的展示状态：在线 / 在线-<设备> / 隐身。

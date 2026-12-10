@@ -35,6 +35,7 @@
 
   var cache = null;
   var pending = null;
+  var allowedCache = {};
 
   function clone(value) {
     var copy = {};
@@ -80,6 +81,18 @@
         return response.ok ? response.json() : null;
       })
       .then(function (data) {
+        allowedCache = {};
+        var allowed = data && data.allowed_extensions;
+        Object.keys(allowed || {}).forEach(function (key) {
+          if (!Array.isArray(allowed[key])) return;
+          allowedCache[key] = allowed[key]
+            .map(function (item) {
+              return String(item || "").trim().toLowerCase();
+            })
+            .filter(function (item) {
+              return item.charAt(0) === ".";
+            });
+        });
         cache = normalize(data && data.limits);
         return cache;
       })
@@ -108,6 +121,10 @@
     return Number(get(key).max_count) || 1;
   }
 
+  function allowed(key) {
+    return (allowedCache[key] || []).slice();
+  }
+
   function megabytes(value) {
     var number = Number(value || 0) / (1024 * 1024);
     if (!isFinite(number) || number <= 0) return 0;
@@ -132,6 +149,7 @@
     get: get,
     bytes: bytes,
     count: count,
+    allowed: allowed,
     megabytes: megabytes,
     label: label,
     apply: apply,

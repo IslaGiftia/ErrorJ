@@ -9,29 +9,36 @@
   var MAX_IMAGE_TOTAL_BYTES = 15 * 1024 * 1024;
   var IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"];
   var FILE_EXTENSIONS = IMAGE_EXTENSIONS.concat([
-    ".7z",
-    ".apk",
-    ".bin",
-    ".brd",
-    ".csv",
-    ".elf",
-    ".exe",
-    ".gz",
-    ".hex",
-    ".json",
-    ".kicad_pcb",
-    ".kicad_sch",
-    ".md",
-    ".pdf",
-    ".pcb",
-    ".rar",
-    ".sch",
-    ".tar",
-    ".tgz",
-    ".txt",
-    ".xls",
-    ".xlsx",
-    ".zip",
+    // 音频
+    ".aac", ".aif", ".aiff", ".amr", ".ape", ".flac", ".m4a", ".mp3",
+    ".oga", ".ogg", ".opus", ".wav", ".wma",
+    // 视频
+    ".avi", ".flv", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mts",
+    ".ts", ".webm", ".wmv",
+    // 文档、表格、演示与电子书
+    ".azw", ".azw3", ".bib", ".cbz", ".csv", ".doc", ".docm", ".docx",
+    ".dot", ".dotx", ".epub", ".fb2", ".ini", ".json", ".log",
+    ".markdown", ".md", ".mobi", ".odp", ".ods", ".odt", ".pdf", ".pot",
+    ".potx", ".ppt", ".pptm", ".pptx", ".rtf", ".tex", ".toml", ".tsv",
+    ".txt", ".xls", ".xlsm", ".xlsx", ".xlt", ".xltx", ".xml", ".yaml",
+    ".yml",
+    // 压缩包
+    ".7z", ".bz2", ".gz", ".rar", ".tar", ".tgz", ".xz", ".zip", ".zst",
+    // 代码与工程文本
+    ".asm", ".bat", ".c", ".cc", ".cmake", ".cpp", ".css", ".h", ".hpp",
+    ".htm", ".html", ".ino", ".js", ".jsx", ".ld", ".less", ".mjs", ".mk",
+    ".ps1", ".py", ".s", ".sass", ".scss", ".sh", ".sql", ".sv", ".svh",
+    ".ts", ".tsx", ".v", ".vhd", ".vhdl",
+    // 固件、EDA 与三维模型
+    ".bin", ".brd", ".dxf", ".dwg", ".eep", ".elf", ".hex", ".iges", ".igs",
+    ".kicad_pcb", ".kicad_sch", ".map", ".mot", ".pcb", ".sch", ".srec",
+    ".step", ".stl", ".stp", ".uf2",
+    // 安装包与磁盘镜像
+    ".aab", ".apk", ".deb", ".dmg", ".exe", ".img", ".iso", ".msi", ".pkg",
+    ".rpm",
+    // 字体与设计文件
+    ".otf", ".ttf", ".woff", ".woff2", ".ai", ".avif", ".eps", ".heic",
+    ".heif", ".ico", ".psd", ".svg", ".tif", ".tiff",
   ]);
   var pendingAttachments = [];
   var pendingImages = [];
@@ -83,6 +90,17 @@
     MAX_IMAGE_BYTES = Number(imageLimits.max_file_bytes) || MAX_IMAGE_BYTES;
     MAX_IMAGE_TOTAL_BYTES =
       Number(imageLimits.max_total_bytes) || MAX_IMAGE_TOTAL_BYTES;
+    var allowedFiles =
+      window.ErrorUploadLimits.allowed &&
+      window.ErrorUploadLimits.allowed("message_file");
+    if (allowedFiles && allowedFiles.length) {
+      FILE_EXTENSIONS.splice.apply(
+        FILE_EXTENSIONS,
+        [0, FILE_EXTENSIONS.length].concat(allowedFiles)
+      );
+      var fileInput = $("fileInput");
+      if (fileInput) fileInput.accept = FILE_EXTENSIONS.join(",");
+    }
     var hint = $("messageUploadHint");
     if (hint) {
       hint.textContent =
