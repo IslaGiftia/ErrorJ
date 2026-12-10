@@ -8989,3 +8989,43 @@ seed：SHA256 =
 回滚      -> /data/errorjiang-backup/20261210-bd16a17
              含发布前 inventory.db 与 changelog-seed.json
 ```
+## 185. 2026-12-10 21:58:14 动态新增时间范围筛选
+
+来源：动态页只能看全部内容或按分享 / 点赞筛选，没有「只看最近几天」的入口；右侧「更新日志」卡也应跟着一起筛。同时把「开发日志」的展开明细收紧为仅管理员可用。
+
+完成内容：
+
+- 动态页在「全部动态」右侧新增「展示时间范围」下拉：全部时间 / 最近三天 / 最近一周 / 最近一月 / 最近三月 / 最近一年，边界按本地零点算自然日；选择写回地址栏 `?range=`。
+- 右侧「更新日志」卡读取同一个范围，切换时即时重建：条数、徽标和空状态一起变，范围也进入刷新签名，20 秒轮询不会把筛掉的行塞回来。
+- 「开发日志」的明细只对管理员渲染，普通账号和游客只看到那一行概要；游客点展开提示「请登录后操作」，登录的非管理员提示「仅管理员可展开日志详情」。
+- 仓库 README 从 482 行精简为 48 行的简单介绍，原有细节由 `DEPLOYMENT_LOG.md`、`ERRORJIANG_MAINTENANCE.md` 和站内文档承担。
+- 新增 4 项 unittest：下拉位置 / 选项 / URL 参数、侧栏卡同步、日志明细管理员专属。
+
+部署步骤：
+
+```text
+提交：4f8156c  feat: add moment time range filter and sync the sidebar update card
+      f474311  docs: simplify the project README
+seed：SHA256 =
+      044624419dca0495166c0192c6dc66d1f792a4e9c0052099691991c917ec330e
+备份：/data/errorjiang-backup/20261210-f474311
+服务器：stop errorjiang -> 备份 inventory.db + changelog-seed.json
+      -> git pull --ff-only -> f474311
+      -> 安装 seed -> 导入 2026-12-10（新增 2 条）
+      -> start errorjiang
+本次没有表结构变更，也没有改 app.py；重启只为让导入在服务停止状态下完成。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时 HEAD = f474311
+更新日志  -> 2026-12-10 21:24:01（id 841）、21:58:14（id 842），kind=log
+静态文件  -> moments.js / moments.html / moments.css / site/sidebar.js
+             SHA256 与本机一致
+线上页面  -> /moments 返回 200，含 #momentRangeBtn 与 data-mo-range="365d"
+回滚      -> /data/errorjiang-backup/20261210-f474311
+             含发布前 inventory.db 与 changelog-seed.json
+```
