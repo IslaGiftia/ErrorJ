@@ -8948,3 +8948,44 @@ seed：SHA256 =
              含发布前 inventory.db 与 changelog-seed.json
 ```
 
+## 184. 2026-12-10 21:24:01 留言附件格式白名单扩充
+
+来源：留言附件的可选格式原先由前端写死一份扩展名列表，新增音频、视频、Office / 电子书、固件与三维模型等格式时需要前后端各改一处，容易不一致；同时希望由服务端统一决定哪些格式可以上传。
+
+完成内容：
+
+- 后端把 `MESSAGE_FILE_EXTENSIONS` 拆成音频、视频、文档 / 表格 / 演示 / 电子书、压缩包、代码与工程文本、固件 / EDA / 三维模型、安装包与磁盘镜像、字体与设计文件八组白名单，共 154 个扩展名。
+- `/api/site/upload-limits` 额外返回 `allowed_extensions`（`message_file` / `message_image`），作为前端选择器与上传校验的唯一来源。
+- 留言页文件选择器的 `accept` 改为 `audio/*,video/*,image/*,application/*,text/*` 加具体扩展名；`static/messages.js` 用服务端下发的列表覆盖前端默认值。
+- `static/site/upload-limits.js` 缓存 `allowed_extensions` 并暴露 `allowed(key)`。
+- 新增 3 项 unittest：音视频 / Office 附件可以上传、接口下发的白名单与后端集合一致、前端选择器确实使用服务端白名单。
+
+部署步骤：
+
+```text
+提交：bd16a17  feat: widen message attachment whitelist and serve it from upload limits
+      0536650  docs: add workspace handover notes
+seed：SHA256 =
+      81492c6547ca32bb217b6a9bfb1677b0dff40a0ad2410a4757a75f4eb4d42ed9
+备份：/data/errorjiang-backup/20261210-bd16a17
+服务器：stop errorjiang -> 备份 inventory.db + changelog-seed.json
+      -> git pull --ff-only -> 0536650
+      -> 安装 seed -> 导入 2026-12-10（新增 1 条）
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时 HEAD = 0536650
+更新日志  -> 2026-12-10 21:24:01，id 840，kind=log
+白名单    -> /api/site/upload-limits 返回 154 个 message_file 扩展名，
+             含 .wav / .mp4 / .docx / .step / .exe；图片 6 个
+静态文件  -> messages.js / messages.html / site/upload-limits.js
+             SHA256 与本机一致
+回滚      -> /data/errorjiang-backup/20261210-bd16a17
+             含发布前 inventory.db 与 changelog-seed.json
+```
