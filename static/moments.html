@@ -105,6 +105,39 @@
             </button>
           </div>
         </div>
+        <div class="mo-filter-wrap" id="momentRangeWrap">
+          <button class="mo-filter-btn" id="momentRangeBtn" type="button"
+                  aria-haspopup="listbox" aria-expanded="false" aria-controls="momentRangeMenu">
+            <span class="mo-filter-label" id="momentRangeLabel">全部时间</span>
+            <i data-lucide="chevron-down" aria-hidden="true"></i>
+          </button>
+          <div class="mo-filter-menu" id="momentRangeMenu" role="listbox" aria-label="动态展示时间范围" hidden>
+            <button class="mo-filter-option is-active" type="button" role="option" aria-selected="true" data-mo-range="all">
+              <span class="mo-filter-option-label">全部时间</span>
+              <span class="mo-filter-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="mo-filter-option" type="button" role="option" aria-selected="false" data-mo-range="3d">
+              <span class="mo-filter-option-label">最近三天</span>
+              <span class="mo-filter-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="mo-filter-option" type="button" role="option" aria-selected="false" data-mo-range="7d">
+              <span class="mo-filter-option-label">最近一周</span>
+              <span class="mo-filter-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="mo-filter-option" type="button" role="option" aria-selected="false" data-mo-range="30d">
+              <span class="mo-filter-option-label">最近一月</span>
+              <span class="mo-filter-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="mo-filter-option" type="button" role="option" aria-selected="false" data-mo-range="90d">
+              <span class="mo-filter-option-label">最近三月</span>
+              <span class="mo-filter-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="mo-filter-option" type="button" role="option" aria-selected="false" data-mo-range="365d">
+              <span class="mo-filter-option-label">最近一年</span>
+              <span class="mo-filter-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+          </div>
+        </div>
         <button class="mo-filter-btn mo-send-float" id="momentSendBtn" type="button"
                 aria-label="写动态" aria-hidden="true" tabindex="-1">
           <i data-lucide="send" aria-hidden="true"></i>

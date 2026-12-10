@@ -1597,6 +1597,70 @@ class InteractionTests(unittest.TestCase):
         self.assertIn('el("div", "mg-item-social")', messages_js)
         self.assertIn("bottom: calc(100% + 6px)", moments_css)
 
+    def test_moment_time_range_filter_sits_right_of_the_filter_dropdown(self):
+        moments_html = (app.STATIC_DIR / "moments.html").read_text(encoding="utf-8")
+        moments_js = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
+        moments_css = (app.STATIC_DIR / "moments.css").read_text(encoding="utf-8")
+
+        # 时间范围按钮排在「全部动态」筛选按钮右边，和它同一套下拉结构
+        self.assertLess(
+            moments_html.index('id="momentFilterWrap"'),
+            moments_html.index('id="momentRangeWrap"'),
+        )
+        self.assertIn('id="momentRangeBtn"', moments_html)
+        self.assertIn('aria-controls="momentRangeMenu"', moments_html)
+        self.assertIn('id="momentRangeLabel">全部时间<', moments_html)
+        for value, label in (
+            ("3d", "最近三天"),
+            ("7d", "最近一周"),
+            ("30d", "最近一月"),
+            ("90d", "最近三月"),
+            ("365d", "最近一年"),
+        ):
+            self.assertIn('data-mo-range="%s"' % value, moments_html)
+            self.assertIn(label, moments_html)
+
+        # 前端按自然日零点算边界，选区写回地址栏；开发日志不套时间范围
+        self.assertIn("MOMENT_RANGE_DAYS", moments_js)
+        self.assertIn("function momentMatchesRange", moments_js)
+        self.assertIn("function momentRangeStart", moments_js)
+        self.assertIn('url.searchParams.set("range"', moments_js)
+        self.assertIn('get("range")', moments_js)
+        self.assertIn("function initMomentRange", moments_js)
+        self.assertIn('currentMomentKind !== "log"', moments_js)
+        # 第二个下拉右对齐，窄屏不会贴出屏幕
+        self.assertIn("#momentRangeWrap .mo-filter-menu", moments_css)
+
+    def test_moment_time_range_also_filters_sidebar_update_card(self):
+        moments_js = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
+        sidebar_js = (app.STATIC_DIR / "site" / "sidebar.js").read_text(
+            encoding="utf-8"
+        )
+
+        # 动态页把范围写在 window.ErrorMomentRange 上并广播事件
+        self.assertIn("window.ErrorMomentRange", moments_js)
+        self.assertIn('"moment-range-change"', moments_js)
+        # 侧栏读同一个范围，右下「更新日志」卡按 created_at 过滤
+        self.assertIn("window.ErrorMomentRange", sidebar_js)
+        self.assertIn("LOG_RANGE_DAYS", sidebar_js)
+        self.assertIn("function logMatchesRange", sidebar_js)
+        self.assertIn("function logRangeStart", sidebar_js)
+        self.assertIn('addEventListener("moment-range-change"', sidebar_js)
+        # 范围是签名的一部分，自动刷新不会把筛掉的条目又塞回来
+        self.assertIn("logRangeValue() +", sidebar_js)
+        self.assertIn("这段时间还没有更新。", sidebar_js)
+
+    def test_moment_dev_log_details_are_admin_only(self):
+        script = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
+        start = script.index("function buildLogMonthBody")
+        end = script.index("function applyLogMonth")
+        body = script[start:end]
+        # 日志明细只给管理员渲染；普通账号和游客只剩那一行概要
+        self.assertIn("if (canManageMoments) {", body)
+        self.assertNotIn("if (canInteract) {", body)
+        self.assertIn("仅管理员可展开日志详情", body)
+        self.assertIn("请登录后操作", body)
+
     def test_desktop_sidebar_gap_is_compact(self):
         css = (app.STATIC_DIR / "site" / "sidebar.css").read_text(encoding="utf-8")
         self.assertIn("--sb-gap: 6px;", css)

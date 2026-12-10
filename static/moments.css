@@ -554,6 +554,12 @@ body .mo-composer #momentContent:focus-visible {
   display: none;
 }
 
+/* 时间范围下拉挂在第二个按钮上，右对齐才不会在窄屏贴出屏幕外 */
+#momentRangeWrap .mo-filter-menu {
+  left: auto;
+  right: 0;
+}
+
 @keyframes moFilterMenuIn {
   from {
     opacity: 0;

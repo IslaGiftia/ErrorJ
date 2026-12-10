@@ -43,6 +43,12 @@
   var toastTimer = null;
   var toastLeaveTimer = null;
   var signedIn = false;
+  /*
+   * 动态页顶部选了「最近三天 / 一周 / 一月 / 三月 / 一年」时，右下这张更新日志卡
+   * 跟着一起筛：日期范围由动态页写在 window.ErrorMomentRange 上，这里只读取。
+   */
+  var LOG_RANGE_DAYS = { "3d": 3, "7d": 7, "30d": 30, "90d": 90, "365d": 365 };
+  var lastSidebarData = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -727,14 +733,60 @@
 
   /* ---------------- 右下：更新日志卡 ---------------- */
 
+  // 动态页写入的日期范围；其他页面没有这个开关，永远是「全部时间」
+  function logRangeValue() {
+    var value = String(window.ErrorMomentRange || "");
+    return LOG_RANGE_DAYS[value] ? value : "all";
+  }
+
+  function logRangeStart() {
+    var days = LOG_RANGE_DAYS[logRangeValue()];
+    if (!days) return null;
+    var start = new Date();
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+    return start;
+  }
+
+  function logMatchesRange(item, start) {
+    if (!start) return true;
+    var text = String((item && item.created_at) || "");
+    var match = text.match(
+      /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/
+    );
+    // 时间解析不出来就保留，宁可多显示也不误藏
+    if (!match) return true;
+    var created = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6])
+    );
+    return created.getTime() >= start.getTime();
+  }
+
   function buildLogs(data) {
     var items = Array.isArray(data.activities) ? data.activities : [];
+    var rangeStart = logRangeStart();
+    if (rangeStart) {
+      items = items.filter(function (item) {
+        return logMatchesRange(item, rangeStart);
+      });
+    }
     items = items.slice(0, LOG_LIMIT);
     var built = card("更新日志", items.length ? "最新" + items.length + "条" : "", true);
     built.body.classList.add("sb-card__body--flush");
 
     if (!items.length) {
-      built.body.appendChild(el("div", "sb-user-row__sub", "最近还没有更新。"));
+      built.body.appendChild(
+        el(
+          "div",
+          "sb-user-row__sub",
+          rangeStart ? "这段时间还没有更新。" : "最近还没有更新。"
+        )
+      );
       return built.root;
     }
     items.forEach(function (item, position) {
@@ -783,6 +835,7 @@
   function render(data) {
     if (!data || !data.viewer) return;
     signedIn = Boolean(data.viewer.signed_in);
+    lastSidebarData = data;
     left.textContent = "";
     right.textContent = "";
     profileCard = buildProfile(data);
@@ -840,10 +893,14 @@
   }
 
   function logsSignature(data) {
-    return JSON.stringify(
-      (((data || {}).activities) || []).map(function (item) {
-        return item.id + "|" + item.label + "|" + (item.target || "");
-      })
+    return (
+      logRangeValue() +
+      "|" +
+      JSON.stringify(
+        (((data || {}).activities) || []).map(function (item) {
+          return item.id + "|" + item.label + "|" + (item.target || "");
+        })
+      )
     );
   }
 
@@ -868,6 +925,7 @@
   function patch(data) {
     // 正在选状态就先别动 DOM，免得把弹出的小窗口弄掉，下一个周期再说
     if (presenceMenu) return;
+    lastSidebarData = data;
     var stats = data.stats || {};
     [stats.user_total, stats.message_total, stats.moment_total].forEach(
       function (value, index) {
@@ -946,6 +1004,16 @@
   window.addEventListener("focus", refresh);
   // 页面里发完留言 / 动态可以直接调它，让左上统计和左下状态立刻跟上
   window.ErrorSidebar = { refresh: refresh };
+
+  // 动态页切换展示范围时，右下更新日志卡同步筛选（内容 / 条数 / 空状态一起变）
+  document.addEventListener("moment-range-change", function () {
+    if (!lastSidebarData || !logsCard) return;
+    var key = logsSignature(lastSidebarData);
+    if (key === lastLogsSignature) return;
+    logsCard = replaceCard(logsCard, buildLogs(lastSidebarData));
+    lastLogsSignature = key;
+    refreshIcons();
+  });
 
   fetch("/api/site/sidebar", { cache: "no-store" })
     .then(function (response) {
