@@ -956,6 +956,46 @@ html[data-theme="dark"] .theme-glyph__moon {
   backdrop-filter: blur(8px);
 }
 
+/*
+ * 首页左上角的起始页入口：位置、尺寸、描边和右上角的主题按钮严格对称
+ * （都是 40×40 圆形、top: 18px、离边 18px）。
+ * 这个入口只服务桌面端，手机 / 触摸设备在文件末尾统一隐藏。
+ */
+.home-search-entry {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition:
+    border-color var(--dur-fast) var(--ease-out-strong),
+    color var(--dur-fast) var(--ease-out-strong);
+}
+
+.home-search-entry:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.home-search-entry svg {
+  width: 18px;
+  height: 18px;
+}
+
+[data-theme="dark"] .home-search-entry:hover {
+  color: var(--primary);
+}
+
 .home-controls {
   position: fixed;
   top: 18px;
@@ -1581,6 +1621,17 @@ body[data-page] .under-construction {
   .icon-btn {
     width: 44px;
     height: 44px;
+  }
+}
+
+/*
+ * 起始页入口只服务桌面端：手机顶部左右已经排满（左边头像、右边账号 + 主题），
+ * 再塞一个圆按钮会挤，也不符合「起始页是电脑浏览器主页」的用法。触摸设备一并隐藏，
+ * 横屏手机（宽度 > 640px 但仍是 coarse pointer）也不会露出来。
+ */
+@media (max-width: 640px), (hover: none) and (pointer: coarse) {
+  .home-search-entry {
+    display: none;
   }
 }
 

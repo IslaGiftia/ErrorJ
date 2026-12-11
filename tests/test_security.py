@@ -3814,6 +3814,7 @@ class ComplianceWorkflowTests(unittest.TestCase):
             "references.js",
             "recommendations.js",
             "workbench.js",
+            "start.js",
             "site/report.js",
             "site/share.js",
         )
@@ -4472,6 +4473,84 @@ class StockQuantityGuardTests(unittest.TestCase):
         status, payload = responses[-1]
         self.assertEqual(status, 400)
         self.assertIn("可用库存不足", payload["error"])
+
+
+class StartPageTests(unittest.TestCase):
+    """首页左上角的起始页入口 + /start 页面本身。"""
+
+    def test_start_page_is_always_public(self):
+        self.assertIn("/start", app.ALWAYS_PUBLIC_PAGES)
+        self.assertIn("/start", app.PAGE_VIEW_PATHS)
+        handler = object.__new__(app.InventoryHandler)
+        self.assertTrue(handler.base_public_allowed("/start", "GET"))
+        self.assertTrue(handler.guest_request_allowed("/start", "GET", None))
+
+    def test_home_search_entry_mirrors_theme_toggle(self):
+        home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
+        self.assertIn('class="home-search-entry"', home)
+        self.assertIn('href="/start"', home)
+        self.assertIn('aria-label="打开起始页"', home)
+        self.assertIn('id="startEntry"', home)
+
+        css = (app.STATIC_DIR / "site" / "site.css").read_text(encoding="utf-8")
+        entry_rule = css[css.index(".home-search-entry {") :]
+        entry_rule = entry_rule[: entry_rule.index("}")]
+        self.assertIn("position: fixed", entry_rule)
+        self.assertIn("top: 18px", entry_rule)
+        self.assertIn("left: 18px", entry_rule)
+        self.assertIn("width: 40px", entry_rule)
+        self.assertIn("height: 40px", entry_rule)
+        self.assertIn("border-radius: 50%", entry_rule)
+
+        theme_rule = css[css.index(".theme-float {") :]
+        theme_rule = theme_rule[: theme_rule.index("}")]
+        self.assertIn("top: 18px", theme_rule)
+        self.assertIn("right: 18px", theme_rule)
+        self.assertIn("width: 40px", theme_rule)
+        self.assertIn("height: 40px", theme_rule)
+
+        # 入口只在桌面端显示：手机和触摸设备统一隐藏（含横屏手机）
+        hidden_at = css.index("起始页入口只服务桌面端")
+        hidden_block = css[hidden_at : hidden_at + 400]
+        self.assertIn(".home-search-entry", hidden_block)
+        self.assertIn("display: none", hidden_block)
+        self.assertIn("(pointer: coarse)", hidden_block)
+
+        size_block = css[css.index("/* 手机上把浮动按钮") :]
+        size_block = size_block[: size_block.index("}")]
+        self.assertNotIn(".home-search-entry", size_block)
+
+    def test_start_page_assets_and_controls(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        self.assertIn("起始页", page)
+        self.assertIn("/static/start.css", page)
+        self.assertIn("/static/start.js", page)
+        self.assertIn('id="spQuery"', page)
+        self.assertIn('id="spEngineMenu"', page)
+        self.assertIn('id="spGrid"', page)
+        self.assertIn('id="spLinkForm"', page)
+        self.assertIn('id="spTheme"', page)
+        self.assertIn("/static/site/theme.js", page)
+
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        for marker in (
+            "https://www.bing.com/search?q=",
+            "https://www.baidu.com/s?wd=",
+            "https://www.google.com/search?q=",
+            "https://duckduckgo.com/?q=",
+        ):
+            self.assertIn(marker, script)
+        # 快捷入口地址只允许 http(s) / 站内绝对路径，防止 localStorage 被改成 javascript:
+        self.assertIn("normalizeLink", script)
+        self.assertIn("errorStartLinksV1", script)
+        self.assertIn("errorSiteTheme", script)
+
+    def test_start_page_has_mobile_grid_and_reduced_motion(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width: 640px)", css)
+        self.assertIn("grid-template-columns: repeat(4, minmax(0, 1fr))", css)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        self.assertIn(":focus-within", css)
 
 
 if __name__ == "__main__":

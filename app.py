@@ -139,10 +139,11 @@ GUEST_DATA_RULES = (
     ("book_covers/", "guest:page:books"),
     ("recommend_images/", "guest:page:recommendations"),
 )
-# 永远公开的基础页：首页、登录、注册、举报说明、静态资源和登录相关接口
+# 永远公开的基础页：首页、起始页、登录、注册、举报说明、静态资源和登录相关接口
 ALWAYS_PUBLIC_PAGES = {
     "/",
     "/index.html",
+    "/start",
     "/login",
     "/register",
     "/reporting",
@@ -427,6 +428,7 @@ ACCESS_LOG_QUEUE = queue.Queue(maxsize=2000)
 PAGE_VIEW_PATHS = {
     "/",
     "/index.html",
+    "/start",
     "/login",
     "/register",
     "/inventory",
@@ -2600,6 +2602,35 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
                     """INSERT INTO app_meta
                            (key, value) VALUES ('reference_projects_release_20261130', ?)""",
                     (stamp,),
+                )
+        reference_start_synced = conn.execute(
+            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261211'"
+        ).fetchone()
+        if not reference_start_synced:
+            # 2026-12-11 新增桌面起始页：把模块简介里的这一条同步进「参考项目」，
+            # 只跑一次，之后在站内手工编辑的文案不会再被静态种子覆盖。
+            target_title = "Error酱 / ErrorJ（本站自身）"
+            target = next(
+                (row for row in reference_seed_rows() if row[0] == target_title),
+                None,
+            )
+            if target:
+                title, url, description, sort_order = target
+                existing = conn.execute(
+                    "SELECT id FROM reference_projects WHERE title = ?",
+                    (title,),
+                ).fetchone()
+                if existing:
+                    conn.execute(
+                        """UPDATE reference_projects
+                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
+                           WHERE id = ?""",
+                        (url, description, sort_order, now_text(), existing["id"]),
+                    )
+                conn.execute(
+                    """INSERT INTO app_meta
+                           (key, value) VALUES ('reference_projects_release_20261211', ?)""",
+                    (now_text(),),
                 )
         seed_data(conn)
         conn.commit()
@@ -10770,6 +10801,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.log_page_view(path)
             if path in ("/", "/index.html"):
                 self.send_site("home")
+            elif path == "/start":
+                self.send_file("start.html")
             elif path == "/inventory":
                 self.send_file("index.html")
             elif path == "/bookmarks":

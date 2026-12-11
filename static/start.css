@@ -1,0 +1,768 @@
+/*
+ * 起始页（/start）：只保留搜索、时间、快捷入口三件事。
+ * 颜色、圆角、动效 token 全部复用站内 fonts.css / site.css，这里不另起一套主题。
+ */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body[data-page="start"] {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(1100px 520px at 12% -14%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 62%),
+    radial-gradient(900px 460px at 92% -4%, color-mix(in srgb, #38bdf8 12%, transparent), transparent 58%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+[data-theme="dark"] body[data-page="start"] {
+  background:
+    radial-gradient(1100px 520px at 14% -16%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 60%),
+    radial-gradient(900px 460px at 90% -6%, color-mix(in srgb, #2563eb 16%, transparent), transparent 58%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/*
+ * 顶栏：左边回首页，右边主题开关。和首页左上角搜索入口 / 右上角主题按钮
+ * 用同一组尺寸和间距（40px 圆、离边 18px；手机 44px、12px）。
+ */
+.sp-top {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  left: 18px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.sp-back,
+.sp-theme {
+  pointer-events: auto;
+}
+
+.sp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 14px 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+  transition:
+    border-color var(--dur-fast) var(--ease-out-strong),
+    color var(--dur-fast) var(--ease-out-strong);
+}
+
+.sp-back img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.sp-back:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.sp-theme {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition:
+    border-color var(--dur-fast) var(--ease-out-strong),
+    color var(--dur-fast) var(--ease-out-strong);
+}
+
+.sp-theme:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+/* 主区域：大时间 → 搜索框 → 最近搜索 → 快捷入口 */
+.sp-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  width: min(860px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: clamp(104px, 17vh, 200px) 0 44px;
+}
+
+.sp-greeting {
+  margin-bottom: 26px;
+  text-align: center;
+}
+
+.sp-hello {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0.18em;
+}
+
+.sp-time {
+  margin: 0;
+  font-size: clamp(56px, 9vw, 92px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.sp-date {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/*
+ * 搜索框：左边是引擎切换，中间输入，右边提交。
+ * 整条是胶囊形，focus-within 时只亮外圈，输入框自己不再画第二圈焦点。
+ */
+.sp-search {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  width: 100%;
+  max-width: 720px;
+  height: 62px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+  transition:
+    border-color var(--dur-fast) var(--ease-out-strong),
+    box-shadow var(--dur-fast) var(--ease-out-strong);
+}
+
+.sp-search:focus-within {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent),
+    var(--shadow);
+}
+
+.sp-engine-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.sp-engine {
+  display: inline-flex;
+  height: 48px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.sp-engine:hover {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary-strong);
+}
+
+.sp-engine svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.72;
+}
+
+.sp-engine-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 20;
+  min-width: 176px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.sp-engine-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sp-engine-option:hover,
+.sp-engine-option:focus-visible {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.sp-engine-option[aria-selected="true"] {
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.sp-engine-option em {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+.sp-input-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.sp-search-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.sp-input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+}
+
+.sp-input:focus,
+#spQuery:focus,
+#spQuery:focus-visible {
+  outline: none !important;
+}
+
+.sp-input::placeholder {
+  color: var(--muted);
+  opacity: 0.82;
+}
+
+.sp-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.sp-kbd {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.sp-submit {
+  flex: 0 0 auto;
+  height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out-strong),
+    transform var(--dur-fast) var(--ease-out-strong);
+}
+
+.sp-submit:hover {
+  background: var(--primary-strong);
+}
+
+.sp-submit:active {
+  transform: scale(0.97);
+}
+
+.sp-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 最近搜索：只在有记录时出现，清空按钮跟随列表 */
+.sp-history {
+  display: flex;
+  width: 100%;
+  max-width: 720px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.sp-history-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sp-history-list {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-chip {
+  max-width: 240px;
+  height: 30px;
+  overflow: hidden;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--panel) 74%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sp-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.sp-history-clear {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sp-history-clear:hover {
+  color: var(--primary-strong);
+}
+
+/* 快捷入口 */
+.sp-links {
+  width: 100%;
+  margin-top: clamp(36px, 6vh, 66px);
+}
+
+.sp-links-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+
+.sp-links-head h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.sp-links-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-text-btn {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sp-text-btn:hover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary-strong);
+}
+
+.sp-text-btn.is-confirm {
+  color: #d64545;
+  font-weight: 700;
+}
+
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.sp-link {
+  position: relative;
+  display: flex;
+  min-height: 92px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-out-strong),
+    border-color var(--dur-fast) var(--ease-out-strong),
+    background var(--dur-fast) var(--ease-out-strong);
+}
+
+.sp-link:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+  background: color-mix(in srgb, var(--primary) 8%, var(--panel));
+  transform: translateY(-2px);
+}
+
+.sp-link-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.sp-link-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-link--add {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.sp-link--add .sp-link-icon {
+  font-size: 20px;
+}
+
+.sp-link--editing {
+  cursor: default;
+}
+
+.sp-link--editing:hover {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  transform: none;
+}
+
+.sp-link-open {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sp-link-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, #d64545 14%, transparent);
+  color: #d64545;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sp-link-remove:hover {
+  background: #d64545;
+  color: #fff;
+}
+
+/* 新增 / 编辑快捷入口的行内表单：不弹窗，原表单校验 */
+.sp-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.sp-link-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sp-field {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sp-field--icon {
+  flex: 0 0 76px;
+}
+
+.sp-field--url {
+  flex: 2 1 240px;
+}
+
+.sp-field input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.sp-field input:focus {
+  border-color: var(--primary);
+  outline: none;
+}
+
+.sp-link-form-error {
+  margin: 0;
+  color: #d64545;
+  font-size: 12px;
+}
+
+.sp-link-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sp-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sp-btn--primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-accent);
+}
+
+.sp-btn--primary:hover {
+  background: var(--primary-strong);
+}
+
+.sp-btn--ghost:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.sp-foot {
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.sp-foot a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .sp-top {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+  }
+
+  .sp-back,
+  .sp-theme {
+    height: var(--touch-target);
+  }
+
+  .sp-theme {
+    width: var(--touch-target);
+  }
+
+  .sp-main {
+    width: calc(100% - 28px);
+    padding-top: 96px;
+    padding-bottom: 28px;
+  }
+
+  .sp-greeting {
+    margin-bottom: 22px;
+  }
+
+  .sp-search {
+    height: 56px;
+  }
+
+  .sp-engine {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+
+  .sp-input {
+    font-size: 16px;
+  }
+
+  .sp-submit {
+    height: 44px;
+    padding: 0 16px;
+  }
+
+  .sp-kbd {
+    display: none;
+  }
+
+  /* 手机上所有可点元素都补到 44px 高，和站内其它页面的触控规范一致 */
+  .sp-text-btn {
+    min-height: var(--touch-target);
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .sp-chip {
+    height: var(--touch-target);
+    max-width: 200px;
+    font-size: 13px;
+  }
+
+  .sp-history-clear {
+    min-height: var(--touch-target);
+    padding: 0 8px;
+  }
+
+  .sp-field input {
+    height: var(--touch-target);
+    font-size: 16px;
+  }
+
+  .sp-btn {
+    height: var(--touch-target);
+  }
+
+  .sp-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .sp-link {
+    min-height: 82px;
+    padding: 10px 4px;
+    font-size: 12px;
+  }
+
+  .sp-link-icon {
+    font-size: 22px;
+  }
+
+  .sp-field,
+  .sp-field--url {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .sp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-link,
+  .sp-submit,
+  .sp-search,
+  .sp-back,
+  .sp-theme {
+    transition: none;
+  }
+
+  .sp-link:hover {
+    transform: none;
+  }
+}

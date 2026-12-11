@@ -27,6 +27,7 @@ const MOBILE_UA =
 
 const PAGES = [
   { name: "home", path: "/" },
+  { name: "start", path: "/start" },
   { name: "inventory", path: "/inventory" },
   { name: "login", path: "/login" },
   { name: "register", path: "/register" },
@@ -495,7 +496,7 @@ async function capture(cdp, sessionId, file, full) {
 async function run() {
   await rm(OUT_DIR, { recursive: true, force: true });
   await mkdir(OUT_DIR, { recursive: true });
-  const profile = path.join(OUT_DIR, "chrome-profile");
+  const profile = path.resolve(OUT_DIR, "chrome-profile");
   await mkdir(profile, { recursive: true });
 
   const chrome = spawn(
