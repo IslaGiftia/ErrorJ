@@ -9029,3 +9029,47 @@ seed：SHA256 =
 回滚      -> /data/errorjiang-backup/20261210-f474311
              含发布前 inventory.db 与 changelog-seed.json
 ```
+
+## 186. 2026-12-11 22:27:24 桌面起始页与首页搜索入口
+
+来源：首页左上角原本是空的，右上角只有浅色 / 深色切换按钮；希望加一个对称的搜索入口，打开一个只做搜索、时钟和快捷入口的起始页，适合设为浏览器主页。调研了 Bento、Bonjourr、柠檬起始页、sui2 和青柠起始页后，没有整体移植（构建链、主题或许可证不匹配），只借鉴交互并在现有原生前端里实现。
+
+完成内容：
+
+- 首页左上角新增起始页入口：桌面端 40×40 圆形、`top/left: 18px`，与右上角主题按钮严格对称；手机和触屏设备通过 `display: none` 隐藏。
+- 新增公开页面 `/start`：大号时钟 / 日期、必应 / 百度 / Google / DuckDuckGo 四引擎搜索、`Tab` 切换引擎、输入网址直接打开、`Ctrl / Cmd + Enter` 新标签打开、最近 8 条搜索记录。
+- 快捷入口默认 9 个站内 / 项目入口，支持新增、编辑、删除和二次确认恢复默认；只接受 http(s)、域名和 `/` 开头的站内路径，拒绝 `javascript:` 等协议。
+- 搜索记录与快捷入口只写浏览器 `localStorage`，不上传服务器；主题继续复用全站 `errorSiteTheme`。
+- 参考项目页的「Error酱 / ErrorJ（本站自身）」简介补充「桌面起始页」，用一次性 `app_meta` 标记同步到已有数据库。
+- 新增 4 项 unittest，并把 `start` 加入移动端审查脚本；同时修复审查脚本在相对 profile 路径下 Chrome DevTools 起不来的问题。
+
+部署步骤：
+
+```text
+提交：d0b97dd  feat: add desktop start page and homepage search entry
+seed：SHA256 =
+      ec53db945e9456259b0f7d64ff8188f1100cac389bdce2f3530a10fac9a8d709
+备份：/data/errorjiang-backup/20261211-d0b97dd
+服务器：stop errorjiang -> 备份 inventory.db + changelog-seed.json
+      -> git pull --ff-only -> d0b97dd
+      -> 安装 seed -> init_db()（同步参考项目简介）-> 导入 2026-12-11（新增 1 条）
+      -> start errorjiang
+本次没有表结构变更；init_db() 只用于把新的参考项目简介写进现有数据库。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时 HEAD = d0b97dd
+更新日志  -> 2026-12-11 22:27:24（id 843），kind=log
+静态文件  -> start.html / start.css / start.js / site.html / site.css / references.html
+             SHA256 与 Git HEAD 中的文件一致
+线上页面  -> /start 200（含标题与引擎菜单）；/ 200 且含 #startEntry
+移动端    -> 390 首页无入口、无横向溢出；1440 首页入口 40×40 可见
+参考项目  -> /api/references 的「Error酱 / ErrorJ（本站自身）」简介已含「桌面起始页」
+测试      -> 521 项 unittest 通过
+回滚      -> /data/errorjiang-backup/20261211-d0b97dd
+             含发布前 inventory.db 与 changelog-seed.json
+```
