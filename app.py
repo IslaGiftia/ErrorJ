@@ -14210,6 +14210,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row["pinned"] = bool(row["pinned"])
             # post = 手动发布的动态，log = 更新日志；前端按这个字段分流成两个标签页
             row["kind"] = row.get("kind") or "post"
+            if row["kind"] == "log" and not viewer_signed_in:
+                # 游客只保留日志标题行，正文（「· 条目」）根本不下发；
+                # 登录账号（普通账户 / 管理员）才能拿到完整内容展开详情。
+                lines = str(row.get("content") or "").splitlines()
+                row["content"] = lines[0] if lines else ""
             row["hidden"] = bool(row.get("hidden"))
             row["can_manage"] = can_manage
             row["can_save"] = can_manage

@@ -171,6 +171,39 @@ class MomentVisibilityTests(unittest.TestCase):
             handler.api_moment_item(f"/api/moments/{log_id}")
         self.assertIn("error", responses[-1][1])
 
+    def test_guest_only_gets_log_title_while_signed_in_users_get_full_log(self):
+        content = (
+            "【更新日志】2026-12-13　日志标题\n"
+            "\n"
+            "· 第一条日志详情\n"
+            "· 第二条日志详情"
+        )
+        log_id = app.execute(
+            """INSERT INTO moments (content, kind, created_at)
+               VALUES (?, 'log', ?)""",
+            (content, self.stamp),
+        )
+
+        guest = self.guest_handler()
+        guest_rows = []
+        guest.send_json = lambda status, payload: guest_rows.append(
+            (status, payload)
+        )
+        guest.api_moments({})
+        guest_row = next(
+            row for row in guest_rows[-1][1] if row["id"] == log_id
+        )
+        self.assertEqual(
+            guest_row["content"], "【更新日志】2026-12-13　日志标题"
+        )
+        self.assertNotIn("第一条日志详情", guest_row["content"])
+
+        member, _ = self.handler("member")
+        member_row = next(
+            row for row in self.get_moments(member) if row["id"] == log_id
+        )
+        self.assertEqual(member_row["content"], content)
+
 
 if __name__ == "__main__":
     unittest.main()

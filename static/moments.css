@@ -433,13 +433,10 @@ body .mo-composer #momentContent:focus-visible {
   transition: transform var(--dur-fast) ease;
 }
 
-/* 栏位切换：只留图标的方形按钮，和筛选 / 写动态同一套外壳 */
+/* 栏位切换：PC 用「图标 + 文字」，和筛选 / 写动态同一套外壳；窄屏只留图标（见下方媒体查询） */
 .mo-kind-btn {
   position: relative;
   justify-content: center;
-  width: var(--mo-dock-btn-h);
-  height: var(--mo-dock-btn-h);
-  padding: 0;
 }
 
 .mo-kind-btn svg {
@@ -1436,6 +1433,17 @@ body[data-notify-module="moments"] .site-back-top.is-pending {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--mo-surface);
+  }
+
+  /* 手机：栏位切换只留图标，按钮收回方形，别把这一排挤换行 */
+  .mo-kind-label {
+    display: none;
+  }
+
+  .mo-kind-btn {
+    width: var(--mo-dock-btn-h);
+    padding: 0;
+    gap: 0;
   }
 
   .mo-item {

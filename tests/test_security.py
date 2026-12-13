@@ -1650,16 +1650,42 @@ class InteractionTests(unittest.TestCase):
         self.assertIn("logRangeValue() +", sidebar_js)
         self.assertIn("这段时间还没有更新。", sidebar_js)
 
-    def test_moment_dev_log_details_are_admin_only(self):
+    def test_moment_dev_log_details_are_open_to_signed_in_users(self):
         script = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
         start = script.index("function buildLogMonthBody")
         end = script.index("function applyLogMonth")
         body = script[start:end]
-        # 日志明细只给管理员渲染；普通账号和游客只剩那一行概要
-        self.assertIn("if (canManageMoments) {", body)
-        self.assertNotIn("if (canInteract) {", body)
-        self.assertIn("仅管理员可展开日志详情", body)
+        # 日志明细给所有登录账号（普通账户 / 管理员）渲染；游客只剩那一行标题
+        self.assertIn("if (canInteract) {", body)
+        self.assertNotIn("if (canManageMoments) {", body)
+        self.assertNotIn("仅管理员可展开日志详情", body)
         self.assertIn("请登录后操作", body)
+
+    def test_moment_kind_switch_shows_text_on_desktop_and_icons_on_mobile(self):
+        html = (app.STATIC_DIR / "moments.html").read_text(encoding="utf-8")
+        css = (app.STATIC_DIR / "moments.css").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
+
+        # PC：栏位按钮是「图标 + 文字」，不再是只靠 data-tip 的纯图标按钮
+        self.assertIn('class="mo-kind-label">我的动态<', html)
+        self.assertIn('class="mo-kind-label">开发日志<', html)
+        self.assertNotIn('class="mo-filter-btn mo-kind-btn mo-tip', html)
+        self.assertNotIn('data-tip="我的动态"', html)
+        self.assertNotIn('data-tip="开发日志"', html)
+
+        # 移动端：隐藏文字，按钮收回成和筛选按钮同高的方形图标按钮
+        mobile_start = css.index("@media (max-width: 640px)")
+        mobile_end = css.index("\n}", mobile_start)
+        mobile = css[mobile_start:mobile_end]
+        self.assertIn(".mo-kind-label {", mobile)
+        self.assertIn("display: none;", mobile)
+        self.assertIn(".mo-kind-btn {", mobile)
+        self.assertIn("width: var(--mo-dock-btn-h);", mobile)
+
+        # 默认栏位由登录状态决定：管理员「我的动态」，游客 / 普通账户「开发日志」
+        self.assertIn("setMomentKind(canManageMoments ? \"post\" : \"log\"", script)
+        self.assertIn('setMomentKind("log"', script)
+        self.assertIn("explicitMomentKind", script)
 
     def test_desktop_sidebar_gap_is_compact(self):
         css = (app.STATIC_DIR / "site" / "sidebar.css").read_text(encoding="utf-8")

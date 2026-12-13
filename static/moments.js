@@ -1069,11 +1069,11 @@
   };
   var MOMENT_KIND_VALUES = ["post", "log"];
   var currentMomentKind = "post";
-  // 地址栏里明确带了 ?kind= 就听用户的，否则游客会默认落到「开发日志」
-  var explicitMomentKind =
-    MOMENT_KIND_VALUES.indexOf(
-      new URLSearchParams(location.search).get("kind") || ""
-    ) >= 0;
+  // 地址栏里明确带了 ?kind= 就听用户的；否则等登录状态回来后决定默认栏位
+  // （管理员默认「我的动态」，游客和普通账户默认「开发日志」）。
+  var initialKindParam =
+    new URLSearchParams(location.search).get("kind") || "";
+  var explicitMomentKind = MOMENT_KIND_VALUES.indexOf(initialKindParam) >= 0;
   var canManageMoments = false;
   var MOMENT_FILTER_EMPTY_TEXT = {
     share: "还没有从 Error酱分享过的资源。",
@@ -1318,7 +1318,8 @@
    * 动态分两栏：我的动态（kind=post）与开发日志（kind=log）。
    * 数据由后端在 moments.kind 上标记，前端只做分流，不发新请求、不刷新页面。
    */
-  function setMomentKind(value) {
+  function setMomentKind(value, options) {
+    var config = options || {};
     if (MOMENT_KIND_VALUES.indexOf(value) < 0) value = "post";
     currentMomentKind = value;
     var box = $("momentKinds");
@@ -1329,10 +1330,12 @@
         node.setAttribute("aria-pressed", active ? "true" : "false");
       });
     }
-    var url = new URL(window.location.href);
-    if (value === "post") url.searchParams.delete("kind");
-    else url.searchParams.set("kind", value);
-    history.replaceState(null, "", url.toString());
+    if (config.updateUrl !== false) {
+      var url = new URL(window.location.href);
+      if (value === "post") url.searchParams.delete("kind");
+      else url.searchParams.set("kind", value);
+      history.replaceState(null, "", url.toString());
+    }
     applyKindVisibility();
   }
 
@@ -1512,8 +1515,8 @@
           String(row.id || date.replace(/-/g, "") + "-" + rowIndex);
         detail.hidden = true;
         toggle.setAttribute("aria-controls", detail.id);
-        if (canManageMoments) {
-          // 明细只渲染给管理员：普通账号和游客只看得到日期和这一行概要，日志正文根本不进 DOM
+        if (canInteract) {
+          // 明细只渲染给登录账号：普通账户和管理员可以展开，游客只留标题这一行
           var ul = el("ul", "mo-log-items");
           parsed.items.forEach(function (item) {
             ul.appendChild(el("li", "", item));
@@ -1522,9 +1525,9 @@
         }
         li.append(head, detail);
         toggle.addEventListener("click", function () {
-          // 展开明细只有管理员能用
-          if (!canManageMoments) {
-            toast(canInteract ? "仅管理员可展开日志详情" : "请登录后操作");
+          // 展开明细：登录账号可用，游客仍然只看标题
+          if (!canInteract) {
+            toast("请登录后操作");
             return;
           }
           var open = !li.classList.contains("is-open");
@@ -1653,7 +1656,7 @@
       list.appendChild(el("div", "mo-empty", momentEmptyText()));
       return;
     }
-    // 开发日志对游客也开放正文（后端只给 log 行带 content），所以这里不做登录判断
+    // 日志明细按登录状态渲染：游客只有标题行，登录账号可展开查看正文
     if (currentMomentKind === "log") {
       buildLogList(list, rows);
       refreshIcons();
@@ -1678,8 +1681,9 @@
   updateMomentCharCount();
   setMomentFilter(new URLSearchParams(location.search).get("filter") || "all");
   setMomentRange(new URLSearchParams(location.search).get("range") || "all");
-  setMomentKind(new URLSearchParams(location.search).get("kind") || "post");
-  initMomentKinds();
+  setMomentKind(explicitMomentKind ? initialKindParam : "post", {
+    updateUrl: false,
+  });
   $("momentShowRegion").checked = false;
   $("momentShowDevice").checked = false;
   bindVisibilityToggle("momentShowRegionBtn", "momentShowRegion", "IP属地");
@@ -1764,6 +1768,11 @@
     viewerLikeName = status.owner
       ? "管理员"
       : String(status.username || status.nickname || "");
+    if (!explicitMomentKind) {
+      // 管理员默认「我的动态」；游客和普通账户默认「开发日志」
+      setMomentKind(canManageMoments ? "post" : "log", { updateUrl: false });
+    }
+    initMomentKinds();
     if (canInteract) initMomentFilters();
     if (canInteract) initMomentRange();
     applyKindVisibility();
@@ -1771,6 +1780,10 @@
     return loadMoments().then(pollMomentNotifications);
   }).catch(function () {
     canManageMoments = false;
+    if (!explicitMomentKind) {
+      setMomentKind("log", { updateUrl: false });
+    }
+    initMomentKinds();
     applyKindVisibility();
     return loadMoments();
   });
