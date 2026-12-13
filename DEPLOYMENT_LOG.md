@@ -9073,3 +9073,53 @@ seed：SHA256 =
 回滚      -> /data/errorjiang-backup/20261211-d0b97dd
              含发布前 inventory.db 与 changelog-seed.json
 ```
+
+## 187. 2026-12-13 21:16:29 起始页改版：每日壁纸、明暗主题与权限入口
+
+来源：起始页从「只做搜索、时钟和快捷入口」继续向青柠起始页靠拢，希望整页更有氛围、明暗主题差异清楚、底部入口不再把无权限账号送去登录页。页面本身仍保持公开，只对底部模块入口按账号权限做拦截。
+
+完成内容：
+
+- 起始页改成青柠式版式：Bing 每日壁纸、大时钟、530×43 胶囊搜索、底部 Dock 和每日一句；1440×900 下与青柠的时钟、搜索框、引文、Dock 和备案号位置对齐，页面不出现右侧滚动条。
+- 新增 `/api/start/wallpaper`：服务端从 `cn.bing.com` 取最近 8 张每日图，缓存 6 小时，失败时前端退回渐变背景；页面可切换背景并记住选择。
+- 浅色主题改为白色玻璃 + 深色文字 + 浅色壁纸薄雾，深色主题保持照片暗色风格；切换时保留彩色光带，并同步 `color-scheme` 和浏览器 theme-color。
+- 便签默认隐藏，点击搜索框才出现；文字与搜索框居中对齐，悬停才显示玻璃背景和换句按钮。备案号可通过悬停出现的叉号隐藏，隐藏后 Dock 与便签下移占位，可在「所有捷径」里恢复。
+- 起始页继续公开，所有访客都能打开；底部 Dock 和「所有捷径」列表按 `/api/auth/status` 的账号权限拦截，游客只放行已开启的游客页面，普通账号按 `:view` / `:write` / `aa:view` / 地图权限判断，管理员和本地模式全部放行；无权限时原地提示「权限不足」，外部链接不受影响。
+- 搜索支持百度 / 必应 / 谷歌 / Yandex / 搜狗 / 360，保留 Tab 切换、Alt+1～6、网址直达、最近搜索和快捷入口增删改。
+- 新增起始页权限、便签、备案号和壁纸相关 unittest；参考项目页的模块简介同步更新，用一次性 `app_meta` 标记写入已有数据库。
+
+部署步骤：
+
+```text
+提交：3433ec6  feat: redesign start page with wallpaper and access gating
+      44b775f  docs: sync start page summary for release
+seed：SHA256 =
+      2117a53e55a73046be22fc68ef5a51ea3a96e8812d58cbb736440ff5811859dc
+备份：/data/errorjiang-backup/20261213-44b775f
+服务器：stop errorjiang -> 备份 inventory.db + changelog-seed.json
+      -> git pull --ff-only -> 44b775f
+      -> 安装 seed -> init_db()（同步参考项目简介）-> 导入 2026-12-13（新增 1 条）
+      -> start errorjiang
+本次没有表结构变更；init_db() 只用于把新的参考项目简介写进现有数据库。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时 HEAD = 44b775f
+更新日志  -> 2026-12-13 21:16:29（id 844），kind=log
+静态文件  -> start.html / start.css / start.js / references.html / site/site.css
+             SHA256 与 Git HEAD 中的文件一致
+线上页面  -> /start 200，无登录跳转；壁纸接口返回 8 张图
+权限      -> 游客：留言 / 动态 / 下载 / 文件 / 歌单 / 书架 / 内容 / 参考项目 / 文档 / 首页可开；
+             仓库 / 书签 / 笔记 / 工作台 / 鲸鲸 / 财务 / 足迹拦截
+点击拦截  -> 游客点「仓库」和面板里的「工作台」均停留 /start，出现「权限不足」提示
+主题      -> 线上切到浅色：时钟深色、面板浅色玻璃，theme-color 变 #eef1f5
+滚动      -> 1440×900 scrollWidth = clientWidth、scrollHeight = clientHeight
+参考项目  -> /api/references 的「Error酱 / ErrorJ（本站自身）」简介已含「Bing 每日壁纸」和「权限不足」
+测试      -> 524 项 unittest 通过
+回滚      -> /data/errorjiang-backup/20261213-44b775f
+             含发布前 inventory.db 与 changelog-seed.json
+```
