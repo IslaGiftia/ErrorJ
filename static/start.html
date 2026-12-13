@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="ls-html">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7b68ee">
+  <meta name="theme-color" content="#171717">
   <title>起始页 · Error酱</title>
   <link rel="icon" type="image/png" href="/static/site/error-chan-favicon.png?v=4">
   <link rel="apple-touch-icon" href="/static/site/error-chan-touch.png?v=4">
@@ -13,98 +13,145 @@
         var pref = localStorage.getItem("errorSiteTheme") || "auto";
         var dark = pref === "dark" || (pref === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", dark ? "#121212" : "#eef1f5");
       } catch (err) {}
     })();
   </script>
-  <script src="/static/site/theme.js"></script>
-  <link rel="stylesheet" href="/static/site/site.css">
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("errorStartFooterHidden") === "1") {
+          document.documentElement.setAttribute("data-footer-hidden", "1");
+        }
+      } catch (err) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/start.css">
 </head>
 <body data-page="start">
-  <header class="sp-top">
-    <a class="sp-back" href="/" title="回到 Error酱首页" aria-label="回到 Error酱首页">
-      <img src="/static/site/error-chan-avatar.png?v=1" width="30" height="30" alt="" decoding="async">
-      <span>Error酱</span>
-    </a>
-    <button class="sp-theme" id="spTheme" type="button" aria-label="切换外观" title="外观：跟随系统">
-      <span class="theme-glyph" id="spThemeGlyph"
-        ><span class="theme-glyph__sun">☀</span><span class="theme-glyph__moon">☾</span></span
-      >
-    </button>
-  </header>
+  <!-- 壁纸：API 拿到 Bing 每日图后淡入；拿不到就保留下面的渐变。 -->
+  <img class="ls-wallpaper" id="spWallpaper" alt="" decoding="async" referrerpolicy="no-referrer">
+  <div class="ls-wallpaper-fallback" aria-hidden="true"></div>
+  <div class="ls-scrim" aria-hidden="true"></div>
+  <div class="ls-blur" id="spBlur" aria-hidden="true"></div>
 
-  <main class="sp-main">
-    <section class="sp-greeting" aria-label="当前时间">
-      <p class="sp-hello" id="spHello">你好</p>
-      <p class="sp-time" id="spTime">--:--</p>
-      <p class="sp-date" id="spDate">正在读取时间</p>
-    </section>
+  <main class="ls-stage" id="spStage">
+    <time class="ls-time" id="spTime" datetime="--">--:--</time>
 
-    <form class="sp-search" id="spSearch" role="search" autocomplete="off">
-      <div class="sp-engine-wrap">
-        <button class="sp-engine" id="spEngine" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="选择搜索引擎">
-          <span class="sp-engine-name" id="spEngineName">必应</span>
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="sp-engine-menu" id="spEngineMenu" role="listbox" aria-label="搜索引擎" hidden></div>
-      </div>
+    <form class="ls-search" id="spSearch" role="search" autocomplete="off">
+      <button class="ls-icon ls-engine" id="spEngine" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="选择搜索引擎" title="搜索引擎（Tab 切换）">
+        <span id="spEngineName">必</span>
+      </button>
 
-      <label class="sp-input-wrap" for="spQuery">
-        <svg class="sp-search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-        <input class="sp-input" id="spQuery" type="search" name="q" placeholder="搜索，或直接输入网址" aria-label="搜索" spellcheck="false" autocapitalize="off" autocorrect="off">
-        <kbd class="sp-kbd" aria-hidden="true">/</kbd>
+      <label class="ls-field" for="spQuery">
+        <input class="ls-input" id="spQuery" type="search" name="q" placeholder="搜索" aria-label="搜索，或直接输入网址" spellcheck="false" autocapitalize="off" autocorrect="off">
       </label>
 
-      <button class="sp-submit" id="spSubmit" type="submit">搜索</button>
+      <button class="ls-icon ls-submit" id="spSubmit" type="submit" aria-label="搜索" title="搜索">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+      </button>
+
+      <div class="ls-menu ls-engine-menu" id="spEngineMenu" role="listbox" aria-label="搜索引擎" hidden></div>
+
+      <div class="ls-menu ls-history" id="spHistory" hidden>
+        <div class="ls-menu-head">
+          <span>最近搜索</span>
+          <button class="ls-menu-clear" id="spHistoryClear" type="button">清空</button>
+        </div>
+        <div class="ls-history-list" id="spHistoryList"></div>
+      </div>
     </form>
 
-    <p class="sp-hint">Tab 切换引擎 · 输入网址直接打开 · 搜索记录只存在本机</p>
-
-    <section class="sp-history" id="spHistory" aria-label="最近搜索" hidden>
-      <span class="sp-history-label">最近</span>
-      <div class="sp-history-list" id="spHistoryList"></div>
-      <button class="sp-history-clear" id="spHistoryClear" type="button">清空</button>
+    <section class="ls-quote" id="spQuote" aria-live="polite">
+      <div class="ls-quote-body">
+        <p class="ls-quote-text" id="spQuoteText">「少无适俗韵，性本爱丘山。」</p>
+        <p class="ls-quote-source" id="spQuoteSource">—— 归园田居·其一</p>
+      </div>
+      <button class="ls-quote-next" id="spQuoteNext" type="button" aria-label="换一句" title="换一句">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+      </button>
     </section>
 
-    <section class="sp-links" aria-labelledby="spLinksTitle">
-      <div class="sp-links-head">
-        <h2 id="spLinksTitle">快捷入口</h2>
-        <div class="sp-links-actions">
-          <button class="sp-text-btn" id="spReset" type="button" hidden>恢复默认</button>
-          <button class="sp-text-btn" id="spEdit" type="button" aria-pressed="false">编辑</button>
-        </div>
-      </div>
-      <div class="sp-grid" id="spGrid"></div>
+    <nav class="ls-dock" id="spDock" aria-label="快捷入口">
+      <div class="ls-dock-inner" id="spGrid"></div>
+    </nav>
 
-      <form class="sp-link-form" id="spLinkForm" hidden novalidate>
-        <div class="sp-link-form-row">
-          <label class="sp-field sp-field--icon">
+    <footer class="ls-footer" id="spFooter">
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">陕ICP备2026028018号-1</a>
+      <button class="ls-footer-close" id="spFooterClose" type="button" aria-label="隐藏备案信息" title="隐藏备案信息">×</button>
+    </footer>
+  </main>
+
+  <div class="ls-toast" id="spToast" role="status" aria-live="polite" hidden></div>
+
+  <!-- 所有捷径：桌面端的玻璃面板，兼作快捷入口编辑和外观切换。 -->
+  <div class="ls-overlay" id="spPanelBackdrop" hidden></div>
+  <section class="ls-panel" id="spPanel" role="dialog" aria-modal="true" aria-labelledby="spPanelTitle" hidden>
+    <header class="ls-panel-head">
+      <div>
+        <p class="ls-eyebrow">Error酱</p>
+        <h1 id="spPanelTitle">所有捷径</h1>
+      </div>
+      <button class="ls-panel-close" id="spPanelClose" type="button" aria-label="关闭">×</button>
+    </header>
+
+    <div class="ls-panel-body">
+      <form class="ls-form" id="spLinkForm" hidden novalidate>
+        <div class="ls-form-row">
+          <label class="ls-form-field ls-form-field--icon">
             <span>图标</span>
             <input id="spLinkIcon" maxlength="8" autocomplete="off" placeholder="🔗" aria-label="图标">
           </label>
-          <label class="sp-field">
+          <label class="ls-form-field">
             <span>名称</span>
             <input id="spLinkName" maxlength="24" autocomplete="off" placeholder="例如：GitHub" aria-label="名称">
           </label>
-          <label class="sp-field sp-field--url">
+          <label class="ls-form-field ls-form-field--url">
             <span>链接</span>
             <input id="spLinkUrl" inputmode="url" autocomplete="off" placeholder="https://… 或 /bookmarks" aria-label="链接">
           </label>
         </div>
-        <p class="sp-link-form-error" id="spLinkError" hidden></p>
-        <div class="sp-link-form-actions">
-          <button class="sp-btn sp-btn--ghost" id="spLinkCancel" type="button">取消</button>
-          <button class="sp-btn sp-btn--primary" id="spLinkSave" type="submit">保存</button>
+        <p class="ls-form-error" id="spLinkError" hidden></p>
+        <div class="ls-form-actions">
+          <button class="ls-btn ls-btn--ghost" id="spLinkCancel" type="button">取消</button>
+          <button class="ls-btn" id="spLinkSave" type="submit">保存</button>
         </div>
       </form>
-    </section>
-  </main>
 
-  <footer class="sp-foot">
-    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">陕ICP备2026028018号-1</a>
-  </footer>
+      <div class="ls-link-list" id="spLinkList"></div>
+    </div>
 
+    <footer class="ls-panel-foot">
+      <div class="ls-panel-row">
+        <div class="ls-panel-actions">
+          <button class="ls-btn ls-btn--ghost" id="spEdit" type="button" aria-pressed="false">编辑</button>
+          <button class="ls-btn ls-btn--ghost" id="spReset" type="button" hidden>恢复默认</button>
+        </div>
+        <div class="ls-theme" id="spTheme" role="group" aria-label="外观">
+          <button type="button" data-theme-pref="auto">跟随</button>
+          <button type="button" data-theme-pref="light">浅色</button>
+          <button type="button" data-theme-pref="dark">深色</button>
+        </div>
+      </div>
+      <div class="ls-panel-row ls-panel-row--meta">
+        <a href="/">← 回到 Error酱首页</a>
+        <span class="ls-meta-actions">
+          <button class="ls-linkish" id="spFooterRestore" type="button" hidden>显示备案号</button>
+          <button class="ls-linkish" id="spWallpaperNext" type="button" hidden>换个背景</button>
+        </span>
+      </div>
+      <p class="ls-wallpaper-credit" id="spWallpaperCredit">背景加载中</p>
+      <p class="ls-credit">
+        视觉参考 <a href="https://www.limestart.cn/" target="_blank" rel="noopener noreferrer">青柠起始页</a>
+        · 动效参考 <a href="https://github.com/leishifu666/LeiBox" target="_blank" rel="noopener noreferrer">LeiBox</a>
+      </p>
+    </footer>
+  </section>
+
+  <div class="ls-sweep" id="spSweep" aria-hidden="true"></div>
   <script src="/static/start.js"></script>
 </body>
 </html>

@@ -4530,14 +4530,18 @@ class StartPageTests(unittest.TestCase):
         self.assertIn('id="spGrid"', page)
         self.assertIn('id="spLinkForm"', page)
         self.assertIn('id="spTheme"', page)
-        self.assertIn("/static/site/theme.js", page)
+        self.assertIn('id="spWallpaper"', page)
+        self.assertIn('id="spPanel"', page)
+        self.assertIn('id="spWallpaperNext"', page)
 
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
         for marker in (
             "https://www.bing.com/search?q=",
             "https://www.baidu.com/s?wd=",
             "https://www.google.com/search?q=",
-            "https://duckduckgo.com/?q=",
+            "https://yandex.com/search/?text=",
+            "https://www.sogou.com/web?query=",
+            "https://www.so.com/s?q=",
         ):
             self.assertIn(marker, script)
         # 快捷入口地址只允许 http(s) / 站内绝对路径，防止 localStorage 被改成 javascript:
@@ -4548,9 +4552,77 @@ class StartPageTests(unittest.TestCase):
     def test_start_page_has_mobile_grid_and_reduced_motion(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         self.assertIn("@media (max-width: 640px)", css)
-        self.assertIn("grid-template-columns: repeat(4, minmax(0, 1fr))", css)
+        self.assertIn("grid-template-columns: repeat(5, 40px)", css)
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         self.assertIn(":focus-within", css)
+        # 起始页只占一屏，任何宽度下都不该出现页面级滚动条
+        self.assertIn("overflow: hidden !important", css)
+
+    def test_start_page_quote_and_footer_controls(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        self.assertIn('id="spFooterClose"', page)
+        self.assertIn('id="spFooterRestore"', page)
+        self.assertIn("errorStartFooterHidden", page)
+
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        # 便签默认隐藏，只有搜索态出现；背景和换句按钮只在 hover 时出现
+        quote_rule = css[css.index(".ls-quote {") :]
+        quote_rule = quote_rule[: quote_rule.index("}")]
+        self.assertIn("opacity: 0", quote_rule)
+        self.assertIn("visibility: hidden", quote_rule)
+        self.assertIn("background: transparent", quote_rule)
+        self.assertIn("body.is-searching .ls-quote", css)
+        self.assertIn("text-align: center", css)
+        self.assertIn(
+            ".ls-quote:hover .ls-quote-next", css
+        )
+        # 备案号隐藏后底部整体下移占位
+        self.assertIn('html[data-footer-hidden="1"]', css)
+        self.assertIn("--ls-shift: 26px", css)
+        # 浅色主题不是只改透明度：文字换深色、玻璃换白色
+        self.assertIn("--ls-text: #1b1d22", css)
+        self.assertIn("--ls-glass: rgba(255, 255, 255, 0.42)", css)
+        self.assertIn('html[data-theme="light"] .ls-time', css)
+
+    def test_start_page_permission_gate(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        self.assertIn('id="spToast"', page)
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        self.assertIn("权限不足", script)
+        self.assertIn("/api/auth/status", script)
+        self.assertIn("guest_pages", script)
+        self.assertIn("ErrorStartAccess", script)
+        self.assertIn("guest:page:messages", script)
+        self.assertIn("aa:view", script)
+        # 起始页本身以及它读取的登录状态接口都必须公开
+        self.assertIn("/start", app.ALWAYS_PUBLIC_PAGES)
+        self.assertIn("/api/auth/status", app.ALWAYS_PUBLIC_APIS)
+
+    def test_start_wallpaper_endpoint_and_parser(self):
+        self.assertIn("/api/start/wallpaper", app.ALWAYS_PUBLIC_APIS)
+        items = app.parse_bing_wallpaper(
+            {
+                "images": [
+                    {
+                        "url": "/th?id=OHR.Test_1920x1080.jpg&pid=hp",
+                        "title": "Test",
+                        "copyright": "© Test / Bing",
+                        "startdate": "20261213",
+                    },
+                    {"url": "http://insecure.example/x.jpg"},
+                    {"url": "https://example.com/ok.jpg", "title": "Ok"},
+                ]
+            }
+        )
+        self.assertEqual(
+            [item["url"] for item in items],
+            [
+                "https://cn.bing.com/th?id=OHR.Test_1920x1080.jpg&pid=hp",
+                "https://example.com/ok.jpg",
+            ],
+        )
+        self.assertEqual(items[0]["copyright"], "© Test / Bing")
+        self.assertEqual(app.parse_bing_wallpaper({}), [])
 
 
 if __name__ == "__main__":

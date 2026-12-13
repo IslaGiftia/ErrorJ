@@ -62,6 +62,11 @@ AGENT_BASE_URL = os.environ.get(
 PUBLIC_SITE_URL = os.environ.get(
     "ERRORJIANG_PUBLIC_URL", "https://zhexiyan.cc"
 ).rstrip("/")
+BING_WALLPAPER_API = (
+    "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN"
+)
+BING_WALLPAPER_CACHE = {"expires": 0.0, "items": []}
+BING_WALLPAPER_LOCK = threading.Lock()
 MAP_PUBLIC = os.environ.get("INVENTORY_MAP_PUBLIC", "1").strip().lower() not in (
     "0",
     "false",
@@ -155,6 +160,7 @@ ALWAYS_PUBLIC_APIS = {
     "/api/site/sidebar",
     "/api/site/reports",
     "/api/site/upload-limits",
+    "/api/start/wallpaper",
     "/api/site/notifications/unread",
     "/api/auth/status",
     "/api/login",
@@ -911,6 +917,60 @@ BOOKMARK_CHECK_STATE = {
 
 def now_text():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def parse_bing_wallpaper(payload):
+    """把 Bing 每日壁纸接口返回的 images 整理成前端能直接用的列表。"""
+    images = (payload or {}).get("images") or []
+    items = []
+    for image in images:
+        if not isinstance(image, dict):
+            continue
+        url = str(image.get("url") or "").strip()
+        if url.startswith("/"):
+            url = "https://cn.bing.com" + url
+        if not url.startswith("https://"):
+            continue
+        items.append(
+            {
+                "url": url,
+                "title": str(image.get("title") or "")[:120],
+                "copyright": str(image.get("copyright") or "")[:200],
+                "date": str(image.get("startdate") or "")[:8],
+            }
+        )
+        if len(items) >= 8:
+            break
+    return items
+
+
+def bing_wallpaper_items():
+    """每日 Bing 壁纸列表；成功后缓存 6 小时，失败时保留旧数据并退避重试。"""
+    now = time.time()
+    cache = BING_WALLPAPER_CACHE
+    if cache["expires"] > now:
+        return list(cache["items"])
+    with BING_WALLPAPER_LOCK:
+        if cache["expires"] > now:
+            return list(cache["items"])
+        try:
+            request = Request(
+                BING_WALLPAPER_API,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; ErrorJiang/1.0)"},
+            )
+            with urlopen(
+                request, timeout=6, context=ssl.create_default_context()
+            ) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            items = parse_bing_wallpaper(payload)
+            if items:
+                cache["items"] = items
+                cache["expires"] = now + 6 * 3600
+                return list(items)
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError, UnicodeError):
+            pass
+        cache["expires"] = now + 300
+        return list(cache["items"])
 
 
 FOOTPRINT_CANDIDATE_TTL = 900
@@ -9257,6 +9317,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
             },
         )
 
+    def api_start_wallpaper(self):
+        self.send_json(200, {"items": bing_wallpaper_items()})
+
     def api_site_user_status_save(self, payload):
         """本人设置自己的展示状态：在线 / 在线-<设备> / 隐身。
 
@@ -10861,6 +10924,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_auth_status()
             elif path == "/api/site/upload-limits":
                 self.api_site_upload_limits()
+            elif path == "/api/start/wallpaper":
+                self.api_start_wallpaper()
             elif path == "/api/dashboard":
                 self.api_dashboard()
             elif path == "/api/categories":
