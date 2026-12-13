@@ -2692,6 +2692,35 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
                            (key, value) VALUES ('reference_projects_release_20261211', ?)""",
                     (now_text(),),
                 )
+        reference_start_redesign_synced = conn.execute(
+            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261213'"
+        ).fetchone()
+        if not reference_start_redesign_synced:
+            # 2026-12-13 起始页改版：把新的模块简介同步进「参考项目」，
+            # 只跑一次，之后在站内手工编辑的文案不会再被静态种子覆盖。
+            target_title = "Error酱 / ErrorJ（本站自身）"
+            target = next(
+                (row for row in reference_seed_rows() if row[0] == target_title),
+                None,
+            )
+            if target:
+                title, url, description, sort_order = target
+                existing = conn.execute(
+                    "SELECT id FROM reference_projects WHERE title = ?",
+                    (title,),
+                ).fetchone()
+                if existing:
+                    conn.execute(
+                        """UPDATE reference_projects
+                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
+                           WHERE id = ?""",
+                        (url, description, sort_order, now_text(), existing["id"]),
+                    )
+                conn.execute(
+                    """INSERT INTO app_meta
+                           (key, value) VALUES ('reference_projects_release_20261213', ?)""",
+                    (now_text(),),
+                )
         seed_data(conn)
         conn.commit()
     finally:
