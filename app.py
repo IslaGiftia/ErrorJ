@@ -6617,11 +6617,12 @@ def sidebar_last_views(user_ids):
     return {int(row["user_id"]): str(row.get("at") or "") for row in rows}
 
 
-def sidebar_activities():
+def sidebar_activities(masked=False):
     """右下更新日志卡片：管理员的上传 / 发布更新，以及所有账号新增的标记点。
 
     目标内容已经被删掉的条目直接不显示（站长要求「删了就是删了」），
     所以这里按「目标还查得到名称」过滤，并继续往下取到够 11 条为止。
+    `masked=True` 用于游客：只保留动作名称，目标名称统一显示成「*****」。
     """
     actions = tuple(SIDEBAR_ACTIVITY_HREFS)
     placeholders = ",".join("?" for _ in actions)
@@ -6682,11 +6683,11 @@ def sidebar_activities():
                 "action": action,
                 "created_at": str(row.get("created_at") or ""),
                 "label": label,
-                "target": target,
-                "href": base,
-                "url": url,
-                "tab": tab,
-                "target_id": target_id,
+                "target": "*****" if masked else target,
+                "href": "" if masked else base,
+                "url": "" if masked else url,
+                "tab": "" if masked else tab,
+                "target_id": 0 if masked else target_id,
             }
         )
         if len(items) >= SIDEBAR_ACTIVITY_LIMIT:
@@ -14123,13 +14124,21 @@ class InventoryHandler(BaseHTTPRequestHandler):
 
     def api_moments(self, params):
         """
-        动态：游客也能看全部动态（正文、图片、属地），但普通账号的名字只保留最后一个字，
-        点赞和分享卡的敏感操作由前端对游客隐藏。
+        动态：游客只能看到开发日志（标题行），「我的动态」不对游客开放；
+        登录账号照常看动态正文、图片和属地，点赞和分享卡的敏感操作按身份限制。
         """
         identity = self.session_identity()
         viewer_signed_in = identity is not None
         can_manage = self.is_admin()
-        visibility = "" if can_manage else "WHERE IFNULL(hidden, 0) = 0"
+        if can_manage:
+            visibility = ""
+        elif viewer_signed_in:
+            visibility = "WHERE IFNULL(hidden, 0) = 0"
+        else:
+            # 「我的动态」不对游客开放：游客只能看到开发日志，连接口也只回 log 行
+            visibility = (
+                "WHERE IFNULL(hidden, 0) = 0 AND IFNULL(kind, 'post') = 'log'"
+            )
         rows = query(
             f"""SELECT id, content, tags, pinned, hidden, ip, ip_region, show_region,
                        kind, device_info, created_at
@@ -17315,8 +17324,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
     def api_site_sidebar(self):
         """留言 / 动态页左右侧栏的数据。
 
-        四张卡片游客也照常展示：统计、封面、更新日志都不脱敏下发；只有「注册账户」
-        列表是登录后才给的（游客那边前端只摆一位并提示登录）。
+        四张卡片游客也照常展示：统计、封面照常；更新日志只保留动作名称，目标名称
+        统一打码成「*****」；「注册账户」列表只有登录后才给（游客那边前端只摆一位并提示登录）。
         """
         identity = self.session_identity()
         # 当前这台设备读出来是什么（Windows / macOS / Linux / Android / iOS），
@@ -17337,7 +17346,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     "stats": sidebar_stats(),
                     "covers": sidebar_covers(),
                     "users": sidebar_users(masked=True),
-                    "activities": sidebar_activities(),
+                    "activities": sidebar_activities(masked=True),
                     # 游客不是站长本人：站长设了隐身的话，游客看到的是「离线」
                     "presence": owner_status_for(False),
                 },

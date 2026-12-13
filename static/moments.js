@@ -1203,11 +1203,6 @@
     if (value === "all") url.searchParams.delete("range");
     else url.searchParams.set("range", value);
     history.replaceState(null, "", url.toString());
-    // 右侧更新日志卡也按同一个范围筛
-    window.ErrorMomentRange = value;
-    document.dispatchEvent(
-      new CustomEvent("moment-range-change", { detail: { range: value } })
-    );
   }
 
   // 悬浮按钮上的文字 + 菜单里的选中态保持同步
@@ -1344,6 +1339,11 @@
    * 开发日志没有点赞可筛，也不能发布。发布框本身也只对管理员显示。
    */
   function applyKindVisibility() {
+    var dock = $("momentDock");
+    if (dock) dock.hidden = !canInteract;
+    var kindSwitch = $("momentKinds");
+    // 游客没有「我的动态」入口，两个栏位按钮一起隐藏，占位一并释放
+    if (kindSwitch) kindSwitch.hidden = !canInteract;
     var composer = $("momentForm");
     if (composer) composer.hidden = !canManageMoments || currentMomentKind === "log";
     var isLog = currentMomentKind === "log";
@@ -1360,7 +1360,6 @@
   function initMomentKinds() {
     var dock = $("momentDock");
     if (!dock) return;
-    dock.hidden = false;
     var box = $("momentKinds");
     if (box) {
       box.addEventListener("click", function (event) {
@@ -1768,7 +1767,15 @@
     viewerLikeName = status.owner
       ? "管理员"
       : String(status.username || status.nickname || "");
-    if (!explicitMomentKind) {
+    if (!canInteract) {
+      // 游客只能看开发日志：强制落在日志栏，并清掉地址栏里可能残留的 ?kind=
+      setMomentKind("log", { updateUrl: false });
+      if (explicitMomentKind) {
+        var guestUrl = new URL(window.location.href);
+        guestUrl.searchParams.delete("kind");
+        history.replaceState(null, "", guestUrl.toString());
+      }
+    } else if (!explicitMomentKind) {
       // 管理员默认「我的动态」；游客和普通账户默认「开发日志」
       setMomentKind(canManageMoments ? "post" : "log", { updateUrl: false });
     }
@@ -1780,8 +1787,12 @@
     return loadMoments().then(pollMomentNotifications);
   }).catch(function () {
     canManageMoments = false;
-    if (!explicitMomentKind) {
-      setMomentKind("log", { updateUrl: false });
+    // 登录状态拿不到时按游客处理：只展示开发日志
+    setMomentKind("log", { updateUrl: false });
+    if (explicitMomentKind) {
+      var guestUrl = new URL(window.location.href);
+      guestUrl.searchParams.delete("kind");
+      history.replaceState(null, "", guestUrl.toString());
     }
     initMomentKinds();
     applyKindVisibility();

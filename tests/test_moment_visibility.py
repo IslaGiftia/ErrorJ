@@ -204,6 +204,79 @@ class MomentVisibilityTests(unittest.TestCase):
         )
         self.assertEqual(member_row["content"], content)
 
+    def test_guest_moments_api_only_returns_logs(self):
+        post_id = app.execute(
+            "INSERT INTO moments (content, kind, created_at) VALUES (?, 'post', ?)",
+            ("游客看不到的动态", self.stamp),
+        )
+        log_id = app.execute(
+            "INSERT INTO moments (content, kind, created_at) VALUES (?, 'log', ?)",
+            ("【更新日志】2026-12-13　公开日志", self.stamp),
+        )
+
+        guest = self.guest_handler()
+        guest_rows = []
+        guest.send_json = lambda status, payload: guest_rows.append(
+            (status, payload)
+        )
+        guest.api_moments({})
+        guest_ids = {int(row["id"]) for row in guest_rows[-1][1]}
+        self.assertNotIn(post_id, guest_ids)
+        self.assertIn(log_id, guest_ids)
+
+        member, _ = self.handler("member")
+        member_ids = {
+            int(row["id"]) for row in self.get_moments(member)
+        }
+        self.assertIn(post_id, member_ids)
+        self.assertIn(log_id, member_ids)
+
+    def test_guest_sidebar_activity_targets_are_masked(self):
+        music_id = app.execute(
+            """INSERT INTO site_music
+                   (title, artist, source_type, source_id, sort_order, created_at)
+               VALUES (?, ?, 'url', ?, 0, ?)""",
+            ("游客看不到的歌名", "歌手", "https://example.com/masked.mp3", self.stamp),
+        )
+        activity_id = app.execute(
+            """INSERT INTO activity_log
+                   (created_at, actor_kind, user_id, action, summary,
+                    target_type, target_id)
+               VALUES (?, 'owner', 0, 'music_upload', ?, 'music', ?)""",
+            (self.stamp, "上传歌曲：游客看不到的歌名", music_id),
+        )
+
+        real = next(
+            item
+            for item in app.sidebar_activities()
+            if item["id"] == activity_id
+        )
+        self.assertEqual(real["target"], "游客看不到的歌名")
+
+        masked = next(
+            item
+            for item in app.sidebar_activities(masked=True)
+            if item["id"] == activity_id
+        )
+        self.assertEqual(masked["target"], "*****")
+        self.assertEqual(masked["url"], "")
+        self.assertEqual(masked["href"], "")
+        self.assertEqual(masked["target_id"], 0)
+
+        handler = object.__new__(app.InventoryHandler)
+        handler.headers = {"User-Agent": "test"}
+        handler.session_identity = lambda: None
+        responses = []
+        handler.send_json = lambda status, payload: responses.append(
+            (status, payload)
+        )
+        handler.api_site_sidebar()
+        payload = responses[-1][1]
+        row = next(
+            item for item in payload["activities"] if item["id"] == activity_id
+        )
+        self.assertEqual(row["target"], "*****")
+
 
 if __name__ == "__main__":
     unittest.main()

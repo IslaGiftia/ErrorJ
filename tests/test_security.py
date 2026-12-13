@@ -1631,24 +1631,23 @@ class InteractionTests(unittest.TestCase):
         # 第二个下拉右对齐，窄屏不会贴出屏幕
         self.assertIn("#momentRangeWrap .mo-filter-menu", moments_css)
 
-    def test_moment_time_range_also_filters_sidebar_update_card(self):
+    def test_moment_time_range_does_not_filter_sidebar_update_card(self):
         moments_js = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
         sidebar_js = (app.STATIC_DIR / "site" / "sidebar.js").read_text(
             encoding="utf-8"
         )
 
-        # 动态页把范围写在 window.ErrorMomentRange 上并广播事件
-        self.assertIn("window.ErrorMomentRange", moments_js)
-        self.assertIn('"moment-range-change"', moments_js)
-        # 侧栏读同一个范围，右下「更新日志」卡按 created_at 过滤
-        self.assertIn("window.ErrorMomentRange", sidebar_js)
-        self.assertIn("LOG_RANGE_DAYS", sidebar_js)
-        self.assertIn("function logMatchesRange", sidebar_js)
-        self.assertIn("function logRangeStart", sidebar_js)
-        self.assertIn('addEventListener("moment-range-change"', sidebar_js)
-        # 范围是签名的一部分，自动刷新不会把筛掉的条目又塞回来
-        self.assertIn("logRangeValue() +", sidebar_js)
-        self.assertIn("这段时间还没有更新。", sidebar_js)
+        # 时间范围只筛中间的动态主列表；右侧更新日志卡不再跟着筛
+        self.assertIn("MOMENT_RANGE_DAYS", moments_js)
+        self.assertIn("function momentMatchesRange", moments_js)
+        self.assertNotIn("window.ErrorMomentRange", moments_js + sidebar_js)
+        self.assertNotIn('"moment-range-change"', moments_js + sidebar_js)
+        for removed in ("LOG_RANGE_DAYS", "logRangeStart", "logMatchesRange"):
+            self.assertNotIn(removed, sidebar_js)
+        # 卡片固定展示最新 11 条，切范围时不重建、不跳动
+        self.assertIn("var LOG_LIMIT = 11;", sidebar_js)
+        self.assertIn("items = items.slice(0, LOG_LIMIT);", sidebar_js)
+        self.assertIn("最近还没有更新。", sidebar_js)
 
     def test_moment_dev_log_details_are_open_to_signed_in_users(self):
         script = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
@@ -1686,6 +1685,20 @@ class InteractionTests(unittest.TestCase):
         self.assertIn("setMomentKind(canManageMoments ? \"post\" : \"log\"", script)
         self.assertIn('setMomentKind("log"', script)
         self.assertIn("explicitMomentKind", script)
+
+    def test_guest_moments_hide_kind_switch_and_my_moments_api(self):
+        script = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
+        source = (app.BASE_DIR / "app.py").read_text(encoding="utf-8")
+
+        # 游客：整个悬浮操作区不显示，两个栏位按钮的占位一起释放
+        self.assertIn("if (dock) dock.hidden = !canInteract;", script)
+        self.assertIn("if (kindSwitch) kindSwitch.hidden = !canInteract;", script)
+        # 即使地址栏带了 ?kind=post，游客也会被强制拉回开发日志
+        self.assertIn('setMomentKind("log", { updateUrl: false });', script)
+        # 接口层同步收紧：游客拿到的动态只有 log 行
+        self.assertIn("IFNULL(kind, 'post') = 'log'", source)
+        # 游客侧栏更新日志只给动作名称，目标名称打码
+        self.assertIn("sidebar_activities(masked=True)", source)
 
     def test_desktop_sidebar_gap_is_compact(self):
         css = (app.STATIC_DIR / "site" / "sidebar.css").read_text(encoding="utf-8")
@@ -2282,28 +2295,33 @@ class InteractionTests(unittest.TestCase):
         self.assertEqual(notifications, [])
         self.assertGreater(moment_id, 0)
 
-    def test_moment_payload_omits_comment_data(self):
-        """动态接口不再下发评论内容或评论相关字段。"""
+    def test_moment_payload_omits_comment_data_and_guest_posts(self):
+        """动态接口不再下发评论内容；游客接口也不再返回「我的动态」。"""
         stamp = app.now_text()
-        moment_id = app.execute(
+        post_id = app.execute(
             "INSERT INTO moments (content, created_at) VALUES (?, ?)",
             ("动态内容", stamp),
+        )
+        log_id = app.execute(
+            """INSERT INTO moments (content, kind, created_at)
+               VALUES (?, 'log', ?)""",
+            ("【更新日志】2026-12-13　日志标题\n\n· 日志正文", stamp),
         )
         comment_id = app.execute(
             """INSERT INTO moment_comments
                    (moment_id, parent_id, user_id, actor, content, created_at)
                VALUES (?, NULL, ?, ?, ?, ?)""",
-            (moment_id, self.other_id, "评论乙", "给游客看的评论", stamp),
+            (log_id, self.other_id, "评论乙", "给游客看的评论", stamp),
         )
         app.execute(
             """INSERT INTO moment_comments
                    (moment_id, parent_id, user_id, actor, content, created_at)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (moment_id, comment_id, self.author_id, "作者甲", "给游客看的回复", stamp),
+            (log_id, comment_id, self.author_id, "作者甲", "给游客看的回复", stamp),
         )
         handler, _ = self.make_handler(self.other_id, username="other1")
         handler.api_site_like_toggle(
-            {"target_type": "moment", "target_id": moment_id}
+            {"target_type": "moment", "target_id": log_id}
         )
         guest = object.__new__(app.InventoryHandler)
         guest.session_identity = lambda: None
@@ -2313,8 +2331,11 @@ class InteractionTests(unittest.TestCase):
         guest.api_moments({})
         payload = responses[-1][1]
         self.assertIsInstance(payload, list)
-        target = [row for row in payload if int(row["id"]) == moment_id][0]
-        self.assertEqual(target["content"], "动态内容")
+        ids = {int(row["id"]) for row in payload}
+        self.assertNotIn(post_id, ids)
+        target = [row for row in payload if int(row["id"]) == log_id][0]
+        # 游客只拿得到日志标题行，正文条目不下发
+        self.assertEqual(target["content"], "【更新日志】2026-12-13　日志标题")
         # 点赞者名字只保留最后一个字
         self.assertEqual(target["like_users"], [app.mask_username("other1")])
         self.assertNotIn("comments", target)
@@ -3383,10 +3404,12 @@ class ComplianceWorkflowTests(unittest.TestCase):
 
         guest.api_moments({})
         moments = guest.responses[-1][1]
-        # 动态对游客整体开放：正文、评论 / 回复都照常返回（名字脱敏）
+        # 「我的动态」不对游客开放：游客接口只回开发日志，post 行整条不返回
         self.assertIsInstance(moments, list)
-        moment = [row for row in moments if int(row["id"]) == self.moment_id][0]
-        self.assertEqual(moment["content"], "动态内容")
+        self.assertNotIn(self.moment_id, {int(row["id"]) for row in moments})
+        self.assertFalse(
+            [row for row in moments if (row.get("kind") or "post") == "post"]
+        )
 
         guest.api_site_music_stream(self.music_id)
         self.assertEqual(guest.responses[-1][0], 401)
