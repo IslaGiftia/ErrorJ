@@ -778,6 +778,32 @@
     }
   });
 
+  /*
+   * 浏览器返回 / 前进到起始页时会恢复搜索框里的旧文字（含 bfcache）。
+   * 回到起始页后把输入清空，并确保刚才输入的搜索词已经进入历史记录。
+   */
+  function resetSearchAfterReturn() {
+    var pending = input.value.trim();
+    if (pending && !looksLikeUrl(pending)) rememberSearch(pending);
+    input.value = "";
+    updateSubmitLabel();
+    hideHistory();
+    closeEngineMenu(false);
+    if (document.activeElement === input) input.blur();
+    setSearching(false);
+  }
+
+  window.addEventListener("pageshow", function (event) {
+    var navigation = null;
+    if (window.performance && performance.getEntriesByType) {
+      navigation = performance.getEntriesByType("navigation")[0] || null;
+    }
+    if (!event.persisted && !(navigation && navigation.type === "back_forward")) {
+      return;
+    }
+    resetSearchAfterReturn();
+  });
+
   /* ---------- 最近搜索 ---------- */
 
   function renderHistory() {

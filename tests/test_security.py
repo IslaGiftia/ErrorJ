@@ -4597,6 +4597,11 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("normalizeLink", script)
         self.assertIn("errorStartLinksV1", script)
         self.assertIn("errorSiteTheme", script)
+        # 从搜索结果返回起始页时：清空输入框，并确保搜索词进入历史记录
+        self.assertIn('window.addEventListener("pageshow"', script)
+        self.assertIn("function resetSearchAfterReturn", script)
+        self.assertIn('rememberSearch(pending)', script)
+        self.assertIn('input.value = "";', script)
 
     def test_start_page_has_mobile_grid_and_reduced_motion(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
