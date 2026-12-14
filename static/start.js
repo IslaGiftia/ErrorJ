@@ -11,7 +11,6 @@
   var HISTORY_KEY = "errorStartHistoryV1";
   var THEME_KEY = "errorSiteTheme";
   var WALLPAPER_KEY = "errorStartWallpaper";
-  var FOOTER_KEY = "errorStartFooterHidden";
   var HISTORY_LIMIT = 8;
   var LINK_LIMIT = 60;
   var DOCK_LIMIT = 9;
@@ -362,19 +361,18 @@
 
   /* ---------- 备案号隐藏 ---------- */
 
-  function applyFooterHidden(hidden, persist) {
+  function applyFooterHidden(hidden) {
     if (hidden) document.documentElement.setAttribute("data-footer-hidden", "1");
     else document.documentElement.removeAttribute("data-footer-hidden");
-    if (persist) writeText(FOOTER_KEY, hidden ? "1" : "0");
     if (footerRestore) footerRestore.hidden = !hidden;
   }
 
   footerClose.addEventListener("click", function () {
-    applyFooterHidden(true, true);
+    applyFooterHidden(true);
   });
 
   footerRestore.addEventListener("click", function () {
-    applyFooterHidden(false, true);
+    applyFooterHidden(false);
   });
 
   /* ---------- 页面权限 ---------- */
@@ -1332,7 +1330,8 @@
   renderDock();
   renderPanelLinks();
   updateSubmitLabel();
-  applyFooterHidden(readText(FOOTER_KEY) === "1", false);
+  // 备案号只在本次页面里隐藏，刷新后重新显示
+  applyFooterHidden(false);
   loadWallpapers();
   loadAuthStatus();
 

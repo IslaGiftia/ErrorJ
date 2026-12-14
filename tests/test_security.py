@@ -4609,9 +4609,12 @@ class StartPageTests(unittest.TestCase):
 
     def test_start_page_quote_and_footer_controls(self):
         page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
         self.assertIn('id="spFooterClose"', page)
         self.assertIn('id="spFooterRestore"', page)
-        self.assertIn("errorStartFooterHidden", page)
+        # 备案号隐藏不留存储：手动关掉后刷新仍会重新显示
+        self.assertNotIn("errorStartFooterHidden", page + script)
+        self.assertNotIn("FOOTER_KEY", script)
 
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         # 便签默认隐藏，只有搜索态出现；背景和换句按钮只在 hover 时出现
@@ -4621,6 +4624,8 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("visibility: hidden", quote_rule)
         self.assertIn("background: transparent", quote_rule)
         self.assertIn("body.is-searching .ls-quote", css)
+        # 点进搜索框进入搜索态后，中央的「搜索」占位文字隐藏
+        self.assertIn("body.is-searching .ls-input::placeholder", css)
         self.assertIn("text-align: center", css)
         self.assertIn(
             ".ls-quote:hover .ls-quote-next", css

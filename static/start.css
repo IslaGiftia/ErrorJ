@@ -320,6 +320,11 @@ body.is-panel-open .ls-stage {
   opacity: 1;
 }
 
+/* 点进搜索框进入搜索态后，中央的「搜索」提示文字隐藏（青柠起始页同一逻辑） */
+body.is-searching .ls-input::placeholder {
+  opacity: 0;
+}
+
 .ls-input:not(:placeholder-shown) {
   text-align: left;
 }
