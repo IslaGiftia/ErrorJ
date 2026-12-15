@@ -1,6 +1,6 @@
 /*
  * Error酱 · 共享应用栏与核心模块外壳
- * 被 仓库 / 笔记 / 工作台 / 书签 / 留言 / 动态 / 下载 / 财务加载。
+ * 被 仓库 / 笔记 / 工作台与书签（试水）加载。
  *
  * 应用栏只负责三件事：品牌、当前模块、切到其他模块。
  * 页面自己的工具条、搜索、导入和文档标题保持在原模块里，不在这里重复。
@@ -13,7 +13,6 @@
 .ea-appbar {
   display: flex;
   align-items: center;
-  box-sizing: border-box;
   gap: 12px;
   background: var(--flat-surface);
   border-bottom: 1px solid var(--flat-border);
@@ -26,14 +25,6 @@
   right: 0;
   left: 0;
   z-index: 80;
-  height: var(--ea-appbar-h);
-  padding: 0 16px;
-}
-
-.ea-appbar-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   height: var(--ea-appbar-h);
   padding: 0 16px;
 }
@@ -131,9 +122,6 @@
   gap: 2px;
   width: max-content;
   min-width: 190px;
-  max-height: calc(100vh - var(--ea-appbar-h) - 24px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--flat-border);
   border-radius: var(--flat-radius-card);
@@ -175,22 +163,11 @@
   color: var(--flat-ink-2);
 }
 
-.ea-module-menu-sep {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--flat-border-soft);
-}
-
 .ea-appbar-meta {
   color: var(--flat-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* 打开共享应用栏后，社区页里原先贴顶的侧栏卡片要落在应用栏下方。 */
-body.has-ea-appbar .sb-card--bottom {
-  top: calc(var(--ea-appbar-h) + var(--sb-top-offset));
 }
 
 /* ---------- 仓库：顶部栏与侧栏的垂直关系 ---------- */
@@ -328,21 +305,6 @@ body.head-hidden #app .location-panel {
   }
 
   .ea-appbar-fixed .ea-module-switch > summary {
-    padding: 0 8px;
-  }
-
-  .ea-appbar-sticky {
-    gap: 8px;
-    padding: 0 12px;
-  }
-
-  .ea-appbar-sticky .ea-brand strong,
-  .ea-appbar-sticky .ea-module-switch-label,
-  .ea-appbar-sticky .ea-module-switch-caret {
-    display: none;
-  }
-
-  .ea-appbar-sticky .ea-module-switch > summary {
     padding: 0 8px;
   }
 }
