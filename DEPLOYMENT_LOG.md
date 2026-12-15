@@ -9171,3 +9171,48 @@ seed：SHA256 =
 回滚      -> /data/errorjiang-backup/20261215-3dde34d
              含发布前 inventory.db 与 changelog-seed.json
 ```
+
+## 189. 2026-12-15 22:53:23 四页恢复原顶部栏，模块切换精简为四项
+
+来源：最小发布。留言、动态、下载、财务撤掉共享应用栏，恢复原有顶部 / 悬浮布局；模块切换仅保留仓库、书签、笔记、工作台四个入口。
+
+完成内容：
+
+- 留言、动态、下载、财务移除共享应用栏、相关页面偏移样式与前端脚本依赖；吸顶筛选条、侧栏卡片、下载舞台、悬浮按钮和财务布局回到原状态。
+- 仓库、书签、笔记、工作台保留共享应用栏；模块切换按「仓库、书签、笔记、工作台」排列，移除分隔条和其余模块入口。
+- 笔记阅读缩略图、独立滚动滑块、编辑区固定 Markdown 提示保持不变。
+- 同步 README 当前功能摘要和参考项目页的最小发布说明。
+
+部署步骤：
+
+```text
+提交：939d40f  fix: remove shared app bar from community pages
+      e65d72a  docs: sync module switch summary for release
+seed：SHA256 =
+      7d627a9236348f2ca50af88fa1ace65146cfecca32a8191b8895cbd46a60e9de
+备份：/data/errorjiang-backup/20261215-e65d72a
+服务器：stop errorjiang -> 备份 inventory.db + changelog-seed.json
+      -> git pull --ff-only -> e65d72a
+      -> 安装 seed -> 导入 2026-12-15（新增 2 条，同日旧条目重建）
+      -> start errorjiang
+本次没有表结构变更；没有运行数据库迁移。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时 HEAD = e65d72a
+更新日志  -> 2026-12-15 22:53:23（id 847），kind=log
+            标题「四页恢复原顶部栏，模块切换精简为四项」
+            同日 22:39:28 条目重建为 id 846
+静态文件  -> 15 个变更静态文件 SHA256 与 Git HEAD 一致
+线上页面  -> /messages /moments /downloads 无共享应用栏、无 has-ea-appbar、无横向溢出、无 JS 异常；
+            下载舞台顶部 = 0px，dock 顶部 = 14px（390 为 6px）
+权限页    -> /finance 游客跳登录；其静态文件 SHA256 与本机一致
+菜单      -> 仓库 / 书签 / 笔记 / 工作台四个入口，当前模块高亮，点击外部可收起
+测试      -> 529 项 unittest 通过
+回滚      -> /data/errorjiang-backup/20261215-e65d72a
+             含发布前 inventory.db 与 changelog-seed.json
+```
