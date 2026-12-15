@@ -23,15 +23,36 @@
   <script src="/static/site/theme.js"></script>
   <script src="/static/site/tabname.js"></script>
   <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/app-flat.css">
+  <link rel="stylesheet" href="/static/app-shell.css">
 </head>
 <body>
   <div class="nt-app">
-    <header class="nt-header">
-      <a class="nt-brand" href="/">
-        <span class="nt-brand-icon"><i data-lucide="notebook-pen"></i></span>
-        <strong>笔记</strong>
-        <span id="noteCount">0 篇</span>
+    <header class="nt-header ea-appbar">
+      <a class="ea-brand" href="/" title="起始页">
+        <img class="ea-brand-avatar" src="/static/site/error-chan-touch.png" alt="">
+        <strong>Error酱</strong>
       </a>
+      <details class="ea-module-switch">
+        <summary aria-label="切换模块，当前：笔记">
+          <span class="ea-module-switch-icon"><i data-lucide="notebook-pen"></i></span>
+          <span class="ea-module-switch-label">笔记</span>
+          <i data-lucide="chevron-down" class="ea-module-switch-caret" aria-hidden="true"></i>
+        </summary>
+        <nav class="ea-module-menu" aria-label="模块">
+          <a href="/inventory"><i data-lucide="warehouse"></i><span>仓库</span></a>
+          <a class="active" href="/notes" aria-current="page"><i data-lucide="notebook-pen"></i><span>笔记</span></a>
+          <a href="/workbench"><i data-lucide="wrench"></i><span>工作台</span></a>
+          <span class="ea-module-menu-sep" aria-hidden="true"></span>
+          <a href="/bookmarks"><i data-lucide="bookmark"></i><span>书签</span></a>
+          <a href="/messages"><i data-lucide="message-circle"></i><span>留言</span></a>
+          <a href="/moments"><i data-lucide="activity"></i><span>动态</span></a>
+          <a href="/downloads"><i data-lucide="download"></i><span>下载</span></a>
+          <a href="/finance"><i data-lucide="wallet"></i><span>财务</span></a>
+        </nav>
+      </details>
+      <span class="ea-appbar-meta" id="noteCount">0 篇</span>
 
       <label class="nt-search">
         <i data-lucide="search"></i>
@@ -126,13 +147,27 @@
             <span class="nt-toolbar-hint" id="toolbarHint"></span>
           </div>
 
+          <div class="nt-editor-hint" id="editorHint">
+            <i data-lucide="info" aria-hidden="true"></i>
+            <span class="nt-editor-hint-text">用 Markdown 写笔记：<code># 标题</code>、<code>**加粗**</code>、<code>- 列表</code>、<code>`代码`</code>，图片可以直接粘贴或拖进来</span>
+          </div>
+
           <div class="nt-doc-body">
             <div class="nt-pane nt-pane-edit">
               <textarea class="nt-editor" id="editorInput" spellcheck="false"
-                placeholder="用 Markdown 写笔记：# 标题、**加粗**、- 列表、`代码`，图片可以直接粘贴或拖进来"></textarea>
+                placeholder="开始写 Markdown…"></textarea>
             </div>
             <div class="nt-pane nt-pane-read" id="paneRead">
               <article class="nt-markdown" id="previewPane"></article>
+            </div>
+            <div class="nt-read-progress" id="readProgress" role="scrollbar" title="阅读缩略图"
+              aria-label="阅读进度缩略图" aria-controls="paneRead" aria-orientation="vertical"
+              aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+              <div class="nt-minimap-content" id="minimapContent" aria-hidden="true"></div>
+              <div class="nt-minimap-scrollbar" aria-hidden="true">
+                <div class="nt-minimap-thumb" id="minimapThumb"></div>
+              </div>
+              <div class="nt-minimap-viewport" id="minimapViewport" aria-hidden="true"></div>
             </div>
           </div>
         </section>
@@ -171,6 +206,7 @@
   <script src="/static/site/share.js"></script>
   <script src="/static/site/upload-limits.js"></script>
   <script src="/static/notes.js"></script>
+  <script src="/static/site/app-nav.js"></script>
 <script src="/static/site/back-to-top.js" data-scroll-target="#noteList, .nt-pane"></script>
 </body>
 </html>

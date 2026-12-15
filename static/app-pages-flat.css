@@ -1,0 +1,191 @@
+/*
+ * Error酱 · 五页组件层视觉对齐
+ *
+ * 只做颜色、背景、边框和状态强调的中性化：把「选中/开启」状态从整块
+ * 品牌紫换成中性选中底色，把装饰性紫色底和占位图换成浅灰；主按钮、
+ * 链接和业务语义色保持不变。不改变布局尺寸、位置和交互。
+ * 只被书签、留言、动态、下载、财务五页加载。
+ */
+
+/* ---------- 书签 ---------- */
+
+.pin-brand-icon {
+  background: var(--flat-icon-bg);
+  color: var(--flat-ink-2);
+}
+
+.pin-view-toggle button.active {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.pin-folder-row.active {
+  border-left-color: transparent;
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.pin-folder-row.active svg,
+.pin-folder-row.active .pin-folder-toggle,
+.pin-folder-row.active .pin-folder-actions button {
+  color: var(--flat-ink-2);
+}
+
+.pin-folder-row.active .pin-folder-count {
+  background: var(--flat-surface-2);
+  color: var(--flat-ink-2);
+}
+
+.pin-sort-bar button.active {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.pin-list-row.selected {
+  background: var(--flat-selected);
+}
+
+.pin-bookmark-card:hover {
+  background: var(--flat-hover);
+}
+
+.pin-favicon-fallback {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+}
+
+.pin-new-folder:hover {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-surface-2);
+  color: var(--flat-ink-2);
+}
+
+.pin-grid-section-head > svg {
+  color: var(--flat-muted);
+}
+
+/* ---------- 留言 ---------- */
+
+.mg-compose-icon[aria-pressed="true"] {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.mg-compose-icon[aria-pressed="true"]:hover {
+  color: var(--flat-ink);
+}
+
+.mg-filter-option:hover {
+  background: var(--flat-hover);
+}
+
+.mg-filter-option.is-active,
+.mg-filter-option.is-active:hover {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.mg-filter-dock.is-open .mg-filter-btn:not(.mg-send-float) {
+  border-color: var(--flat-border-strong);
+}
+
+.mg-file-view-tag {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+}
+
+/* ---------- 动态 ---------- */
+
+.mo-compose-icon[aria-pressed="true"] {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.mo-compose-icon[aria-pressed="true"]:hover {
+  color: var(--flat-ink);
+}
+
+.mo-kind-btn.is-active {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.mo-kind-btn.is-active svg {
+  color: var(--flat-ink-2);
+}
+
+.mo-filter-option:hover {
+  background: var(--flat-hover);
+}
+
+.mo-filter-option.is-active,
+.mo-filter-option.is-active:hover {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.mo-filter-wrap.is-open > .mo-filter-btn {
+  border-color: var(--flat-border-strong);
+}
+
+button.mo-share:hover {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-surface-2);
+}
+
+.mo-share-icon,
+.mo-share-cover {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+}
+
+.mo-pin-badge {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+}
+
+/* ---------- 下载 ---------- */
+
+.dl-tab.is-active {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}
+
+.dl-tab.is-active svg {
+  color: var(--flat-ink-2);
+}
+
+/* ---------- 财务 ---------- */
+
+.fin-event-item.is-active {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-selected);
+}
+
+.fin-event-item.is-active::before {
+  background: var(--flat-ink-2);
+}
+
+/* ---------- 留言 / 动态 / 下载共用侧栏 ---------- */
+
+.sb-cover__fallback {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+}
+
+.sb-log__icon {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+}
+
+.sb-user__name {
+  color: var(--flat-ink);
+}
+
+.sb-presence-menu__item.is-current {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+}

@@ -22,18 +22,39 @@
   <script src="/static/site/theme.js"></script>
   <script src="/static/site/tabname.js"></script>
   <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/app-pages-flat.css">
+  <link rel="stylesheet" href="/static/app-shell.css">
 </head>
 <body>
   <div class="pin-app">
-    <header class="pin-header">
+    <header class="pin-header ea-appbar">
       <button class="pin-mobile-menu" id="mobileMenuBtn" type="button" aria-label="打开文件夹">
         <i data-lucide="menu"></i>
       </button>
-      <a class="pin-brand" href="/">
-        <span class="pin-brand-icon"><i data-lucide="bookmark"></i></span>
-        <strong>书签</strong>
-        <span id="headerBookmarkCount">0 个书签</span>
+      <a class="ea-brand" href="/" title="起始页">
+        <img class="ea-brand-avatar" src="/static/site/error-chan-touch.png" alt="">
+        <strong>Error酱</strong>
       </a>
+      <details class="ea-module-switch">
+        <summary aria-label="切换模块，当前：书签">
+          <span class="ea-module-switch-icon"><i data-lucide="bookmark"></i></span>
+          <span class="ea-module-switch-label">书签</span>
+          <i data-lucide="chevron-down" class="ea-module-switch-caret" aria-hidden="true"></i>
+        </summary>
+        <nav class="ea-module-menu" aria-label="模块">
+          <a href="/inventory"><i data-lucide="warehouse"></i><span>仓库</span></a>
+          <a href="/notes"><i data-lucide="notebook-pen"></i><span>笔记</span></a>
+          <a href="/workbench"><i data-lucide="wrench"></i><span>工作台</span></a>
+          <span class="ea-module-menu-sep" aria-hidden="true"></span>
+          <a class="active" href="/bookmarks" aria-current="page"><i data-lucide="bookmark"></i><span>书签</span></a>
+          <a href="/messages"><i data-lucide="message-circle"></i><span>留言</span></a>
+          <a href="/moments"><i data-lucide="activity"></i><span>动态</span></a>
+          <a href="/downloads"><i data-lucide="download"></i><span>下载</span></a>
+          <a href="/finance"><i data-lucide="wallet"></i><span>财务</span></a>
+        </nav>
+      </details>
+      <span class="ea-appbar-meta" id="headerBookmarkCount">0 个书签</span>
       <div class="pin-search">
         <i data-lucide="search"></i>
         <input id="searchInput" type="search" placeholder="搜索书签...">
@@ -238,6 +259,7 @@
   <div class="pin-toast" id="toast" hidden></div>
   <script src="/static/vendor/lucide.min.js"></script>
 <script src="/static/site/back-to-top.js" data-scroll-target="#gridSections, #listRows"></script>
+  <script src="/static/site/app-nav.js"></script>
   <script src="/static/bookmarks.js"></script>
 </body>
 </html>

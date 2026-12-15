@@ -300,10 +300,6 @@ svg {
   margin-left: auto;
 }
 
-.nt-filter-btn {
-  display: none;
-}
-
 .nt-filter-btn.is-active {
   border-color: color-mix(in srgb, var(--nt-accent) 45%, var(--nt-border));
   background: var(--nt-accent-soft);
@@ -367,6 +363,14 @@ svg {
 .nt-icon-btn svg {
   width: 16px;
   height: 16px;
+}
+
+/*
+ * 桌面端侧栏已经常驻显示排序和标签筛选，这个入口只有窄屏才需要。
+ * 必须放在 .nt-btn 之后，否则会先被上面的 display: inline-flex 覆盖。
+ */
+.nt-filter-btn {
+  display: none;
 }
 
 button:disabled {
@@ -942,6 +946,10 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.nt-doc[data-mode="read"] .nt-editor-hint {
+  display: none;
+}
+
 .nt-doc[data-mode="read"] .nt-pane-edit,
 .nt-doc[data-mode="read"] .nt-toolbar {
   display: none;
@@ -955,11 +963,50 @@ button:disabled {
 
 .nt-pane-edit {
   display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--nt-border);
+}
+
+.nt-editor-hint {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--nt-border);
+  background: var(--nt-bg);
+  color: var(--nt-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.nt-editor-hint svg {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--nt-faint);
+}
+
+.nt-editor-hint-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nt-editor-hint code {
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--nt-code-bg);
+  color: var(--nt-text);
+  font-family: "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .nt-editor {
   flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   padding: 18px 20px 60px;
   border: 1px solid transparent;

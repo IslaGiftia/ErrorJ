@@ -228,8 +228,10 @@
       layout.style.minHeight = "";
       return;
     }
+    var appbar = document.querySelector(".ea-appbar-fixed, .ea-appbar-sticky");
+    var appbarHeight = appbar ? appbar.getBoundingClientRect().height : 0;
     var bottom = side.offsetTop + side.offsetHeight + 24;
-    layout.style.minHeight = Math.max(window.innerHeight, bottom) + "px";
+    layout.style.minHeight = Math.max(window.innerHeight - appbarHeight, bottom) + "px";
   }
 
   function balanceClass(value) {

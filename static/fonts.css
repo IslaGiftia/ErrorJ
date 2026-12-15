@@ -28,12 +28,12 @@
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 10px;
-  --radius-xl: 14px;
+  --radius-xl: 12px;
   --radius-pill: 999px;
   --type-caption: 12px;
   --type-body-sm: 13px;
   --type-body: 14px;
-  --control-height: 40px;
+  --control-height: 36px;
   --touch-target: 44px;
   --focus-ring: #5546c4;
   /*
@@ -118,6 +118,7 @@
 
 body {
   font-family: "vivo Sans SC", "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 /*

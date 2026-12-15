@@ -1559,3 +1559,38 @@ body.fin-dialog-open {
     animation: none;
   }
 }
+
+/* 共享应用栏：固定在页面最上方后，浮动操作区、移动端账目按钮和整页高度都让出 56px。 */
+body.has-ea-appbar .fin-fab-stack {
+  top: calc(var(--ea-appbar-h) + 16px);
+}
+
+body.has-ea-appbar .fin-mobile-events {
+  top: calc(var(--ea-appbar-h) + 10px);
+}
+
+body.has-ea-appbar .fin-layout {
+  min-height: calc(100vh - var(--ea-appbar-h));
+  min-height: calc(100dvh - var(--ea-appbar-h));
+}
+
+@media (min-width: 821px) {
+  body.has-ea-appbar .fin-sidebar,
+  body.has-ea-appbar .fin-main {
+    height: calc(100vh - var(--ea-appbar-h) - 32px);
+    height: calc(100dvh - var(--ea-appbar-h) - 32px);
+  }
+}
+
+@media (max-width: 560px) {
+  body.has-ea-appbar .fin-fab-stack {
+    top: calc(var(--ea-appbar-h) + 10px);
+  }
+}
+
+@media (max-width: 820px) {
+  body.has-ea-appbar .fin-empty {
+    min-height: calc(100vh - var(--ea-appbar-h) - 170px);
+    min-height: calc(100dvh - var(--ea-appbar-h) - 170px);
+  }
+}

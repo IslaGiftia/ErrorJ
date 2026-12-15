@@ -1446,3 +1446,14 @@ body[data-notify-module="messages"] .site-back-top.is-pending {
     transition: opacity var(--dur-fast) var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
   }
 }
+
+/* 共享应用栏打开后，常驻筛选条跟随在应用栏下方吸顶。 */
+body.has-ea-appbar .mg-filter-dock {
+  top: calc(var(--ea-appbar-h) + 14px + env(safe-area-inset-top, 0px));
+}
+
+@media (max-width: 640px) {
+  body.has-ea-appbar .mg-filter-dock {
+    top: calc(var(--ea-appbar-h) + 8px);
+  }
+}

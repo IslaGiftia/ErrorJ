@@ -777,6 +777,7 @@
     const panel = $("outlinePanel");
     path.innerHTML = "";
     panel.innerHTML = "";
+    requestAnimationFrame(refreshReadProgress);
     if (!state.outline.length) {
       bar.hidden = true;
       state.outlineActive = -1;
@@ -837,9 +838,13 @@
       const active = path.querySelector(".nt-outline-seg.active");
       if (active) path.scrollLeft = Math.max(0, active.offsetLeft - 72);
     }
-    $("outlinePanel")
-      .querySelectorAll(".nt-outline-item")
-      .forEach((el) => el.classList.toggle("active", Number(el.dataset.index) === index));
+    const markActive = (container) => {
+      if (!container) return;
+      container.querySelectorAll(".nt-outline-item").forEach((el) => {
+        el.classList.toggle("active", Number(el.dataset.index) === index);
+      });
+    };
+    markActive($("outlinePanel"));
   }
 
   function updateActiveHeading() {
@@ -864,7 +869,67 @@
 
   function scheduleOutlineUpdate() {
     if (state.outlineFrame) return;
-    state.outlineFrame = requestAnimationFrame(updateActiveHeading);
+    state.outlineFrame = requestAnimationFrame(() => {
+      updateActiveHeading();
+      updateReadProgress();
+    });
+  }
+
+  function updateReadProgress() {
+    const pane = $("paneRead");
+    const rail = $("readProgress");
+    const viewport = $("minimapViewport");
+    const thumb = $("minimapThumb");
+    if (!pane || !rail || !viewport || !thumb) return;
+    const railHeight = rail.clientHeight;
+    if (!railHeight) return;
+    const maxScroll = Math.max(0, pane.scrollHeight - pane.clientHeight);
+    const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, pane.scrollTop / maxScroll)) : 0;
+    const visible = pane.clientHeight / Math.max(1, pane.scrollHeight);
+    const viewportHeight = Math.max(16, Math.min(railHeight, visible * railHeight));
+    const top = (railHeight - viewportHeight) * ratio;
+    thumb.style.height = `${viewportHeight}px`;
+    thumb.style.transform = `translateY(${top}px)`;
+    viewport.style.height = `${viewportHeight}px`;
+    viewport.style.transform = `translateY(${top}px)`;
+    rail.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  }
+
+  function buildMinimap() {
+    const pane = $("paneRead");
+    const holder = $("minimapContent");
+    if (!pane || !holder) return;
+    const holderWidth = holder.clientWidth;
+    const holderHeight = holder.clientHeight;
+    if (!holderWidth || !holderHeight || !pane.clientHeight || pane.offsetParent === null) return;
+    const source = $("previewPane");
+    if (!source) return;
+    const sourceWidth = source.offsetWidth;
+    const sourceHeight = source.scrollHeight;
+    if (!sourceWidth || !sourceHeight) {
+      holder.replaceChildren();
+      return;
+    }
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+    clone.classList.add("nt-minimap-doc");
+    clone.setAttribute("aria-hidden", "true");
+    clone.inert = true;
+    const scaleX = holderWidth / sourceWidth;
+    // 短笔记保持比例；超长内容才纵向压缩，避免把短笔记拉满整条缩略图。
+    const scaleY = Math.min(scaleX, holderHeight / sourceHeight);
+    clone.style.width = `${sourceWidth}px`;
+    clone.style.maxWidth = "none";
+    clone.style.margin = "0";
+    clone.style.transform = `scale(${scaleX}, ${scaleY})`;
+    clone.style.transformOrigin = "top left";
+    holder.replaceChildren(clone);
+  }
+
+  function refreshReadProgress() {
+    buildMinimap();
+    updateReadProgress();
   }
 
   function scrollToHeading(index) {
@@ -1158,6 +1223,7 @@
     state.lastScrollTop = $("paneRead").scrollTop;
     syncHeadHeight();
     scheduleOutlineUpdate();
+    if (!editing) requestAnimationFrame(refreshReadProgress);
   }
 
   function renderDocMeta(note) {
@@ -1761,9 +1827,70 @@
       if (item) scrollToHeading(Number(item.dataset.index));
     });
 
+    const readProgress = $("readProgress");
+    const readPane = $("paneRead");
+    if (readProgress && readPane) {
+      let progressDragging = false;
+      const scrollFromProgress = (event) => {
+        const rect = readProgress.getBoundingClientRect();
+        if (!rect.height) return;
+        const ratio = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+        const max = Math.max(0, readPane.scrollHeight - readPane.clientHeight);
+        readPane.scrollTop = ratio * max;
+      };
+      readProgress.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        progressDragging = true;
+        readProgress.setPointerCapture?.(event.pointerId);
+        scrollFromProgress(event);
+        event.preventDefault();
+      });
+      readProgress.addEventListener("pointermove", (event) => {
+        if (!progressDragging) return;
+        scrollFromProgress(event);
+      });
+      const stopProgressDrag = (event) => {
+        if (!progressDragging) return;
+        progressDragging = false;
+        try {
+          readProgress.releasePointerCapture?.(event.pointerId);
+        } catch (error) {
+          /* pointer capture 已经释放，忽略即可 */
+        }
+      };
+      readProgress.addEventListener("pointerup", stopProgressDrag);
+      readProgress.addEventListener("pointercancel", stopProgressDrag);
+      readProgress.addEventListener("keydown", (event) => {
+        const step = Math.max(48, readPane.clientHeight * 0.12);
+        const page = Math.max(120, readPane.clientHeight * 0.9);
+        let handled = true;
+        if (event.key === "ArrowDown") {
+          readPane.scrollBy({ top: step, behavior: "smooth" });
+        } else if (event.key === "ArrowUp") {
+          readPane.scrollBy({ top: -step, behavior: "smooth" });
+        } else if (event.key === "PageDown") {
+          readPane.scrollBy({ top: page, behavior: "smooth" });
+        } else if (event.key === "PageUp") {
+          readPane.scrollBy({ top: -page, behavior: "smooth" });
+        } else if (event.key === "Home") {
+          readPane.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (event.key === "End") {
+          readPane.scrollTo({ top: readPane.scrollHeight, behavior: "smooth" });
+        } else {
+          handled = false;
+        }
+        if (handled) event.preventDefault();
+      });
+    }
+
     $("paneRead").addEventListener("scroll", scheduleOutlineUpdate, { passive: true });
     $("paneRead").addEventListener("scroll", handlePaneScroll, { passive: true });
     $("noteList").addEventListener("scroll", handleListScroll, { passive: true });
+    $("previewPane").addEventListener(
+      "load",
+      () => requestAnimationFrame(refreshReadProgress),
+      true
+    );
 
     document.addEventListener("click", (event) => {
       if (!state.outlineOpen) return;
@@ -1776,6 +1903,7 @@
       syncListHeadHeights();
       if (!isNarrowNotes()) setListHeadHidden(false);
       scheduleOutlineUpdate();
+      requestAnimationFrame(refreshReadProgress);
     });
 
     $("editorInput").addEventListener("input", renderPreview);

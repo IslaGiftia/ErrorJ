@@ -22,20 +22,56 @@
   <script src="/static/site/theme.js"></script>
   <script src="/static/site/tabname.js"></script>
   <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/app-flat.css">
+  <link rel="stylesheet" href="/static/app-shell.css">
 </head>
 <body>
   <div id="app">
+    <header class="ea-appbar ea-appbar-fixed">
+      <a class="ea-brand" href="/" title="起始页">
+        <img class="ea-brand-avatar" src="/static/site/error-chan-touch.png" alt="">
+        <strong>Error酱</strong>
+      </a>
+      <details class="ea-module-switch">
+        <summary aria-label="切换模块，当前：仓库">
+          <span class="ea-module-switch-icon"><i data-lucide="warehouse"></i></span>
+          <span class="ea-module-switch-label">仓库</span>
+          <i data-lucide="chevron-down" class="ea-module-switch-caret" aria-hidden="true"></i>
+        </summary>
+        <nav class="ea-module-menu" aria-label="模块">
+          <a class="active" href="/inventory" aria-current="page"><i data-lucide="warehouse"></i><span>仓库</span></a>
+          <a href="/notes"><i data-lucide="notebook-pen"></i><span>笔记</span></a>
+          <a href="/workbench"><i data-lucide="wrench"></i><span>工作台</span></a>
+          <span class="ea-module-menu-sep" aria-hidden="true"></span>
+          <a href="/bookmarks"><i data-lucide="bookmark"></i><span>书签</span></a>
+          <a href="/messages"><i data-lucide="message-circle"></i><span>留言</span></a>
+          <a href="/moments"><i data-lucide="activity"></i><span>动态</span></a>
+          <a href="/downloads"><i data-lucide="download"></i><span>下载</span></a>
+          <a href="/finance"><i data-lucide="wallet"></i><span>财务</span></a>
+        </nav>
+      </details>
+    </header>
     <div class="app-body">
       <aside class="app-sidebar">
         <nav class="main-nav" id="mainNav">
-          <button class="nav-link" data-page="dashboard"><i data-lucide="layout-dashboard"></i><span>仪表盘</span></button>
-          <button class="nav-link" data-page="parts"><i data-lucide="cpu"></i><span>元件</span></button>
-          <button class="nav-link" data-page="stock"><i data-lucide="archive"></i><span>库存</span></button>
-          <button class="nav-link" data-page="projects"><i data-lucide="folder-kanban"></i><span>项目</span></button>
-          <button class="nav-link" data-page="wishlist"><i data-lucide="shopping-cart"></i><span>待购入</span></button>
-          <button class="nav-link" data-page="import"><i data-lucide="file-up"></i><span>导入</span></button>
-          <button class="nav-link" data-page="bom"><i data-lucide="clipboard-list"></i><span>BOM 缺料</span></button>
-          <button class="nav-link" data-page="manage"><i data-lucide="sliders-horizontal"></i><span>管理</span></button>
+          <div class="nav-group">
+            <div class="nav-group-title">资产</div>
+            <button class="nav-link" data-page="dashboard"><i data-lucide="layout-dashboard"></i><span>仪表盘</span></button>
+            <button class="nav-link" data-page="parts"><i data-lucide="cpu"></i><span>元件</span></button>
+            <button class="nav-link" data-page="stock"><i data-lucide="archive"></i><span>库存</span></button>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-title">项目</div>
+            <button class="nav-link" data-page="projects"><i data-lucide="folder-kanban"></i><span>项目</span></button>
+            <button class="nav-link" data-page="wishlist"><i data-lucide="shopping-cart"></i><span>待购入</span></button>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-title">数据</div>
+            <button class="nav-link" data-page="import"><i data-lucide="file-up"></i><span>导入</span></button>
+            <button class="nav-link" data-page="bom"><i data-lucide="clipboard-list"></i><span>BOM 缺料</span></button>
+            <button class="nav-link" data-page="manage"><i data-lucide="sliders-horizontal"></i><span>管理</span></button>
+          </div>
         </nav>
       </aside>
 
@@ -541,6 +577,7 @@
 
   <script src="/static/vendor/lucide.min.js"></script>
 <script src="/static/site/back-to-top.js"></script>
+  <script src="/static/site/app-nav.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

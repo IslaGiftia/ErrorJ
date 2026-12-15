@@ -22,8 +22,35 @@
   <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/downloads.css">
   <link rel="stylesheet" href="/static/site/sidebar.css">
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/app-pages-flat.css">
+  <link rel="stylesheet" href="/static/app-shell.css">
 </head>
-<body>
+<body class="has-ea-appbar">
+  <header class="ea-appbar ea-appbar-fixed">
+    <a class="ea-brand" href="/" title="起始页">
+      <img class="ea-brand-avatar" src="/static/site/error-chan-touch.png" alt="">
+      <strong>Error酱</strong>
+    </a>
+    <details class="ea-module-switch">
+      <summary aria-label="切换模块，当前：下载">
+        <span class="ea-module-switch-icon"><i data-lucide="download"></i></span>
+        <span class="ea-module-switch-label">下载</span>
+        <i data-lucide="chevron-down" class="ea-module-switch-caret" aria-hidden="true"></i>
+      </summary>
+      <nav class="ea-module-menu" aria-label="模块">
+          <a href="/inventory"><i data-lucide="warehouse"></i><span>仓库</span></a>
+          <a href="/notes"><i data-lucide="notebook-pen"></i><span>笔记</span></a>
+          <a href="/workbench"><i data-lucide="wrench"></i><span>工作台</span></a>
+          <span class="ea-module-menu-sep" aria-hidden="true"></span>
+          <a href="/bookmarks"><i data-lucide="bookmark"></i><span>书签</span></a>
+          <a href="/messages"><i data-lucide="message-circle"></i><span>留言</span></a>
+          <a href="/moments"><i data-lucide="activity"></i><span>动态</span></a>
+          <a class="active" href="/downloads" aria-current="page"><i data-lucide="download"></i><span>下载</span></a>
+          <a href="/finance"><i data-lucide="wallet"></i><span>财务</span></a>
+        </nav>
+    </details>
+  </header>
   <div class="dl-app">
     <!--
       悬浮操作区（整条顶部导航栏已删除，子页面铺满整个窗口）：
@@ -98,6 +125,7 @@
   <!-- 侧栏「Error酱」状态要用站内对话框（和留言 / 动态页同一套） -->
   <script src="/static/site/dialog.js"></script>
   <script src="/static/downloads.js"></script>
+  <script src="/static/site/app-nav.js"></script>
   <script src="/static/site/sidebar.js"></script>
 </body>
 </html>

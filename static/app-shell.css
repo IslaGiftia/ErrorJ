@@ -1,0 +1,348 @@
+/*
+ * Error酱 · 共享应用栏与核心模块外壳
+ * 被 仓库 / 笔记 / 工作台 / 书签 / 留言 / 动态 / 下载 / 财务加载。
+ *
+ * 应用栏只负责三件事：品牌、当前模块、切到其他模块。
+ * 页面自己的工具条、搜索、导入和文档标题保持在原模块里，不在这里重复。
+ */
+
+:root {
+  --ea-appbar-h: 56px;
+}
+
+.ea-appbar {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 12px;
+  background: var(--flat-surface);
+  border-bottom: 1px solid var(--flat-border);
+  color: var(--flat-ink);
+}
+
+.ea-appbar-fixed {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 80;
+  height: var(--ea-appbar-h);
+  padding: 0 16px;
+}
+
+.ea-appbar-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--ea-appbar-h);
+  padding: 0 16px;
+}
+
+.ea-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  color: var(--flat-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ea-brand:hover {
+  text-decoration: none;
+}
+
+.ea-brand-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--flat-radius-control);
+  background: var(--flat-icon-bg);
+  object-fit: cover;
+}
+
+.ea-module-switch {
+  position: relative;
+}
+
+.ea-module-switch > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--flat-border);
+  border-radius: var(--flat-radius-control);
+  background: var(--flat-surface);
+  color: var(--flat-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.ea-module-switch > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ea-module-switch > summary:hover {
+  background: var(--flat-hover);
+}
+
+.ea-module-switch[open] > summary {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-hover);
+}
+
+.ea-module-switch-icon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--flat-muted);
+}
+
+.ea-module-switch-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ea-module-switch-caret {
+  width: 14px;
+  height: 14px;
+  color: var(--flat-muted);
+  transition: transform var(--dur-fast) ease;
+}
+
+.ea-module-switch[open] .ea-module-switch-caret {
+  transform: rotate(180deg);
+}
+
+.ea-module-menu {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 0;
+  z-index: 90;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 190px;
+  max-height: calc(100vh - var(--ea-appbar-h) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--flat-border);
+  border-radius: var(--flat-radius-card);
+  background: var(--flat-surface);
+  box-shadow: var(--flat-shadow-pop);
+}
+
+.ea-module-menu a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--flat-radius-control);
+  color: var(--flat-ink-2);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ea-module-menu a:hover {
+  background: var(--flat-hover);
+  color: var(--flat-ink);
+}
+
+.ea-module-menu a.active {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+  font-weight: 600;
+}
+
+.ea-module-menu a svg {
+  width: 16px;
+  height: 16px;
+  color: var(--flat-muted);
+}
+
+.ea-module-menu a.active svg {
+  color: var(--flat-ink-2);
+}
+
+.ea-module-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--flat-border-soft);
+}
+
+.ea-appbar-meta {
+  color: var(--flat-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 打开共享应用栏后，社区页里原先贴顶的侧栏卡片要落在应用栏下方。 */
+body.has-ea-appbar .sb-card--bottom {
+  top: calc(var(--ea-appbar-h) + var(--sb-top-offset));
+}
+
+/* ---------- 仓库：顶部栏与侧栏的垂直关系 ---------- */
+
+#app {
+  padding-top: var(--ea-appbar-h);
+}
+
+#app .app-body {
+  min-height: calc(100vh - var(--ea-appbar-h));
+}
+
+#app .app-sidebar {
+  top: var(--ea-appbar-h);
+  height: calc(100vh - var(--ea-appbar-h));
+}
+
+#app .page-head {
+  top: var(--ea-appbar-h);
+}
+
+#app #page-parts .toolbar,
+#app #page-stock .toolbar {
+  top: calc(var(--ea-appbar-h) + var(--head-h));
+}
+
+body.head-hidden #app #page-parts .toolbar,
+body.head-hidden #app #page-stock .toolbar {
+  top: var(--ea-appbar-h);
+}
+
+#app .location-panel {
+  top: calc(var(--ea-appbar-h) + var(--head-h) + 2px);
+  max-height: calc(100vh - var(--ea-appbar-h) - var(--head-h) - 22px);
+}
+
+body.head-hidden #app .location-panel {
+  top: calc(var(--ea-appbar-h) + 2px);
+}
+
+/* 仓库列表页的工具栏不再单独做成一张白卡片，和页面内容共用一条基线。 */
+#app #page-parts .toolbar,
+#app #page-stock .toolbar {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--flat-border-soft);
+  border-radius: 0;
+  background: var(--flat-canvas);
+}
+
+/* ---------- 工作台：侧栏品牌移入应用栏后只保留导航 ---------- */
+
+.wb-brand {
+  display: none !important;
+}
+
+.wb-app {
+  padding-top: var(--ea-appbar-h);
+}
+
+@media (min-width: 901px) {
+  .wb-nav {
+    top: var(--ea-appbar-h);
+  }
+
+  /* .wb-main 自己滚动且有 22px 上内边距；页头用负 top 贴到应用栏下沿。 */
+  .wb-page-head {
+    position: sticky;
+    top: -22px;
+    z-index: 36;
+    background: var(--flat-canvas);
+  }
+}
+
+/* ---------- 侧栏分组 ---------- */
+
+.nav-group,
+.wb-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-group + .nav-group,
+.wb-nav-group + .wb-nav-group {
+  margin-top: 10px;
+}
+
+.nav-group-title,
+.wb-nav-group-title {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  color: var(--flat-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 空状态统一回到无框的扁平样式：仓库原本已是无框，工作台去掉虚线框。 */
+#app .empty-state,
+.wb-empty {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--flat-muted);
+}
+
+/* ---------- 窄屏：应用栏只保留品牌头像和模块图标 ---------- */
+
+@media (max-width: 900px) {
+  .nt-header .ea-brand strong,
+  .nt-header .ea-module-switch-label,
+  .nt-header .ea-module-switch-caret,
+  .nt-header .ea-appbar-meta {
+    display: none;
+  }
+
+  .nt-header .ea-module-switch > summary {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ea-appbar-fixed {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .ea-appbar-fixed .ea-brand strong,
+  .ea-appbar-fixed .ea-module-switch-label,
+  .ea-appbar-fixed .ea-module-switch-caret {
+    display: none;
+  }
+
+  .ea-appbar-fixed .ea-module-switch > summary {
+    padding: 0 8px;
+  }
+
+  .ea-appbar-sticky {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .ea-appbar-sticky .ea-brand strong,
+  .ea-appbar-sticky .ea-module-switch-label,
+  .ea-appbar-sticky .ea-module-switch-caret {
+    display: none;
+  }
+
+  .ea-appbar-sticky .ea-module-switch > summary {
+    padding: 0 8px;
+  }
+}

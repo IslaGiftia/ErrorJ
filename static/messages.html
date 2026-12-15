@@ -23,8 +23,35 @@
   </script>
   <script src="/static/site/theme.js"></script>
   <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/app-pages-flat.css">
+  <link rel="stylesheet" href="/static/app-shell.css">
 </head>
-<body data-notify-module="messages">
+<body class="has-ea-appbar" data-notify-module="messages">
+  <header class="ea-appbar ea-appbar-sticky">
+    <a class="ea-brand" href="/" title="起始页">
+      <img class="ea-brand-avatar" src="/static/site/error-chan-touch.png" alt="">
+      <strong>Error酱</strong>
+    </a>
+    <details class="ea-module-switch">
+      <summary aria-label="切换模块，当前：留言">
+        <span class="ea-module-switch-icon"><i data-lucide="message-circle"></i></span>
+        <span class="ea-module-switch-label">留言</span>
+        <i data-lucide="chevron-down" class="ea-module-switch-caret" aria-hidden="true"></i>
+      </summary>
+      <nav class="ea-module-menu" aria-label="模块">
+          <a href="/inventory"><i data-lucide="warehouse"></i><span>仓库</span></a>
+          <a href="/notes"><i data-lucide="notebook-pen"></i><span>笔记</span></a>
+          <a href="/workbench"><i data-lucide="wrench"></i><span>工作台</span></a>
+          <span class="ea-module-menu-sep" aria-hidden="true"></span>
+          <a href="/bookmarks"><i data-lucide="bookmark"></i><span>书签</span></a>
+          <a class="active" href="/messages" aria-current="page"><i data-lucide="message-circle"></i><span>留言</span></a>
+          <a href="/moments"><i data-lucide="activity"></i><span>动态</span></a>
+          <a href="/downloads"><i data-lucide="download"></i><span>下载</span></a>
+          <a href="/finance"><i data-lucide="wallet"></i><span>财务</span></a>
+        </nav>
+    </details>
+  </header>
   <!--
     三栏外壳：左栏 - 留言内容列（.mg-app 仍是 760px，宽度不变）- 右栏。
     窄屏（<1280px）左右栏整体不显示，只剩中间的内容流。
@@ -159,6 +186,7 @@
   <script src="/static/site/relative-time.js"></script>
   <script src="/static/site/sidebar.js"></script>
   <script src="/static/messages.js"></script>
+  <script src="/static/site/app-nav.js"></script>
 
 </body>
 </html>

@@ -1,0 +1,192 @@
+/*
+ * Error酱 · 共享设计 token
+ *
+ * 只定义颜色、表面、边框、圆角这类视觉变量，不写任何布局/交互规则。
+ * 仓库、笔记、工作台和笔记分享页通过 app-flat.css 使用这里的基础 token；
+ * 书签、留言、动态、下载、财务把各自页面里的旧变量名对齐到这里的基础值。
+ */
+
+:root {
+  --flat-canvas: #f5f6f8;
+  --flat-surface: #ffffff;
+  --flat-surface-2: #eef0f3;
+  --flat-hover: #eef0f4;
+  --flat-selected: #e9ecf1;
+  --flat-border: #d8dee4;
+  --flat-border-soft: #e5e9ee;
+  --flat-border-strong: #c4ccd6;
+  --flat-ink: #1f2328;
+  --flat-ink-2: #424a53;
+  --flat-muted: #656d76;
+  --flat-faint: #8b949e;
+  --flat-icon-bg: #eef0f3;
+  --flat-accent: #6554d8;
+  --flat-accent-hover: #5546c4;
+  --flat-accent-soft: #efedff;
+  --flat-accent-ink: #5546c4;
+  --flat-danger: #cf222e;
+  --flat-danger-soft: #ffebe9;
+  --flat-success: #1a7f37;
+  --flat-warning: #9a6700;
+  --flat-shadow-pop: 0 8px 24px rgba(31, 35, 41, 0.12);
+  --flat-backdrop: rgba(31, 35, 41, 0.36);
+  --flat-backdrop-strong: rgba(31, 35, 41, 0.5);
+  --flat-radius-control: 6px;
+  --flat-radius-card: 8px;
+  --flat-radius-dialog: 12px;
+  --flat-header-h: 56px;
+  --flat-sidebar-w: 216px;
+  --flat-content-gutter: 24px;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+}
+
+:root[data-theme="dark"] {
+  --flat-canvas: #171717;
+  --flat-surface: #262626;
+  --flat-surface-2: #2e2e33;
+  --flat-hover: #323238;
+  --flat-selected: #34343a;
+  --flat-border: #3f3f46;
+  --flat-border-soft: #303036;
+  --flat-border-strong: #52525b;
+  --flat-ink: #f4f4f5;
+  --flat-ink-2: #d4d4d8;
+  --flat-muted: #a1a1aa;
+  --flat-faint: #7f7f88;
+  --flat-icon-bg: #2f2f35;
+  --flat-accent: #a78bfa;
+  --flat-accent-hover: #b8a3ff;
+  --flat-accent-soft: #322d4c;
+  --flat-accent-ink: #c4b5fd;
+  --flat-danger: #f85149;
+  --flat-danger-soft: #3d1f1d;
+  --flat-success: #3fb950;
+  --flat-warning: #d29922;
+  --flat-shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --flat-backdrop: rgba(0, 0, 0, 0.55);
+  --flat-backdrop-strong: rgba(0, 0, 0, 0.65);
+}
+
+/*
+ * 下面只做旧变量名到共享 token 的映射。
+ * 选择器里同时写 :root 和 :root[data-theme="dark"]，是为了在深色模式下
+ * 压过各页自己以 :root[data-theme="dark"] 定义的同名变量；颜色本身由
+ * --flat-* 随主题切换，所以这里不需要再写一套深色实值。
+ */
+:root,
+:root[data-theme="dark"] {
+  /* 书签 */
+  --pin-bg: var(--flat-canvas);
+  --pin-surface: var(--flat-surface);
+  --pin-text: var(--flat-ink);
+  --pin-muted: var(--flat-muted);
+  --pin-faint: var(--flat-faint);
+  --pin-border: var(--flat-border);
+  --pin-hover: var(--flat-hover);
+  --pin-accent: var(--flat-accent);
+  --pin-accent-hover: var(--flat-accent-hover);
+  --pin-accent-soft: var(--flat-accent-soft);
+  --pin-active: var(--flat-accent);
+  --pin-active-hover: var(--flat-accent-hover);
+  --pin-danger: var(--flat-danger);
+  --pin-danger-soft: var(--flat-danger-soft);
+  --pin-note-bg: var(--flat-surface-2);
+  --pin-note-text: var(--flat-muted);
+  --pin-note-border: var(--flat-border-soft);
+  --pin-shadow: none;
+  --pin-modal-backdrop: var(--flat-backdrop-strong);
+
+  /* 留言 */
+  --mg-bg: var(--flat-canvas);
+  --mg-surface: var(--flat-surface);
+  --mg-text: var(--flat-ink);
+  --mg-muted: var(--flat-muted);
+  --mg-faint: var(--flat-faint);
+  --mg-border: var(--flat-border);
+  --mg-hover: var(--flat-hover);
+  --mg-accent: var(--flat-accent);
+  --mg-accent-hover: var(--flat-accent-hover);
+  --mg-accent-soft: var(--flat-accent-soft);
+  --mg-danger: var(--flat-danger);
+  --mg-danger-soft: var(--flat-danger-soft);
+  --mg-shadow: none;
+
+  /* 动态 */
+  --mo-bg: var(--flat-canvas);
+  --mo-surface: var(--flat-surface);
+  --mo-text: var(--flat-ink);
+  --mo-muted: var(--flat-muted);
+  --mo-faint: var(--flat-faint);
+  --mo-border: var(--flat-border);
+  --mo-hover: var(--flat-hover);
+  --mo-accent: var(--flat-accent);
+  --mo-accent-hover: var(--flat-accent-hover);
+  --mo-accent-soft: var(--flat-accent-soft);
+  --mo-danger: var(--flat-danger);
+  --mo-danger-soft: var(--flat-danger-soft);
+  --mo-shadow: none;
+  --mo-tip-bg: var(--flat-surface);
+  --mo-tip-ink: var(--flat-ink);
+  --mo-tip-border: var(--flat-border);
+
+  /* 下载 */
+  --dl-bg: var(--flat-canvas);
+  --dl-surface: var(--flat-surface);
+  --dl-text: var(--flat-ink);
+  --dl-muted: var(--flat-muted);
+  --dl-border: var(--flat-border);
+  --dl-hover: var(--flat-hover);
+  --dl-accent: var(--flat-accent);
+  --dl-accent-hover: var(--flat-accent-hover);
+  --dl-accent-soft: var(--flat-accent-soft);
+  --dl-tip-bg: var(--flat-surface);
+  --dl-tip-ink: var(--flat-ink);
+  --dl-tip-border: var(--flat-border);
+
+  /* 财务 */
+  --fin-bg: var(--flat-canvas);
+  --fin-surface: var(--flat-surface);
+  --fin-surface-soft: var(--flat-surface-2);
+  --fin-text: var(--flat-ink);
+  --fin-muted: var(--flat-muted);
+  --fin-faint: var(--flat-faint);
+  --fin-border: var(--flat-border);
+  --fin-accent: var(--flat-accent);
+  --fin-accent-hover: var(--flat-accent-hover);
+  --fin-accent-soft: var(--flat-accent-soft);
+  --fin-danger: var(--flat-danger);
+  --fin-danger-soft: var(--flat-danger-soft);
+  --fin-shadow: none;
+  --fin-shadow-raised: var(--flat-shadow-pop);
+}
+
+/*
+ * 留言、动态、下载共用侧栏，以及页面内的举报浮层；
+ * 这两个组件在 site/*.css 里还有一套自己的旧变量，也接到共享 token。
+ * 用 :root:not([data-theme="dark"]) 是为了覆盖 report.css 的同级选择器。
+ */
+:root:not([data-theme="dark"]),
+:root[data-theme="dark"] {
+  --sb-surface: var(--flat-surface);
+  --sb-text: var(--flat-ink);
+  --sb-muted: var(--flat-muted);
+  --sb-faint: var(--flat-faint);
+  --sb-border: var(--flat-border);
+  --sb-hover: var(--flat-hover);
+  --sb-accent: var(--flat-accent);
+  --sb-accent-soft: var(--flat-accent-soft);
+  --sb-shadow: none;
+
+  --report-page-bg: var(--flat-canvas);
+  --report-panel: var(--flat-surface);
+  --report-text: var(--flat-ink);
+  --report-muted: var(--flat-muted);
+  --report-line: var(--flat-border);
+  --report-input: var(--flat-surface-2);
+  --report-accent: var(--flat-accent);
+}

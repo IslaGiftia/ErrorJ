@@ -1227,6 +1227,22 @@ svg {
   color: var(--pin-danger);
 }
 
+/* 顶部加入共享应用栏的品牌 / 模块切换后，1220 以下把搜索放进弹性布局，
+   避免它绝对居中时和右侧操作按钮叠在一起。 */
+@media (max-width: 1220px) {
+  .pin-search {
+    position: static;
+    transform: none;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 150px;
+  }
+
+  .pin-header {
+    gap: 8px;
+  }
+}
+
 @media (max-width: 980px) {
   .pin-search {
     position: static;

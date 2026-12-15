@@ -410,3 +410,20 @@ body {
     padding: 0 12px;
   }
 }
+
+/* 共享应用栏固定在最上方，下载侧栏外壳和悬浮按钮整体下移；
+   舞台本身在 .dl-shell 里，会跟着外壳一起下移。 */
+body.has-ea-appbar .dl-shell {
+  top: var(--ea-appbar-h);
+  height: calc(100% - var(--ea-appbar-h));
+}
+
+body.has-ea-appbar .dl-dock {
+  top: calc(var(--ea-appbar-h) + 14px + env(safe-area-inset-top, 0px));
+}
+
+@media (max-width: 640px) {
+  body.has-ea-appbar .dl-dock {
+    top: calc(var(--ea-appbar-h) + 6px);
+  }
+}
