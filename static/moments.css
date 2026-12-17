@@ -669,6 +669,13 @@ body .mo-composer #momentContent:focus-visible {
   font-size: var(--type-caption);
 }
 
+/* 管理员设置的展示时间之外：仍让管理员看到卡片，但用灰色「已隐藏」区分手动隐藏 */
+.mo-hidden-badge--muted {
+  border-color: var(--mo-border);
+  background: var(--mo-hover);
+  color: var(--mo-muted);
+}
+
 .mo-item.is-hidden {
   border-style: dashed;
 }

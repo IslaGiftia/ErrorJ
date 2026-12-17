@@ -865,7 +865,10 @@
 
   function buildMoment(moment) {
     var item = el("article", "mo-card mo-item " + (moment.can_save ? "can-save" : "no-save"));
-    item.classList.toggle("is-hidden", Boolean(moment.hidden));
+    var manuallyHidden = Boolean(moment.hidden);
+    var displayHidden = Boolean(moment.display_hidden);
+    item.classList.toggle("is-hidden", manuallyHidden);
+    item.classList.toggle("is-range-hidden", displayHidden);
     item.dataset.focusId = String(moment.id || "");
     var avatar = document.createElement("img");
     avatar.className = "mo-avatar";
@@ -878,7 +881,12 @@
     var head = el("div", "mo-item-head");
     head.appendChild(el("span", "mo-nick", "Error酱"));
     if (moment.pinned) head.appendChild(el("span", "mo-pin-badge", "置顶"));
-    if (moment.hidden) head.appendChild(el("span", "mo-hidden-badge", "已隐藏"));
+    if (manuallyHidden) head.appendChild(el("span", "mo-hidden-badge", "已隐藏"));
+    else if (displayHidden) {
+      head.appendChild(
+        el("span", "mo-hidden-badge mo-hidden-badge--muted", "已隐藏")
+      );
+    }
     head.appendChild(timeNode("mo-time", moment.created_at));
     // 顺序和留言页保持一致：时间 -> 设备信息 -> IP 属地
     // （「·」由 .mo-device::before 提供，正好落在时间和设备之间）
@@ -1103,6 +1111,18 @@
     history.replaceState(null, "", url.toString());
   }
 
+  function removeMomentQueryParams(names) {
+    var url = new URL(window.location.href);
+    var changed = false;
+    names.forEach(function (name) {
+      if (url.searchParams.has(name)) {
+        url.searchParams.delete(name);
+        changed = true;
+      }
+    });
+    if (changed) history.replaceState(null, "", url.toString());
+  }
+
   // 悬浮按钮上的文字 + 菜单里的选中态保持同步
   function syncFilterControl() {
     var label = $("momentFilterLabel");
@@ -1142,9 +1162,8 @@
     if (filterMenuOpen()) setFilterMenuOpen(false);
   }
 
-  // ---------- 展示时间范围（朋友圈式的「最近三天 / 一周 / 一月 / 三月 / 一年」） ----------
+  // ---------- 展示时间范围：管理员设置普通账户 / 游客能看到哪些动态 ----------
   var MOMENT_RANGE_VALUES = ["all", "3d", "7d", "30d", "90d", "365d"];
-  var MOMENT_RANGE_DAYS = { "3d": 3, "7d": 7, "30d": 30, "90d": 90, "365d": 365 };
   var MOMENT_RANGE_LABELS = {
     all: "全部时间",
     "3d": "最近三天",
@@ -1153,56 +1172,12 @@
     "90d": "最近三月",
     "365d": "最近一年",
   };
-  var MOMENT_RANGE_EMPTY_TEXT = {
-    "3d": "最近三天还没有动态。",
-    "7d": "最近一周还没有动态。",
-    "30d": "最近一月还没有动态。",
-    "90d": "最近三月还没有动态。",
-    "365d": "最近一年还没有动态。",
-  };
   var currentMomentRange = "all";
 
-  function momentCreatedAt(value) {
-    var match = String(value || "").match(
-      /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/
-    );
-    if (!match) return null;
-    return new Date(
-      Number(match[1]),
-      Number(match[2]) - 1,
-      Number(match[3]),
-      Number(match[4]),
-      Number(match[5]),
-      Number(match[6])
-    );
-  }
-
-  // 「最近三天」= 今天、昨天、前天这三个自然日，边界取本地零点，
-  // 和卡片上「刚刚 / 昨天 / 前天」的自然日显示保持一致。
-  function momentRangeStart() {
-    var days = MOMENT_RANGE_DAYS[currentMomentRange];
-    if (!days) return null;
-    var start = new Date();
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - (days - 1));
-    return start;
-  }
-
-  function momentMatchesRange(row, start) {
-    if (!start) return true;
-    var created = momentCreatedAt(row.created_at);
-    // 时间解析不出来就保留，宁可多显示也不误藏
-    return created ? created.getTime() >= start.getTime() : true;
-  }
-
-  function setMomentRange(value) {
+  function applyMomentRange(value) {
     if (MOMENT_RANGE_VALUES.indexOf(value) < 0) value = "all";
     currentMomentRange = value;
     syncRangeControl();
-    var url = new URL(window.location.href);
-    if (value === "all") url.searchParams.delete("range");
-    else url.searchParams.set("range", value);
-    history.replaceState(null, "", url.toString());
   }
 
   // 悬浮按钮上的文字 + 菜单里的选中态保持同步
@@ -1248,10 +1223,39 @@
     if (rangeMenuOpen()) setRangeMenuOpen(false);
   }
 
+  function loadMomentDisplayRange() {
+    if (!canManageMoments) return Promise.resolve();
+    return api("/api/moments/settings").then(function (data) {
+      applyMomentRange(data && data.range);
+    });
+  }
+
+  function saveMomentRange(value) {
+    if (MOMENT_RANGE_VALUES.indexOf(value) < 0) return Promise.resolve();
+    var previous = currentMomentRange;
+    if (value === previous) return Promise.resolve();
+    var btn = $("momentRangeBtn");
+    if (btn) btn.disabled = true;
+    return api("/api/moments/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ range: value }),
+    }).then(function (data) {
+      applyMomentRange(data && data.range != null ? data.range : value);
+      toast("展示范围已更新");
+      return loadMoments();
+    }).catch(function (err) {
+      applyMomentRange(previous);
+      toast(err && err.message ? err.message : "保存失败");
+    }).then(function () {
+      if (btn) btn.disabled = false;
+    });
+  }
+
   function initMomentRange() {
     syncRangeControl();
     var btn = $("momentRangeBtn");
-    if (!btn || !canInteract) return;
+    if (!btn || !canManageMoments) return;
     btn.addEventListener("click", function () {
       setRangeMenuOpen(!rangeMenuOpen());
     });
@@ -1263,8 +1267,7 @@
         var value = option.getAttribute("data-mo-range");
         setRangeMenuOpen(false);
         if (value === currentMomentRange) return;
-        setMomentRange(value);
-        renderMomentRows();
+        saveMomentRange(value);
       });
     }
     // 点菜单以外的地方关掉；Esc 同样收起
@@ -1281,7 +1284,7 @@
   function initMomentFilters() {
     syncFilterControl();
     var btn = $("momentFilterBtn");
-    if (!btn || !canInteract) return;
+    if (!btn || !canManageMoments) return;
     btn.addEventListener("click", function () {
       setFilterMenuOpen(!filterMenuOpen());
     });
@@ -1348,9 +1351,9 @@
     if (composer) composer.hidden = !canManageMoments || currentMomentKind === "log";
     var isLog = currentMomentKind === "log";
     var filterWrap = $("momentFilterWrap");
-    if (filterWrap) filterWrap.hidden = !canInteract || isLog;
+    if (filterWrap) filterWrap.hidden = !canManageMoments || isLog;
     var rangeWrap = $("momentRangeWrap");
-    if (rangeWrap) rangeWrap.hidden = !canInteract || isLog;
+    if (rangeWrap) rangeWrap.hidden = !canManageMoments || isLog;
     var sendBtn = $("momentSendBtn");
     if (sendBtn) sendBtn.hidden = !canManageMoments || isLog;
     closeFilterMenu();
@@ -1616,16 +1619,11 @@
   function momentEmptyText() {
     if (currentMomentKind === "log") return "还没有开发日志。";
     var filtering = currentMomentFilter !== "all";
-    var ranging = currentMomentRange !== "all";
-    if (filtering && ranging) return "没有符合筛选条件的动态。";
     if (filtering) {
       return (
         MOMENT_FILTER_EMPTY_TEXT[currentMomentFilter] ||
         "没有符合条件的动态。"
       );
-    }
-    if (ranging) {
-      return MOMENT_RANGE_EMPTY_TEXT[currentMomentRange] || "这段时间还没有动态。";
     }
     return canInteract ? "还没有记录，写第一条吧。" : "还没有动态。";
   }
@@ -1637,16 +1635,12 @@
     var rows = latestMomentRows.filter(function (row) {
       return (row.kind || "post") === currentMomentKind;
     });
-    // 开发日志不参与筛选（日志没有分享 / 点赞），也不套时间范围，否则切到日志会整页空白
+    // 开发日志不参与筛选（日志没有分享 / 点赞），也不套展示时间范围。
+    // 展示时间范围由后端按管理员设置过滤；管理员自己仍拿到所有动态，
+    // 范围外的卡片带 display_hidden 标记，只显示灰色「已隐藏」而不从列表消失。
     if (currentMomentKind !== "log") {
       if (currentMomentFilter !== "all") {
         rows = rows.filter(momentMatchesFilter);
-      }
-      var rangeStart = momentRangeStart();
-      if (rangeStart) {
-        rows = rows.filter(function (row) {
-          return momentMatchesRange(row, rangeStart);
-        });
       }
     }
     if (window.ErrorFreshVisibility) window.ErrorFreshVisibility.reset();
@@ -1678,8 +1672,10 @@
   momentContentInput.addEventListener("focus", updateMomentCharCount);
   momentContentInput.addEventListener("blur", updateMomentCharCount);
   updateMomentCharCount();
-  setMomentFilter(new URLSearchParams(location.search).get("filter") || "all");
-  setMomentRange(new URLSearchParams(location.search).get("range") || "all");
+  currentMomentFilter = "all";
+  currentMomentRange = "all";
+  syncFilterControl();
+  syncRangeControl();
   setMomentKind(explicitMomentKind ? initialKindParam : "post", {
     updateUrl: false,
   });
@@ -1770,30 +1766,37 @@
     if (!canInteract) {
       // 游客只能看开发日志：强制落在日志栏，并清掉地址栏里可能残留的 ?kind=
       setMomentKind("log", { updateUrl: false });
-      if (explicitMomentKind) {
-        var guestUrl = new URL(window.location.href);
-        guestUrl.searchParams.delete("kind");
-        history.replaceState(null, "", guestUrl.toString());
-      }
+      removeMomentQueryParams(["kind", "filter", "range"]);
     } else if (!explicitMomentKind) {
-      // 管理员默认「我的动态」；游客和普通账户默认「开发日志」
-      setMomentKind(canManageMoments ? "post" : "log", { updateUrl: false });
+      // 管理员和普通账户进入动态页都默认「我的动态」；游客才落在「开发日志」
+      setMomentKind("post", { updateUrl: false });
     }
     initMomentKinds();
-    if (canInteract) initMomentFilters();
-    if (canInteract) initMomentRange();
+    var ready = Promise.resolve();
+    if (canManageMoments) {
+      // 「全部动态」「全部时间」只对管理员显示；展示时间范围从服务端读取
+      setMomentFilter(new URLSearchParams(location.search).get("filter") || "all");
+      initMomentFilters();
+      initMomentRange();
+      removeMomentQueryParams(["range"]);
+      ready = loadMomentDisplayRange().catch(function () {
+        applyMomentRange("all");
+      });
+    } else {
+      currentMomentFilter = "all";
+      currentMomentRange = "all";
+      syncFilterControl();
+      syncRangeControl();
+      removeMomentQueryParams(["filter", "range"]);
+    }
     applyKindVisibility();
     if (window.ErrorUploadLimits) window.ErrorUploadLimits.apply(applyUploadLimits);
-    return loadMoments().then(pollMomentNotifications);
+    return ready.then(loadMoments).then(pollMomentNotifications);
   }).catch(function () {
     canManageMoments = false;
     // 登录状态拿不到时按游客处理：只展示开发日志
     setMomentKind("log", { updateUrl: false });
-    if (explicitMomentKind) {
-      var guestUrl = new URL(window.location.href);
-      guestUrl.searchParams.delete("kind");
-      history.replaceState(null, "", guestUrl.toString());
-    }
+    removeMomentQueryParams(["kind", "filter", "range"]);
     initMomentKinds();
     applyKindVisibility();
     return loadMoments();

@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -276,6 +277,143 @@ class MomentVisibilityTests(unittest.TestCase):
             item for item in payload["activities"] if item["id"] == activity_id
         )
         self.assertEqual(row["target"], "*****")
+
+    def old_post(self, content="不在展示时间内的动态", days=10):
+        stamp = (datetime.now() - timedelta(days=days)).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+        return app.execute(
+            "INSERT INTO moments (content, kind, created_at) VALUES (?, 'post', ?)",
+            (content, stamp),
+        )
+
+    def test_moment_display_range_is_admin_only_setting(self):
+        owner, owner_responses = self.handler("owner")
+        owner.api_moment_settings()
+        self.assertEqual(owner_responses[-1], (200, {"range": "all"}))
+        self.assertEqual(self.set_display_range("owner", "7d"), (200, {"ok": True, "range": "7d"}))
+        self.assertEqual(app.moment_display_range(), "7d")
+        owner.api_moment_settings()
+        self.assertEqual(owner_responses[-1], (200, {"range": "7d"}))
+
+        member, responses = self.handler("member")
+        member.api_moment_settings()
+        self.assertEqual(responses[-1][0], 403)
+        member.api_moment_settings_save({"range": "3d"})
+        self.assertEqual(responses[-1][0], 403)
+        self.assertEqual(app.moment_display_range(), "7d")
+
+        owner.api_moment_settings_save({"range": "not-a-range"})
+        self.assertEqual(owner_responses[-1][0], 400)
+        self.assertEqual(app.moment_display_range(), "7d")
+
+    def set_display_range(self, kind, value):
+        handler, responses = self.handler(kind)
+        handler.api_moment_settings_save({"range": value})
+        return responses[-1]
+
+    def test_display_range_hides_posts_for_members_but_marks_them_for_admin(self):
+        old_id = self.old_post()
+        log_id = app.execute(
+            "INSERT INTO moments (content, kind, created_at) VALUES (?, 'log', ?)",
+            ("【更新日志】2026-12-13　旧日志", app.now_text()),
+        )
+        self.set_display_range("owner", "7d")
+
+        member_ids = {
+            int(row["id"]) for row in self.get_moments(self.handler("member")[0])
+        }
+        self.assertIn(self.moment_id, member_ids)
+        self.assertNotIn(old_id, member_ids)
+        # 开发日志不套展示时间范围
+        self.assertIn(log_id, member_ids)
+
+        guest = self.guest_handler()
+        guest_rows = []
+        guest.send_json = lambda status, payload: guest_rows.append(
+            (status, payload)
+        )
+        guest.api_moments({})
+        guest_ids = {int(row["id"]) for row in guest_rows[-1][1]}
+        self.assertNotIn(old_id, guest_ids)
+        self.assertIn(log_id, guest_ids)
+
+        owner_rows = {
+            int(row["id"]): row for row in self.get_moments(self.handler("owner")[0])
+        }
+        # 不对管理员自己隐藏：旧动态仍在列表里，只标记为不在展示时间内
+        self.assertIn(old_id, owner_rows)
+        self.assertTrue(owner_rows[old_id]["display_hidden"])
+        self.assertFalse(owner_rows[old_id]["hidden"])
+        self.assertFalse(owner_rows[self.moment_id]["display_hidden"])
+        self.assertFalse(owner_rows[log_id]["display_hidden"])
+
+        # 管理员手动隐藏仍是独立的 hidden 状态，不和展示时间标记混淆
+        app.execute("UPDATE moments SET hidden = 1 WHERE id = ?", (old_id,))
+        owner_rows = {
+            int(row["id"]): row for row in self.get_moments(self.handler("owner")[0])
+        }
+        self.assertTrue(owner_rows[old_id]["hidden"])
+        self.assertTrue(owner_rows[old_id]["display_hidden"])
+
+        app.execute("UPDATE moments SET hidden = 0 WHERE id = ?", (old_id,))
+        self.set_display_range("owner", "all")
+        self.assertIn(
+            old_id,
+            {int(row["id"]) for row in self.get_moments(self.handler("member")[0])},
+        )
+
+    def test_display_range_blocks_member_interactions_and_images(self):
+        old_id = self.old_post()
+        app.execute(
+            """INSERT INTO moment_files
+                   (moment_id, file_name, file_path, created_at)
+               VALUES (?, 'old.png', 'moment_images/old-range.png', ?)""",
+            (old_id, app.now_text()),
+        )
+        self.set_display_range("owner", "7d")
+
+        member, responses = self.handler("member")
+        member.api_site_like_toggle(
+            {"target_type": "moment", "target_id": old_id}
+        )
+        self.assertEqual(responses[-1][0], 404)
+        member.api_moment_comment_create(old_id, {"content": "能看到吗"})
+        self.assertEqual(responses[-1][0], 404)
+        self.assertIsNone(
+            app.query_one(
+                "SELECT id FROM moment_comments WHERE moment_id = ?", (old_id,)
+            )
+        )
+
+        handler = object.__new__(app.InventoryHandler)
+        self.assertFalse(
+            handler.data_file_allowed(
+                "moment_images/old-range.png",
+                {"kind": "member", "user_id": self.member_id},
+            )
+        )
+        self.assertTrue(
+            handler.data_file_allowed(
+                "moment_images/old-range.png",
+                {"kind": "owner", "user_id": 0},
+            )
+        )
+
+    def test_display_range_hides_old_moment_from_member_sidebar(self):
+        old_id = self.old_post(content="侧栏里也不该出现的老动态")
+        self.set_display_range("owner", "7d")
+        app.execute(
+            """INSERT INTO activity_log
+                   (created_at, actor_kind, action, target_type, target_id, summary)
+               VALUES (?, 'owner', 'moment_create', 'moment', ?, ?)""",
+            (app.now_text(), old_id, "发布动态"),
+        )
+
+        member_items = app.sidebar_activities()
+        self.assertNotIn(old_id, {item["target_id"] for item in member_items})
+        admin_items = app.sidebar_activities(include_range_hidden=True)
+        self.assertIn(old_id, {item["target_id"] for item in admin_items})
 
 
 if __name__ == "__main__":

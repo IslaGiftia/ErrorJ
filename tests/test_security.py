@@ -1620,30 +1620,46 @@ class InteractionTests(unittest.TestCase):
             self.assertIn('data-mo-range="%s"' % value, moments_html)
             self.assertIn(label, moments_html)
 
-        # 前端按自然日零点算边界，选区写回地址栏；开发日志不套时间范围
-        self.assertIn("MOMENT_RANGE_DAYS", moments_js)
-        self.assertIn("function momentMatchesRange", moments_js)
-        self.assertIn("function momentRangeStart", moments_js)
-        self.assertIn('url.searchParams.set("range"', moments_js)
-        self.assertIn('get("range")', moments_js)
+        # 「全部动态」「全部时间」只对管理员显示；展示时间范围保存到服务端，
+        # 由后端统一决定普通账户 / 游客能看到哪些动态，管理员自己仍看到全部。
+        self.assertIn(
+            "if (filterWrap) filterWrap.hidden = !canManageMoments || isLog;",
+            moments_js,
+        )
+        self.assertIn(
+            "if (rangeWrap) rangeWrap.hidden = !canManageMoments || isLog;",
+            moments_js,
+        )
+        self.assertIn("function loadMomentDisplayRange", moments_js)
+        self.assertIn("function saveMomentRange", moments_js)
+        self.assertIn('api("/api/moments/settings"', moments_js)
+        self.assertIn("display_hidden", moments_js)
+        self.assertIn("moment_is_time_hidden", (app.BASE_DIR / "app.py").read_text(encoding="utf-8"))
+        self.assertNotIn("function momentMatchesRange", moments_js)
+        self.assertNotIn("function momentRangeStart", moments_js)
+        self.assertNotIn('url.searchParams.set("range"', moments_js)
         self.assertIn("function initMomentRange", moments_js)
         self.assertIn('currentMomentKind !== "log"', moments_js)
         # 第二个下拉右对齐，窄屏不会贴出屏幕
         self.assertIn("#momentRangeWrap .mo-filter-menu", moments_css)
 
-    def test_moment_time_range_does_not_filter_sidebar_update_card(self):
+    def test_moment_time_range_is_server_side_and_sidebar_keeps_admin_view(self):
         moments_js = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")
         sidebar_js = (app.STATIC_DIR / "site" / "sidebar.js").read_text(
             encoding="utf-8"
         )
+        source = (app.BASE_DIR / "app.py").read_text(encoding="utf-8")
 
-        # 时间范围只筛中间的动态主列表；右侧更新日志卡不再跟着筛
-        self.assertIn("MOMENT_RANGE_DAYS", moments_js)
-        self.assertIn("function momentMatchesRange", moments_js)
+        # 时间范围不再由前端按 ?range= 局部筛选；右侧更新日志卡也不跟旧筛选联动，
+        # 普通账号侧栏与主列表一样按服务端展示时间过滤，管理员侧栏仍看到全部。
         self.assertNotIn("window.ErrorMomentRange", moments_js + sidebar_js)
         self.assertNotIn('"moment-range-change"', moments_js + sidebar_js)
         for removed in ("LOG_RANGE_DAYS", "logRangeStart", "logMatchesRange"):
             self.assertNotIn(removed, sidebar_js)
+        self.assertIn(
+            "sidebar_activities(include_range_hidden=is_admin)", source
+        )
+        self.assertIn("def moment_is_time_hidden", source)
         # 卡片固定展示最新 11 条，切范围时不重建、不跳动
         self.assertIn("var LOG_LIMIT = 11;", sidebar_js)
         self.assertIn("items = items.slice(0, LOG_LIMIT);", sidebar_js)
@@ -1681,10 +1697,11 @@ class InteractionTests(unittest.TestCase):
         self.assertIn(".mo-kind-btn {", mobile)
         self.assertIn("width: var(--mo-dock-btn-h);", mobile)
 
-        # 默认栏位由登录状态决定：管理员「我的动态」，游客 / 普通账户「开发日志」
-        self.assertIn("setMomentKind(canManageMoments ? \"post\" : \"log\"", script)
+        # 默认栏位由登录状态决定：管理员 / 普通账户「我的动态」，游客「开发日志」
+        self.assertIn('setMomentKind("post", { updateUrl: false });', script)
         self.assertIn('setMomentKind("log"', script)
         self.assertIn("explicitMomentKind", script)
+        self.assertNotIn('setMomentKind(canManageMoments ? "post" : "log"', script)
 
     def test_guest_moments_hide_kind_switch_and_my_moments_api(self):
         script = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")

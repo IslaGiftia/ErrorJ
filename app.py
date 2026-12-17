@@ -508,6 +508,17 @@ REPORT_REASONS = (
 REPORT_SLA_HOURS = 24
 MOMENT_COMMENT_MAX_CHARS = 500
 MOMENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+MOMENT_DISPLAY_RANGE_META_KEY = "moment_display_range_v1"
+MOMENT_DISPLAY_RANGE_VALUES = ("all", "3d", "7d", "30d", "90d", "365d")
+MOMENT_DISPLAY_RANGE_DAYS = {"3d": 3, "7d": 7, "30d": 30, "90d": 90, "365d": 365}
+MOMENT_DISPLAY_RANGE_LABELS = {
+    "all": "全部时间",
+    "3d": "最近三天",
+    "7d": "最近一周",
+    "30d": "最近一月",
+    "90d": "最近三月",
+    "365d": "最近一年",
+}
 MAP_PHOTO_MAX_BYTES = 8 * 1024 * 1024
 MAP_PHOTO_MAX_COUNT = 9
 MUSIC_MAX_BYTES = 60 * 1024 * 1024
@@ -6617,7 +6628,7 @@ def sidebar_last_views(user_ids):
     return {int(row["user_id"]): str(row.get("at") or "") for row in rows}
 
 
-def sidebar_activities(masked=False):
+def sidebar_activities(masked=False, include_range_hidden=False):
     """右下更新日志卡片：管理员的上传 / 发布更新，以及所有账号新增的标记点。
 
     目标内容已经被删掉的条目直接不显示（站长要求「删了就是删了」），
@@ -6651,7 +6662,12 @@ def sidebar_activities(masked=False):
         target_id = int(row.get("target_id") or 0)
         if target_type and target_id:
             ids_by_type.setdefault(target_type, set()).add(target_id)
-    names = sidebar_target_names(ids_by_type)
+    display_start = None if include_range_hidden else moment_display_range_start()
+    names = sidebar_target_names(
+        ids_by_type,
+        display_start=display_start,
+        hide_out_of_range=not include_range_hidden,
+    )
 
     items = []
     for row in candidates:
@@ -6695,7 +6711,7 @@ def sidebar_activities(masked=False):
     return items
 
 
-def sidebar_target_names(ids_by_type):
+def sidebar_target_names(ids_by_type, display_start=None, hide_out_of_range=False):
     """按 (目标类型, 目标 id) 批量取名称：歌曲 / 书名、动态正文片段、足迹名称、推荐标题。
 
     返回 {(type, id): {"name": 名称, "kind": 推荐内容属于哪一栏（web / resource）}}。
@@ -6716,11 +6732,19 @@ def sidebar_target_names(ids_by_type):
         id_list = sorted(ids)
         placeholders = ",".join("?" for _ in id_list)
         selected = f"id, {column} AS value" + (f", {extra} AS extra" if extra else "")
+        if target_type == "moment":
+            selected += ", kind, created_at"
         visibility = " AND IFNULL(hidden, 0) = 0" if target_type == "moment" else ""
         for row in query(
             f"SELECT {selected} FROM {table} WHERE id IN ({placeholders}){visibility}",
             tuple(id_list),
         ):
+            if (
+                target_type == "moment"
+                and hide_out_of_range
+                and moment_is_time_hidden(row, display_start)
+            ):
+                continue
             value = " ".join(str(row.get("value") or "").split())
             if target_type == "moment":
                 # 动态正文只取前一小段，够认出来就行
@@ -7543,6 +7567,38 @@ def app_meta_set(key, value):
     execute(
         "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)", (key, str(value))
     )
+
+
+def moment_display_range():
+    """管理员设置的动态展示时间范围；未设置或值无效时回到「全部时间」。"""
+    value = str(app_meta_get(MOMENT_DISPLAY_RANGE_META_KEY, "all") or "all").strip()
+    return value if value in MOMENT_DISPLAY_RANGE_VALUES else "all"
+
+
+def moment_display_range_start(value=None):
+    """展示时间范围的起点（本地自然日零点）；「全部时间」返回 None。"""
+    if value is None:
+        value = moment_display_range()
+    days = MOMENT_DISPLAY_RANGE_DAYS.get(str(value or ""))
+    if not days:
+        return None
+    start = date.today() - timedelta(days=days - 1)
+    return datetime.combine(start, datetime.min.time())
+
+
+def moment_is_time_hidden(row, start):
+    """这条动态是否落在管理员设置的展示时间之外。
+
+    开发日志不套展示时间范围，站长自己查看时也不过滤，只在卡片上做标记。
+    """
+    if start is None or str(row.get("kind") or "post") == "log":
+        return False
+    created_at = str(row.get("created_at") or "").strip()
+    try:
+        created = datetime.strptime(created_at[:19], "%Y-%m-%d %H:%M:%S")
+    except (TypeError, ValueError):
+        return False
+    return created < start
 
 
 def guest_message_settings_defaults():
@@ -9160,18 +9216,20 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 identity and identity.get("kind") in ("owner", "admin")
             )
         if relative.startswith("moment_images/"):
-            hidden_file = query_one(
-                """SELECT 1 AS hidden
-                   FROM moment_files f
-                   JOIN moments m ON m.id = f.moment_id
-                   WHERE f.file_path = ? AND IFNULL(m.hidden, 0) = 1
-                   LIMIT 1""",
-                (relative,),
-            )
-            if hidden_file and not (
-                identity and identity.get("kind") in ("owner", "admin")
-            ):
-                return False
+            if not (identity and identity.get("kind") in ("owner", "admin")):
+                display_start = moment_display_range_start()
+                file_rows = query(
+                    """SELECT m.hidden, m.kind, m.created_at
+                       FROM moment_files f
+                       JOIN moments m ON m.id = f.moment_id
+                       WHERE f.file_path = ?""",
+                    (relative,),
+                )
+                if any(
+                    row.get("hidden") or moment_is_time_hidden(row, display_start)
+                    for row in file_rows
+                ):
+                    return False
         for prefix, permissions in DATA_PERMISSION_RULES:
             if relative.startswith(prefix):
                 if identity is None:
@@ -10986,6 +11044,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_site_message_file(path)
             elif path == "/api/moments":
                 self.api_moments(query)
+            elif path == "/api/moments/settings":
+                self.api_moment_settings()
             elif path == "/api/site/moments/unread":
                 self.api_site_moments_unread()
             elif path == "/api/site/notifications/summary":
@@ -11222,6 +11282,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_site_notifications_seen(payload)
             elif path == "/api/moments":
                 self.api_moment_create(payload)
+            elif path == "/api/moments/settings":
+                self.api_moment_settings_save(payload)
             elif path == "/api/map/categories":
                 self.api_map_category_create(payload)
             elif path == "/api/map/places":
@@ -13481,12 +13543,20 @@ class InventoryHandler(BaseHTTPRequestHandler):
             )
         else:
             row = query_one(
-                "SELECT id, hidden FROM moments WHERE id = ?", (target_id,)
+                "SELECT id, hidden, kind, created_at FROM moments WHERE id = ?",
+                (target_id,),
             )
         if not row:
             api_error(self, 404, "要点赞的内容不存在。")
             return
-        if target_type == "moment" and row.get("hidden") and not self.is_admin():
+        if (
+            target_type == "moment"
+            and not self.is_admin()
+            and (
+                row.get("hidden")
+                or moment_is_time_hidden(row, moment_display_range_start())
+            )
+        ):
             api_error(self, 404, "要点赞的内容不存在。")
             return
         if target_type == "message" and row.get("status") != "approved" and not self.is_admin():
@@ -14130,6 +14200,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
         identity = self.session_identity()
         viewer_signed_in = identity is not None
         can_manage = self.is_admin()
+        display_start = moment_display_range_start()
         if can_manage:
             visibility = ""
         elif viewer_signed_in:
@@ -14146,6 +14217,12 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 {visibility}
                 ORDER BY pinned DESC, created_at DESC, id DESC"""
         )
+        for row in rows:
+            row["display_hidden"] = moment_is_time_hidden(row, display_start)
+        if display_start is not None and not can_manage:
+            # 管理员设置的展示时间只限制普通账户和游客；管理员自己仍看到所有动态，
+            # 由 display_hidden 标记出时间范围外的卡片。
+            rows = [row for row in rows if not row["display_hidden"]]
         viewer_id = None
         if identity:
             viewer_id = 0 if identity.get("kind") == "owner" else int(
@@ -14225,6 +14302,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 lines = str(row.get("content") or "").splitlines()
                 row["content"] = lines[0] if lines else ""
             row["hidden"] = bool(row.get("hidden"))
+            row["display_hidden"] = bool(row.get("display_hidden"))
             row["can_manage"] = can_manage
             row["can_save"] = can_manage
             row["region"] = (
@@ -14235,6 +14313,38 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row.pop("ip_region", None)
             row.pop("show_region", None)
         self.send_json(200, rows)
+
+    def api_moment_settings(self):
+        """管理员读取动态展示时间范围。"""
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以查看动态展示设置。")
+            return
+        self.send_json(200, {"range": moment_display_range()})
+
+    def api_moment_settings_save(self, payload):
+        """管理员修改动态展示时间范围：普通账户和游客只看到范围内的动态。"""
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以修改动态展示设置。")
+            return
+        data = payload or {}
+        raw = data.get("range", data.get("display_range"))
+        value = str(raw or "").strip()
+        if value not in MOMENT_DISPLAY_RANGE_VALUES:
+            api_error(self, 400, "展示时间范围不正确。")
+            return
+        app_meta_set(MOMENT_DISPLAY_RANGE_META_KEY, value)
+        label = MOMENT_DISPLAY_RANGE_LABELS.get(value, value)
+        write_audit(
+            self.session_identity(),
+            "moment_display_range",
+            f"修改动态展示时间范围：{label}",
+            {"range": value},
+        )
+        self.log_activity(
+            "moment_display_range",
+            f"修改动态展示时间范围：{label}",
+        )
+        self.send_json(200, {"ok": True, "range": value})
 
     def api_moment_comment_create(self, moment_id, payload):
         identity = self.session_identity()
@@ -14257,9 +14367,16 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 400, "评论内容包含不允许的词汇，请修改后再发。")
             return
         moment = query_one(
-            "SELECT id, hidden FROM moments WHERE id = ?", (moment_id,)
+            "SELECT id, hidden, kind, created_at FROM moments WHERE id = ?",
+            (moment_id,),
         )
-        if not moment or (moment.get("hidden") and not self.is_admin()):
+        if not moment or (
+            not self.is_admin()
+            and (
+                moment.get("hidden")
+                or moment_is_time_hidden(moment, moment_display_range_start())
+            )
+        ):
             api_error(self, 404, "动态不存在。")
             return
         raw_parent = (payload or {}).get("parent_id")
@@ -14324,13 +14441,19 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 401, "请登录后操作")
             return
         row = query_one(
-            """SELECT c.id, c.moment_id, c.user_id, m.hidden
+            """SELECT c.id, c.moment_id, c.user_id, m.hidden, m.kind, m.created_at
                FROM moment_comments c
                JOIN moments m ON m.id = c.moment_id
                WHERE c.id = ?""",
             (comment_id,),
         )
-        if not row or (row.get("hidden") and not self.is_admin()):
+        if not row or (
+            not self.is_admin()
+            and (
+                row.get("hidden")
+                or moment_is_time_hidden(row, moment_display_range_start())
+            )
+        ):
             api_error(self, 404, "评论不存在。")
             return
         user_id = 0 if identity.get("kind") == "owner" else int(identity.get("user_id") or 0)
@@ -17075,6 +17198,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
             int(row["id"])
             for row in query("SELECT id FROM moments WHERE IFNULL(hidden, 0) = 1")
         }
+        if not is_admin:
+            display_start = moment_display_range_start()
+            if display_start is not None:
+                hidden_moment_ids.update(
+                    int(row["id"])
+                    for row in query(
+                        """SELECT id, kind, created_at FROM moments
+                           WHERE IFNULL(kind, 'post') <> 'log'"""
+                    )
+                    if moment_is_time_hidden(row, display_start)
+                )
         rows = query(
             f"""SELECT a.id, a.action, a.actor_kind, a.user_id, a.created_at, a.summary,
                        a.target_type, a.target_id,
@@ -17384,7 +17518,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "users": sidebar_users(
                     viewer_id, viewer_is_admin=is_admin
                 ),
-                "activities": sidebar_activities(),
+                "activities": sidebar_activities(include_range_hidden=is_admin),
                 "presence": owner_status_for(
                     identity.get("kind") in ("owner", "admin")
                 ),
@@ -17427,10 +17561,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
             if not target_key.isdigit():
                 raise ValueError("举报对象不正确。")
             row = query_one(
-                "SELECT id, content, tags, created_at, hidden FROM moments WHERE id = ?",
+                """SELECT id, content, tags, created_at, hidden, kind
+                   FROM moments WHERE id = ?""",
                 (int(target_key),),
             )
-            if not row or (row.get("hidden") and not self.is_admin()):
+            if not row or (
+                not self.is_admin()
+                and (
+                    row.get("hidden")
+                    or moment_is_time_hidden(row, moment_display_range_start())
+                )
+            ):
                 raise LookupError("动态不存在。")
             return (
                 f"动态 #{row['id']}",
