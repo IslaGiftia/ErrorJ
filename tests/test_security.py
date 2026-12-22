@@ -1762,9 +1762,12 @@ class InteractionTests(unittest.TestCase):
         self.assertIn("function saveMomentRange", moments_js)
         self.assertIn('api("/api/moments/settings"', moments_js)
         self.assertIn('api("/api/moments/display-range"', moments_js)
-        self.assertIn('"仅展示"', moments_js)
+        self.assertIn('"-仅展示"', moments_js)
         self.assertIn("MOMENT_RANGE_LABELS[currentMomentRange]", moments_js)
         self.assertIn('!canManageMoments && currentMomentRange !== "all"', moments_js)
+        self.assertIn('"的动态-"', moments_js)
+        self.assertIn("function momentRangeHintText", moments_js)
+        self.assertIn('el("div", "mo-range-hint", rangeHint)', moments_js)
         self.assertIn("display_hidden", moments_js)
         self.assertIn("moment_is_time_hidden", (app.BASE_DIR / "app.py").read_text(encoding="utf-8"))
         self.assertNotIn("function momentMatchesRange", moments_js)
@@ -1784,6 +1787,15 @@ class InteractionTests(unittest.TestCase):
         self.assertIn("border-radius: var(--radius);", block)
         self.assertIn("box-shadow: var(--mo-shadow);", block)
         self.assertNotIn("无卡片无阴影", css)
+
+    def test_moment_range_footer_hint_has_no_card_background(self):
+        css = (app.STATIC_DIR / "moments.css").read_text(encoding="utf-8")
+        start = css.index(".mo-range-hint {")
+        block = css[start : css.index("}", start) + 1]
+        self.assertIn("background: transparent;", block)
+        self.assertIn("border: 0;", block)
+        self.assertIn("box-shadow: none;", block)
+        self.assertNotIn("var(--mo-surface)", block)
 
     def test_moment_time_range_is_server_side_and_sidebar_keeps_admin_view(self):
         moments_js = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")

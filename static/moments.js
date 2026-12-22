@@ -1624,14 +1624,19 @@
         "没有符合条件的动态。"
       );
     }
+    return canInteract ? "还没有记录，写第一条吧。" : "还没有动态。";
+  }
+
+  function momentRangeHintText() {
+    if (currentMomentKind === "log") return "";
     if (!canManageMoments && currentMomentRange !== "all") {
       return (
-        "仅展示" +
+        "-仅展示" +
         (MOMENT_RANGE_LABELS[currentMomentRange] || "最近") +
-        "的动态"
+        "的动态-"
       );
     }
-    return canInteract ? "还没有记录，写第一条吧。" : "还没有动态。";
+    return "";
   }
 
   function renderMomentRows() {
@@ -1651,7 +1656,8 @@
     }
     if (window.ErrorFreshVisibility) window.ErrorFreshVisibility.reset();
     list.innerHTML = "";
-    if (!rows.length) {
+    var rangeHint = momentRangeHintText();
+    if (!rows.length && !rangeHint) {
       list.appendChild(el("div", "mo-empty", momentEmptyText()));
       return;
     }
@@ -1665,6 +1671,7 @@
     rows.forEach(function (row) {
       list.appendChild(buildMoment(row));
     });
+    if (rangeHint) list.appendChild(el("div", "mo-range-hint", rangeHint));
     refreshIcons();
     updateJumpButton();
     // 从更新日志点「更新动态」跳进来时，把那条卡片高亮起来

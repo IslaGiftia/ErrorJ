@@ -1137,6 +1137,19 @@ body[data-notify-module="moments"] .site-back-top.is-pending {
   border-radius: var(--radius);
 }
 
+/* 管理员设置的展示时间到结尾：朋友圈式提示，透明、无卡片底 */
+.mo-range-hint {
+  width: 100%;
+  padding: 2px 0 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mo-faint);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .mo-toast {
   position: fixed;
   left: 50%;
