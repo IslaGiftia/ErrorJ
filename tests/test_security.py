@@ -270,6 +270,130 @@ class AAExpensePermissionTests(unittest.TestCase):
                 self.assertFalse(app.guest_has_permission(app.AA_PERMISSION))
 
 
+class AdminOnlyModulePermissionTests(unittest.TestCase):
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self._db_patch = patch.object(
+            app, "DB_PATH", Path(self._temp.name) / "inventory.db"
+        )
+        self._db_patch.start()
+        app.init_db()
+        self.stamp = app.now_text()
+
+    def tearDown(self):
+        self._db_patch.stop()
+        self._temp.cleanup()
+
+    def new_user(self, username, role="member"):
+        return app.execute(
+            """INSERT INTO users
+                   (username, nickname, password_hash, status, role, created_at, updated_at)
+               VALUES (?, ?, 'hash', 'approved', ?, ?, ?)""",
+            (username, username, role, self.stamp, self.stamp),
+        )
+
+    def test_inventory_and_bookmarks_routes_are_admin_only(self):
+        for path in (
+            "/inventory",
+            "/bookmarks",
+            "/api/parts",
+            "/api/parts/1/image",
+            "/api/categories",
+            "/api/locations",
+            "/api/projects",
+            "/api/inventory",
+            "/api/movements",
+            "/api/wishlist",
+            "/api/warehouse/types",
+            "/api/bom/reports",
+            "/api/dashboard",
+            "/api/import/lcsc",
+            "/api/bookmarks",
+            "/api/bookmarks/1/favicon",
+            "/api/bookmark-folders",
+            "/api/bookmarks/firefox/profiles",
+            "/api/bookmarks/check-links",
+        ):
+            self.assertIsNone(app.required_permission(path, "GET"), path)
+            self.assertIsNone(app.required_permission(path, "POST"), path)
+        # 笔记权限体系保持原样，仍按权限点控制
+        self.assertEqual(app.required_permission("/api/notes", "GET"), "notes:view")
+
+    def test_inventory_and_bookmarks_permissions_cannot_be_granted_to_members(self):
+        for key in (
+            "inventory:view",
+            "inventory:write",
+            "bookmarks:view",
+            "bookmarks:write",
+        ):
+            self.assertNotIn(key, app.GRANTABLE_PERMISSIONS)
+            self.assertNotIn(key, app.MEMBER_ROLE_PERMISSIONS)
+
+    def test_inventory_and_bookmark_data_files_are_admin_only(self):
+        handler = object.__new__(app.InventoryHandler)
+        with patch.object(app, "user_has_permission", return_value=True):
+            for relative in (
+                "part_images/part.png",
+                "bom_reports/report.xlsx",
+            ):
+                self.assertFalse(
+                    handler.data_file_allowed(
+                        relative, {"kind": "member", "user_id": 7}
+                    ),
+                    relative,
+                )
+                self.assertTrue(
+                    handler.data_file_allowed(
+                        relative, {"kind": "admin", "user_id": 8}
+                    ),
+                    relative,
+                )
+
+    def test_existing_inventory_and_bookmark_grants_are_revoked_for_members(self):
+        member_id = self.new_user("memberx")
+        admin_id = self.new_user("adminx")
+        legacy_admin_id = self.new_user("legacyadminx", "admin")
+        for role, permission in (
+            ("member", "inventory:view"),
+            ("member", "inventory:write"),
+            ("member", "bookmarks:view"),
+            ("member", "bookmarks:write"),
+        ):
+            app.execute(
+                """INSERT INTO role_permissions
+                       (role, permission, granted_by, granted_at)
+                   VALUES (?, ?, 'test', ?)""",
+                (role, permission, self.stamp),
+            )
+        for user_id, permission, mode in (
+            (member_id, "inventory:view", "allow"),
+            (member_id, "bookmarks:view", "allow"),
+            (admin_id, "system:admin", "allow"),
+            (admin_id, "inventory:view", "allow"),
+            (legacy_admin_id, "bookmarks:view", "allow"),
+        ):
+            app.execute(
+                """INSERT INTO user_permissions
+                       (user_id, permission, granted_by, granted_at, mode)
+                   VALUES (?, ?, 'test', ?, ?)""",
+                (user_id, permission, self.stamp, mode),
+            )
+        app.execute(
+            "DELETE FROM app_meta WHERE key = 'member_inventory_bookmarks_revoked_v1'"
+        )
+        app.init_db()
+
+        member_role = app.role_permission_set(app.ROLE_MEMBER)
+        self.assertFalse(
+            {key for key in member_role if key.startswith(("inventory:", "bookmarks:"))}
+        )
+        member_overrides = app.user_permission_overrides(member_id)
+        self.assertNotIn("inventory:view", member_overrides)
+        self.assertNotIn("bookmarks:view", member_overrides)
+        self.assertIn("inventory:view", app.user_permission_overrides(admin_id))
+        self.assertIn("bookmarks:view", app.user_permission_overrides(legacy_admin_id))
+
+
 class UsernameMaskTests(unittest.TestCase):
     def test_guest_username_mask_keeps_only_last_character(self):
         self.assertEqual(app.mask_username("牛大能"), "**能")
@@ -483,6 +607,10 @@ class HomeActivityTests(unittest.TestCase):
         )
         self.assertIn(
             "if (!canInventory && !canBookmarks && !canOwnerModules) return;",
+            script,
+        )
+        self.assertIn(
+            'if (moduleName === "inventory" || moduleName === "bookmarks") return false;',
             script,
         )
 
@@ -1633,6 +1761,10 @@ class InteractionTests(unittest.TestCase):
         self.assertIn("function loadMomentDisplayRange", moments_js)
         self.assertIn("function saveMomentRange", moments_js)
         self.assertIn('api("/api/moments/settings"', moments_js)
+        self.assertIn('api("/api/moments/display-range"', moments_js)
+        self.assertIn('"仅展示"', moments_js)
+        self.assertIn("MOMENT_RANGE_LABELS[currentMomentRange]", moments_js)
+        self.assertIn('!canManageMoments && currentMomentRange !== "all"', moments_js)
         self.assertIn("display_hidden", moments_js)
         self.assertIn("moment_is_time_hidden", (app.BASE_DIR / "app.py").read_text(encoding="utf-8"))
         self.assertNotIn("function momentMatchesRange", moments_js)
@@ -1642,6 +1774,16 @@ class InteractionTests(unittest.TestCase):
         self.assertIn('currentMomentKind !== "log"', moments_js)
         # 第二个下拉右对齐，窄屏不会贴出屏幕
         self.assertIn("#momentRangeWrap .mo-filter-menu", moments_css)
+
+    def test_moment_log_stream_uses_card_background_like_posts(self):
+        css = (app.STATIC_DIR / "moments.css").read_text(encoding="utf-8")
+        start = css.index(".mo-log-month-group {")
+        block = css[start : css.index("}", start) + 1]
+        self.assertIn("background: var(--mo-surface);", block)
+        self.assertIn("border: 1px solid var(--mo-border);", block)
+        self.assertIn("border-radius: var(--radius);", block)
+        self.assertIn("box-shadow: var(--mo-shadow);", block)
+        self.assertNotIn("无卡片无阴影", css)
 
     def test_moment_time_range_is_server_side_and_sidebar_keeps_admin_view(self):
         moments_js = (app.STATIC_DIR / "moments.js").read_text(encoding="utf-8")

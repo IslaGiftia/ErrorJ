@@ -285,10 +285,12 @@ PERMISSION_LABELS = {
     for item in group["items"]
 }
 DEFAULT_MEMBER_PERMISSIONS = ("map:write",)
+ADMIN_ONLY_MODULE_KEYS = ("inventory", "bookmarks")
 GRANTABLE_PERMISSIONS = tuple(
     item["key"]
     for group in PERMISSION_GROUPS
     for item in group["items"]
+    if item["key"].split(":", 1)[0] not in ADMIN_ONLY_MODULE_KEYS
 )
 
 ROLE_GUEST = "guest"
@@ -2507,6 +2509,36 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
             conn.execute(
                 "INSERT INTO app_meta (key, value) VALUES ('role_permissions_v1', ?)",
                 (stamp,),
+            )
+        # 仓库和书签改为管理员专属：清掉普通账户遗留的角色授权和单账号授权。
+        module_revoke = conn.execute(
+            "SELECT value FROM app_meta WHERE key = 'member_inventory_bookmarks_revoked_v1'"
+        ).fetchone()
+        if not module_revoke:
+            conn.execute(
+                """DELETE FROM role_permissions
+                    WHERE role = ?
+                      AND (permission LIKE 'inventory:%' OR permission LIKE 'bookmarks:%')""",
+                (ROLE_MEMBER,),
+            )
+            conn.execute(
+                """DELETE FROM user_permissions
+                    WHERE (permission LIKE 'inventory:%' OR permission LIKE 'bookmarks:%')
+                      AND NOT EXISTS (
+                          SELECT 1 FROM user_permissions admin_grant
+                           WHERE admin_grant.user_id = user_permissions.user_id
+                             AND admin_grant.permission = ?
+                             AND admin_grant.mode = 'allow'
+                      )
+                      AND NOT EXISTS (
+                          SELECT 1 FROM users u
+                           WHERE u.id = user_permissions.user_id AND u.role = 'admin'
+                      )""",
+                (ADMIN_PERMISSION,),
+            )
+            conn.execute(
+                "INSERT INTO app_meta (key, value) VALUES ('member_inventory_bookmarks_revoked_v1', ?)",
+                (now_text(),),
             )
         # 新增「文件」页时补发给游客角色；老库的 role_permissions 早就有 role_permissions_v1
         # 标记，不会再走上面那段初始化，所以单独补一次（幂等）。
@@ -6932,6 +6964,10 @@ def required_permission(path, method):
     """把请求映射到权限点；返回 None 表示仍按"仅管理员"处理。"""
     if path == "/workbench" or path.startswith("/workbench/"):
         return None
+    if path in ("/inventory", "/bookmarks") or path.startswith(
+        ("/inventory/", "/bookmarks/")
+    ):
+        return None
     if path == "/agent" or path.startswith("/api/agent/web"):
         return None
     if path.startswith("/api/agent/media/"):
@@ -7037,6 +7073,8 @@ def required_permission(path, method):
         return ("map:write", "map:write_all", "map:manage_categories")
     for prefix, module in PERMISSION_ROUTE_MODULES:
         if path.startswith(prefix):
+            if module in ADMIN_ONLY_MODULE_KEYS:
+                return None
             action = "write" if method in ("POST", "PATCH", "DELETE") else "view"
             return f"{module}:{action}"
     if path in PAGE_PERMISSIONS:
@@ -9211,7 +9249,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
         relative = normalized_data_relative(relative)
         if not relative or relative == ".":
             return False
-        if relative.startswith("workbench/"):
+        if relative.startswith(("workbench/", "part_images/", "bom_reports/")):
             return bool(
                 identity and identity.get("kind") in ("owner", "admin")
             )
@@ -10082,10 +10120,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if not self.is_admin():
             api_error(self, 403, "只有管理员可以查看权限表。")
             return
+        groups = []
+        for group in PERMISSION_GROUPS:
+            items = [
+                item for item in group["items"] if item["key"] in GRANTABLE_PERMISSIONS
+            ]
+            if items:
+                groups.append({**group, "items": items})
         self.send_json(
             200,
             {
-                "groups": PERMISSION_GROUPS,
+                "groups": groups,
                 "defaults": list(DEFAULT_MEMBER_PERMISSIONS),
             },
         )
@@ -11046,6 +11091,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_moments(query)
             elif path == "/api/moments/settings":
                 self.api_moment_settings()
+            elif path == "/api/moments/display-range":
+                self.api_moment_display_range()
             elif path == "/api/site/moments/unread":
                 self.api_site_moments_unread()
             elif path == "/api/site/notifications/summary":
@@ -14319,6 +14366,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if not self.is_admin():
             api_error(self, 403, "只有管理员可以查看动态展示设置。")
             return
+        self.send_json(200, {"range": moment_display_range()})
+
+    def api_moment_display_range(self):
+        """当前生效的动态展示时间范围（只读，供普通账户和游客的空状态文案使用）。"""
         self.send_json(200, {"range": moment_display_range()})
 
     def api_moment_settings_save(self, payload):

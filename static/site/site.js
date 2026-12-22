@@ -130,6 +130,7 @@
     if (!authState.authenticated) return false;
     if (authState.owner || authState.admin) return true;
     if (moduleName === "workbench") return false;
+    if (moduleName === "inventory" || moduleName === "bookmarks") return false;
     return (
       authState.permissions.indexOf(moduleName + ":view") >= 0 ||
       authState.permissions.indexOf(moduleName + ":write") >= 0

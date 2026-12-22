@@ -302,6 +302,16 @@ class MomentVisibilityTests(unittest.TestCase):
         member.api_moment_settings_save({"range": "3d"})
         self.assertEqual(responses[-1][0], 403)
         self.assertEqual(app.moment_display_range(), "7d")
+        # 只读范围用于渲染「仅展示最近一周的动态」空状态，普通账户和游客都可读取
+        member.api_moment_display_range()
+        self.assertEqual(responses[-1], (200, {"range": "7d"}))
+        guest = self.guest_handler()
+        guest_responses = []
+        guest.send_json = lambda status, payload: guest_responses.append(
+            (status, payload)
+        )
+        guest.api_moment_display_range()
+        self.assertEqual(guest_responses[-1], (200, {"range": "7d"}))
 
         owner.api_moment_settings_save({"range": "not-a-range"})
         self.assertEqual(owner_responses[-1][0], 400)

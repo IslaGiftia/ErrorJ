@@ -1224,8 +1224,7 @@
   }
 
   function loadMomentDisplayRange() {
-    if (!canManageMoments) return Promise.resolve();
-    return api("/api/moments/settings").then(function (data) {
+    return api("/api/moments/display-range").then(function (data) {
       applyMomentRange(data && data.range);
     });
   }
@@ -1625,6 +1624,13 @@
         "没有符合条件的动态。"
       );
     }
+    if (!canManageMoments && currentMomentRange !== "all") {
+      return (
+        "仅展示" +
+        (MOMENT_RANGE_LABELS[currentMomentRange] || "最近") +
+        "的动态"
+      );
+    }
     return canInteract ? "还没有记录，写第一条吧。" : "还没有动态。";
   }
 
@@ -1772,21 +1778,18 @@
       setMomentKind("post", { updateUrl: false });
     }
     initMomentKinds();
-    var ready = Promise.resolve();
+    var ready = loadMomentDisplayRange().catch(function () {
+      applyMomentRange("all");
+    });
     if (canManageMoments) {
       // 「全部动态」「全部时间」只对管理员显示；展示时间范围从服务端读取
       setMomentFilter(new URLSearchParams(location.search).get("filter") || "all");
       initMomentFilters();
       initMomentRange();
       removeMomentQueryParams(["range"]);
-      ready = loadMomentDisplayRange().catch(function () {
-        applyMomentRange("all");
-      });
     } else {
       currentMomentFilter = "all";
-      currentMomentRange = "all";
       syncFilterControl();
-      syncRangeControl();
       removeMomentQueryParams(["filter", "range"]);
     }
     applyKindVisibility();
@@ -1799,7 +1802,11 @@
     removeMomentQueryParams(["kind", "filter", "range"]);
     initMomentKinds();
     applyKindVisibility();
-    return loadMoments();
+    return loadMomentDisplayRange()
+      .catch(function () {
+        applyMomentRange("all");
+      })
+      .then(loadMoments);
   });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) pollMomentNotifications();

@@ -1538,10 +1538,14 @@ body[data-notify-module="moments"] .site-back-top.is-pending {
 
 /* ---------- 动态分栏：我的动态 / 开发日志 ---------- */
 
-/* ---------- 开发日志：按月份折叠的紧凑列表（无卡片无阴影） ---------- */
+/* ---------- 开发日志：按月份折叠的列表，每个月份和「我的动态」一样有卡片底 ---------- */
 
-.mo-log-month-group + .mo-log-month-group {
-  margin-top: 2px;
+.mo-log-month-group {
+  padding: 0 14px;
+  background: var(--mo-surface);
+  border: 1px solid var(--mo-border);
+  border-radius: var(--radius);
+  box-shadow: var(--mo-shadow);
 }
 
 /* 月份就是一个手风琴面板：标题一行，正文懒渲染 */
@@ -1752,7 +1756,7 @@ body[data-notify-module="moments"] .site-back-top.is-pending {
     position: sticky;
     top: calc(49px + env(safe-area-inset-top, 0px));
     z-index: 4;
-    background: var(--mo-bg);
+    background: var(--mo-surface);
   }
 
   /* 日志排版再压一档：竖屏地方宝贵 */
