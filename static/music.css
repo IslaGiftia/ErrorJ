@@ -137,7 +137,7 @@ body {
 .mu-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -157,7 +157,7 @@ body {
 }
 
 .mu-list.is-manager {
-  --mu-row-extra: 132px;
+  --mu-row-extra: 164px;
 }
 
 .mu-row {
@@ -166,7 +166,10 @@ body {
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
+  border: 1px solid var(--mu-line);
   border-radius: var(--radius);
+  background: var(--mu-surface);
+  box-shadow: 0 1px 3px rgba(24, 31, 45, 0.06);
   cursor: pointer;
 }
 
@@ -181,6 +184,10 @@ body {
 
 .mu-row.is-active {
   background: var(--mu-accent-soft);
+}
+
+.mu-row.is-hidden {
+  border-style: dashed;
 }
 
 .mu-row-index {
@@ -309,7 +316,15 @@ button.mu-row-cover:focus-visible {
   min-width: 0;
 }
 
+.mu-row-titleline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .mu-row-title {
+  min-width: 0;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -705,6 +720,18 @@ button.mu-row-cover:focus-visible {
     gap: 10px;
   }
 
+  .mu-list.has-actions {
+    --mu-row-extra: 48px;
+  }
+
+  .mu-list.actions-2 {
+    --mu-row-extra: 92px;
+  }
+
+  .mu-list.is-manager {
+    --mu-row-extra: 228px;
+  }
+
   .mu-row-index {
     display: none;
   }
@@ -745,7 +772,7 @@ button.mu-row-cover:focus-visible {
   }
 
   .mu-list.is-manager {
-    --mu-row-extra: 120px;
+    --mu-row-extra: 150px;
   }
 
   .mu-row-actions .mu-icon-btn {

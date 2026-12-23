@@ -189,6 +189,21 @@ body {
   white-space: nowrap;
 }
 
+.fl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fl-title-row .fl-title {
+  min-width: 0;
+}
+
+.fl-item.is-hidden {
+  border-style: dashed;
+}
+
 .fl-meta {
   margin-top: 3px;
   display: flex;

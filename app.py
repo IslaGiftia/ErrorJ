@@ -133,6 +133,7 @@ GUEST_API_RULES = {
     "/api/site/messages": "guest:page:messages",
     "/api/moments": "guest:page:moments",
     "/api/site/files": "guest:page:files",
+    "/api/downloads/tabs": "guest:page:downloads",
     "/api/recommendations": "guest:page:recommendations",
     "/api/site/music": "guest:page:music",
     "/api/books": "guest:page:books",
@@ -521,6 +522,8 @@ MOMENT_DISPLAY_RANGE_LABELS = {
     "90d": "最近三月",
     "365d": "最近一年",
 }
+DOWNLOAD_TAB_ORDER_META_KEY = "download_tab_order_v1"
+DOWNLOAD_TAB_KEYS = ("music", "books", "files", "web", "resource")
 MAP_PHOTO_MAX_BYTES = 8 * 1024 * 1024
 MAP_PHOTO_MAX_COUNT = 9
 MUSIC_MAX_BYTES = 60 * 1024 * 1024
@@ -1502,6 +1505,7 @@ def init_db():
                 duration REAL,
                 file_size INTEGER,
                 mime_type TEXT,
+                hidden INTEGER NOT NULL DEFAULT 0,
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
             );
@@ -1545,6 +1549,7 @@ def init_db():
                 rating REAL,
                 release_year INTEGER,
                 status TEXT,
+                hidden INTEGER NOT NULL DEFAULT 0,
                 pinned INTEGER NOT NULL DEFAULT 0,
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -1956,6 +1961,7 @@ def init_db():
                 flash_url TEXT,
                 notes TEXT,
                 is_public INTEGER NOT NULL DEFAULT 0,
+                hidden INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -2016,6 +2022,7 @@ def init_db():
                 cover_path TEXT,
                 file_size INTEGER,
                 mime_type TEXT,
+                hidden INTEGER NOT NULL DEFAULT 0,
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT
@@ -2249,6 +2256,15 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
         ):
             if column not in music_columns:
                 conn.execute(ddl)
+        for table in ("site_music", "books", "recommendations", "workbench_assets"):
+            hidden_columns = [
+                row[1]
+                for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+            ]
+            if "hidden" not in hidden_columns:
+                conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0"
+                )
         # 设备信息：保留展示文案与结构化识别结果，便于以后改展示规则。
         for table in ("site_messages", "moments"):
             table_columns = {
@@ -6362,7 +6378,7 @@ def sidebar_covers(limit=SIDEBAR_COVER_LIMIT):
     items = []
     for row in query(
         """SELECT title, artist, album, cover_path, created_at FROM site_music
-           WHERE cover_path IS NOT NULL AND cover_path <> ''
+           WHERE IFNULL(hidden, 0) = 0 AND cover_path IS NOT NULL AND cover_path <> ''
            ORDER BY id DESC LIMIT ?""",
         (limit * 4,),
     ):
@@ -6380,7 +6396,7 @@ def sidebar_covers(limit=SIDEBAR_COVER_LIMIT):
         )
     for row in query(
         """SELECT title, author, cover_path, created_at FROM books
-           WHERE cover_path IS NOT NULL AND cover_path <> ''
+           WHERE IFNULL(hidden, 0) = 0 AND cover_path IS NOT NULL AND cover_path <> ''
            ORDER BY id DESC LIMIT ?""",
         (limit * 4,),
     ):
@@ -6766,7 +6782,11 @@ def sidebar_target_names(ids_by_type, display_start=None, hide_out_of_range=Fals
         selected = f"id, {column} AS value" + (f", {extra} AS extra" if extra else "")
         if target_type == "moment":
             selected += ", kind, created_at"
-        visibility = " AND IFNULL(hidden, 0) = 0" if target_type == "moment" else ""
+        visibility = (
+            " AND IFNULL(hidden, 0) = 0"
+            if target_type in ("moment", "music", "book", "recommendation")
+            else ""
+        )
         for row in query(
             f"SELECT {selected} FROM {table} WHERE id IN ({placeholders}){visibility}",
             tuple(id_list),
@@ -6985,6 +7005,8 @@ def required_permission(path, method):
         return AA_PERMISSION
     if path == "/api/account/nickname":
         return ""
+    if path == "/api/downloads/tabs":
+        return "" if method == "GET" else None
     if path == "/api/site/messages/quota" and method == "GET":
         return ""
     if path == "/api/site/reports" and method == "POST":
@@ -7637,6 +7659,26 @@ def moment_is_time_hidden(row, start):
     except (TypeError, ValueError):
         return False
     return created < start
+
+
+def download_tab_order():
+    """下载页五个子页签的展示顺序；数据异常时回到默认顺序。"""
+    raw = app_meta_get(DOWNLOAD_TAB_ORDER_META_KEY, "")
+    order = []
+    if raw:
+        try:
+            saved = json.loads(raw)
+        except (TypeError, ValueError):
+            saved = None
+        if isinstance(saved, list):
+            for value in saved:
+                key = str(value or "").strip()
+                if key in DOWNLOAD_TAB_KEYS and key not in order:
+                    order.append(key)
+    for key in DOWNLOAD_TAB_KEYS:
+        if key not in order:
+            order.append(key)
+    return order
 
 
 def guest_message_settings_defaults():
@@ -8552,7 +8594,7 @@ def notification_alert_text(module, info):
     return "点赞了你的留言" if count == 1 else f"有 {count} 个新点赞（你的留言）"
 
 
-def shared_resource_info(resource_type, resource_id):
+def shared_resource_info(resource_type, resource_id, include_hidden=False):
     """分享卡片和站内推荐共用的资源信息；资源不存在时 available=False。"""
     resource_type = str(resource_type or "")
     resource_id = int(resource_id or 0)
@@ -8587,11 +8629,11 @@ def shared_resource_info(resource_type, resource_id):
             )
     elif resource_type == "book":
         row = query_one(
-            """SELECT id, title, author, format, cover_path
+            """SELECT id, title, author, format, cover_path, hidden
                FROM books WHERE id = ?""",
             (resource_id,),
         )
-        if row:
+        if row and (include_hidden or not row.get("hidden")):
             info.update(
                 {
                     "title": row.get("title") or "未命名电子书",
@@ -8609,11 +8651,11 @@ def shared_resource_info(resource_type, resource_id):
             )
     elif resource_type == "music":
         row = query_one(
-            """SELECT id, title, artist, cover_path
+            """SELECT id, title, artist, cover_path, hidden
                FROM site_music WHERE id = ?""",
             (resource_id,),
         )
-        if row:
+        if row and (include_hidden or not row.get("hidden")):
             info.update(
                 {
                     "title": row.get("title") or "未命名歌曲",
@@ -8630,11 +8672,11 @@ def shared_resource_info(resource_type, resource_id):
             )
     elif resource_type == "workbench_asset":
         row = query_one(
-            """SELECT id, title, original_name, category, size_bytes, is_public
+            """SELECT id, title, original_name, category, size_bytes, is_public, hidden
                FROM workbench_assets WHERE id = ?""",
             (resource_id,),
         )
-        if row:
+        if row and (include_hidden or not row.get("hidden")):
             info.update(
                 {
                     "title": row.get("title")
@@ -9442,6 +9484,36 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 },
             },
         )
+
+    def api_download_tabs(self):
+        """下载页五个子页签的当前顺序（所有能访问下载页的人都能读取）。"""
+        self.send_json(200, {"order": download_tab_order()})
+
+    def api_download_tabs_save(self, payload):
+        """管理员调整下载页五个子页签的顺序并持久化。"""
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以调整下载页标签顺序。")
+            return
+        raw = (payload or {}).get("order")
+        if not isinstance(raw, list):
+            api_error(self, 400, "标签顺序格式不正确。")
+            return
+        order = [str(value or "").strip() for value in raw]
+        if len(order) != len(DOWNLOAD_TAB_KEYS) or set(order) != set(DOWNLOAD_TAB_KEYS):
+            api_error(self, 400, "标签顺序必须包含全部五个子页面。")
+            return
+        app_meta_set(
+            DOWNLOAD_TAB_ORDER_META_KEY,
+            json.dumps(order, ensure_ascii=False, separators=(",", ":")),
+        )
+        write_audit(
+            self.session_identity(),
+            "download_tab_order",
+            "调整下载页标签顺序",
+            {"order": order},
+        )
+        self.log_activity("download_tab_order", "调整下载页标签顺序")
+        self.send_json(200, {"ok": True, "order": order})
 
     def api_start_wallpaper(self):
         self.send_json(200, {"items": bing_wallpaper_items()})
@@ -11057,6 +11129,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_auth_status()
             elif path == "/api/site/upload-limits":
                 self.api_site_upload_limits()
+            elif path == "/api/downloads/tabs":
+                self.api_download_tabs()
             elif path == "/api/start/wallpaper":
                 self.api_start_wallpaper()
             elif path == "/api/dashboard":
@@ -11319,6 +11393,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_create_wishlist(payload)
             elif path == "/api/site/messages":
                 self.api_site_message_create(payload)
+            elif path == "/api/downloads/tabs":
+                self.api_download_tabs_save(payload)
             elif path == "/api/site/reports":
                 self.api_site_report_create(payload)
             elif path == "/api/site/messages/seen":
@@ -14327,7 +14403,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
         for row in rows:
             row["files"] = files.get(row["id"], [])
             share = share_ids.get(int(row["id"]))
-            share_info = shared_resource_info(share[0], share[1]) if share else None
+            share_info = (
+                shared_resource_info(share[0], share[1], include_hidden=can_manage)
+                if share
+                else None
+            )
             if share_info and not viewer_signed_in:
                 # 分享卡对游客只留标题 / 封面，进去看内容要登录
                 share_info = dict(share_info)
@@ -14846,10 +14926,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return None
         if resource_type == "book":
             row = query_one(
-                "SELECT title, format, file_path FROM books WHERE id = ?",
+                "SELECT title, format, file_path, hidden FROM books WHERE id = ?",
                 (resource_id,),
             )
-            if not row:
+            if not row or (row.get("hidden") and not self.is_admin()):
                 return None
             extension = "." + str(row.get("format") or "bin").lstrip(".")
             return {
@@ -14859,11 +14939,15 @@ class InventoryHandler(BaseHTTPRequestHandler):
             }
         if resource_type == "music":
             row = query_one(
-                """SELECT title, source_type, source_id
+                """SELECT title, source_type, source_id, hidden
                    FROM site_music WHERE id = ?""",
                 (resource_id,),
             )
-            if not row or row.get("source_type") != "file":
+            if (
+                not row
+                or row.get("source_type") != "file"
+                or (row.get("hidden") and not self.is_admin())
+            ):
                 return None
             source_id = row.get("source_id") or ""
             extension = os.path.splitext(source_id)[1] or ".mp3"
@@ -14873,11 +14957,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "download_name": (row.get("title") or "music") + extension,
             }
         row = query_one(
-            """SELECT title, original_name, file_path
+            """SELECT title, original_name, file_path, hidden
                FROM workbench_assets WHERE id = ?""",
             (resource_id,),
         )
-        if not row:
+        if not row or (row.get("hidden") and not self.is_admin()):
             return None
         return {
             "title": row.get("title") or row.get("original_name") or "资料",
@@ -14890,10 +14974,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return None
         if resource_type == "book":
             row = query_one(
-                "SELECT title, format, file_path FROM books WHERE id = ?",
+                "SELECT title, format, file_path, hidden FROM books WHERE id = ?",
                 (resource_id,),
             )
-            if not row:
+            if not row or (row.get("hidden") and not self.is_admin()):
                 return None
             return {
                 "title": row.get("title") or "电子书",
@@ -14903,11 +14987,15 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 + str(row.get("format") or "bin").lstrip("."),
             }
         row = query_one(
-            """SELECT title, source_type, source_id
+            """SELECT title, source_type, source_id, hidden
                FROM site_music WHERE id = ?""",
             (resource_id,),
         )
-        if not row or row.get("source_type") != "file":
+        if (
+            not row
+            or row.get("source_type") != "file"
+            or (row.get("hidden") and not self.is_admin())
+        ):
             return None
         source_id = row.get("source_id") or ""
         return {
@@ -14950,7 +15038,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if resource_type not in SHARE_CONTENT_TYPES:
             api_error(self, 400, "这种内容暂时不能分享到站内。")
             return
-        info = shared_resource_info(resource_type, resource_id)
+        info = shared_resource_info(resource_type, resource_id, include_hidden=True)
         if not info.get("available") and resource_type == "workbench_asset":
             api_error(self, 400, "先在「公开到下载页」里勾选这个文件，再分享。")
             return
@@ -15144,6 +15232,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
     def recommendation_rows(self, params=None):
         params = params or {}
         is_guest = self.session_identity() is None
+        is_admin = self.is_admin()
         conditions = []
         values = []
         kind = str((params.get("kind") or [""])[0] or "").strip().lower()
@@ -15164,7 +15253,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
             f"""SELECT r.id, r.kind, r.bookmark_id, r.title, r.subtitle, r.url,
                        r.download_url, r.cover_path, r.icon_url, r.description,
                        r.category, r.tags, r.rating, r.release_year, r.status,
-                       r.pinned, r.sort_order, r.created_at, r.updated_at,
+                       r.hidden, r.pinned, r.sort_order, r.created_at, r.updated_at,
                        r.resource_type, r.resource_id,
                        b.title AS bookmark_title, b.url AS bookmark_url,
                        b.description AS bookmark_description,
@@ -15175,7 +15264,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 ORDER BY r.pinned DESC, r.sort_order, r.id DESC""",
             tuple(values),
         )
+        visible = []
         for row in rows:
+            hidden = bool(row.get("hidden"))
+            if hidden and not is_admin:
+                continue
             if row.get("bookmark_id") and row.get("bookmark_title"):
                 row["title"] = row["bookmark_title"]
                 row["url"] = row["bookmark_url"]
@@ -15189,10 +15282,13 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row.pop("bookmark_url", None)
             row.pop("bookmark_description", None)
             row.pop("bookmark_favicon_updated_at", None)
+            row["hidden"] = hidden
             row["pinned"] = bool(row["pinned"])
             if row.get("kind") == "resource":
                 row["resource"] = shared_resource_info(
-                    row.get("resource_type"), row.get("resource_id")
+                    row.get("resource_type"),
+                    row.get("resource_id"),
+                    include_hidden=is_admin,
                 )
             row["requires_login"] = is_guest
             if is_guest:
@@ -15203,7 +15299,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 row.pop("resource", None)
                 row.pop("resource_type", None)
                 row.pop("resource_id", None)
-        return rows
+            visible.append(row)
+        return visible
 
     def api_recommendations(self, params):
         self.send_json(
@@ -15392,6 +15489,22 @@ class InventoryHandler(BaseHTTPRequestHandler):
         payload = get_payload(self)
         if payload is None:
             return
+        if "hidden" in payload:
+            hidden = 1 if payload.get("hidden") else 0
+            execute(
+                "UPDATE recommendations SET hidden = ?, updated_at = ? WHERE id = ?",
+                (hidden, now_text(), recommendation_id),
+            )
+            if hidden:
+                clear_notification_target("recommendations", recommendation_id)
+            self.log_activity(
+                "recommendation_hide" if hidden else "recommendation_show",
+                f"{'隐藏' if hidden else '展示'}内容：{current.get('title') or recommendation_id}",
+                target_type="recommendation",
+                target_id=recommendation_id,
+            )
+            self.send_json(200, {"id": recommendation_id, "hidden": bool(hidden)})
+            return
         try:
             values = list(self.recommendation_payload(payload, current))
         except ValueError as exc:
@@ -15522,7 +15635,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
         rows = query("SELECT * FROM site_music ORDER BY sort_order, id")
         identity = self.session_identity()
         is_admin = self.is_admin()
+        visible = []
         for row in rows:
+            if row.get("hidden") and not is_admin:
+                continue
+            row["hidden"] = bool(row.get("hidden"))
             if row.get("source_type") == "file":
                 duration = ensure_music_duration(row)
                 if duration:
@@ -15538,18 +15655,23 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row["requires_login"] = identity is None
             if not is_admin:
                 row.pop("source_id", None)
-        self.send_json(200, rows)
+            visible.append(row)
+        self.send_json(200, visible)
 
     def api_site_music_stream(self, item_id, head_only=False):
         if self.session_identity() is None:
             api_error(self, 401, "请登录后操作")
             return
         row = query_one(
-            """SELECT title, source_type, source_id
+            """SELECT title, source_type, source_id, hidden
                FROM site_music WHERE id = ?""",
             (item_id,),
         )
-        if not row or row.get("source_type") != "file":
+        if (
+            not row
+            or row.get("source_type") != "file"
+            or (row.get("hidden") and not self.is_admin())
+        ):
             api_error(self, 404, "歌曲不存在或不是本地上传文件。")
             return
         source_id = row.get("source_id") or ""
@@ -15722,6 +15844,22 @@ class InventoryHandler(BaseHTTPRequestHandler):
         payload = get_payload(self)
         if payload is None:
             return
+        if "hidden" in payload:
+            hidden = 1 if payload.get("hidden") else 0
+            execute(
+                "UPDATE site_music SET hidden = ? WHERE id = ?",
+                (hidden, item_id),
+            )
+            if hidden:
+                clear_notification_target("music", item_id)
+            self.log_activity(
+                "music_hide" if hidden else "music_show",
+                f"{'隐藏' if hidden else '展示'}歌曲：{current.get('title') or item_id}",
+                target_type="music",
+                target_id=item_id,
+            )
+            self.send_json(200, {"id": item_id, "hidden": bool(hidden)})
+            return
         title = str(payload.get("title", current.get("title", "")) or "").strip()[:80]
         if not title:
             api_error(self, 400, "歌名不能为空。")
@@ -15756,6 +15894,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
         items = []
         for row in rows:
             item = self.book_payload(row)
+            if item.get("hidden") and not is_admin:
+                continue
+            item["hidden"] = bool(item.get("hidden"))
             if not is_admin:
                 item.pop("file_path", None)
             items.append(item)
@@ -15908,6 +16049,22 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return
         payload = get_payload(self)
         if payload is None:
+            return
+        if "hidden" in payload:
+            hidden = 1 if payload.get("hidden") else 0
+            execute(
+                "UPDATE books SET hidden = ?, updated_at = ? WHERE id = ?",
+                (hidden, now_text(), item_id),
+            )
+            if hidden:
+                clear_notification_target("books", item_id)
+            self.log_activity(
+                "book_hide" if hidden else "book_show",
+                f"{'隐藏' if hidden else '展示'}电子书：{current.get('title') or item_id}",
+                target_type="book",
+                target_id=item_id,
+            )
+            self.send_json(200, {"id": item_id, "hidden": bool(hidden)})
             return
         title = str(payload.get("title", current.get("title", "")) or "").strip()[:200]
         if not title:
@@ -17245,14 +17402,30 @@ class InventoryHandler(BaseHTTPRequestHandler):
         cutoff = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
         actions = tuple(PUBLIC_ACTIVITY_LABELS)
         placeholders = ",".join("?" for _ in actions)
-        hidden_moment_ids = {
-            int(row["id"])
-            for row in query("SELECT id FROM moments WHERE IFNULL(hidden, 0) = 1")
+        hidden_target_ids = {
+            "moment": {
+                int(row["id"])
+                for row in query("SELECT id FROM moments WHERE IFNULL(hidden, 0) = 1")
+            },
+            "music": {
+                int(row["id"])
+                for row in query("SELECT id FROM site_music WHERE IFNULL(hidden, 0) = 1")
+            },
+            "book": {
+                int(row["id"])
+                for row in query("SELECT id FROM books WHERE IFNULL(hidden, 0) = 1")
+            },
+            "recommendation": {
+                int(row["id"])
+                for row in query(
+                    "SELECT id FROM recommendations WHERE IFNULL(hidden, 0) = 1"
+                )
+            },
         }
         if not is_admin:
             display_start = moment_display_range_start()
             if display_start is not None:
-                hidden_moment_ids.update(
+                hidden_target_ids["moment"].update(
                     int(row["id"])
                     for row in query(
                         """SELECT id, kind, created_at FROM moments
@@ -17275,10 +17448,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
         # 提醒单独收集：公开动态可能有上百条，提醒必须保证不被截断
         alerts = []
         for row in rows:
-            if (
-                str(row.get("target_type") or "") == "moment"
-                and int(row.get("target_id") or 0) in hidden_moment_ids
-            ):
+            target_type = str(row.get("target_type") or "")
+            target_id = int(row.get("target_id") or 0)
+            if target_id in hidden_target_ids.get(target_type, set()):
                 continue
             kind = str(row.get("actor_kind") or "guest")
             user_id = int(row.get("user_id") or 0)
@@ -21600,20 +21772,25 @@ class InventoryHandler(BaseHTTPRequestHandler):
             "created_at": row.get("created_at"),
             "extension": Path(original).suffix.lower(),
             "requires_login": requires_login,
+            "hidden": bool(row.get("hidden")),
         }
 
     def api_site_files(self):
         """「下载 → 文件」：只列工作台里勾了「公开到下载页」的文件；游客能看列表，下载要登录。"""
         rows = query(
-            """SELECT id, title, original_name, category, size_bytes, created_at
+            """SELECT id, title, original_name, category, size_bytes, created_at, hidden
                FROM workbench_assets
                WHERE is_public = 1
                ORDER BY created_at DESC, id DESC"""
         )
         requires_login = self.session_identity() is None
-        self.send_json(
-            200, [self.public_file_payload(row, requires_login) for row in rows]
-        )
+        is_admin = self.is_admin()
+        payload = []
+        for row in rows:
+            if row.get("hidden") and not is_admin:
+                continue
+            payload.append(self.public_file_payload(row, requires_login))
+        self.send_json(200, payload)
 
     def api_site_file_download(self, path):
         if self.session_identity() is None:
@@ -21621,11 +21798,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return
         asset_id = int(path.split("/")[4])
         row = query_one(
-            """SELECT file_path, original_name, title FROM workbench_assets
+            """SELECT file_path, original_name, title, hidden FROM workbench_assets
                WHERE id = ? AND is_public = 1""",
             (asset_id,),
         )
-        if not row:
+        if not row or (row.get("hidden") and not self.is_admin()):
             api_error(self, 404, "文件不存在。")
             return
         self.log_activity(
@@ -21690,6 +21867,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
             values.append(
                 1 if payload.get("is_public") in (True, 1, "1", "true", "on") else 0
             )
+        if "hidden" in payload:
+            fields.append("hidden = ?")
+            values.append(1 if payload.get("hidden") else 0)
         if fields:
             fields.append("updated_at = ?")
             values.append(now_text())

@@ -144,6 +144,15 @@ body {
   pointer-events: auto;
 }
 
+.dl-tabs.is-sortable {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dl-tabs.is-sortable .dl-tab {
+  touch-action: none;
+}
+
 /* 纯图标方形按钮：高度 / 圆角 / 边框和留言、动态页的悬浮按钮同一套 */
 .dl-tab {
   position: relative;
@@ -167,6 +176,23 @@ body {
 
 .dl-tab:hover {
   background: color-mix(in srgb, var(--dl-surface) 92%, transparent);
+}
+
+.dl-tabs.is-sorting .dl-tab:not(.is-dragging) {
+  opacity: 0.72;
+}
+
+.dl-tabs.is-sorting .dl-tip::after {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.dl-tab.is-dragging {
+  z-index: 5;
+  opacity: 0.94;
+  transform: scale(1.08);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--dl-accent) 28%, transparent);
+  cursor: grabbing;
 }
 
 .dl-tab svg {

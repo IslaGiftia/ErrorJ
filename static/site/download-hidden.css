@@ -1,0 +1,27 @@
+/* 下载页内容的「已隐藏」标识：只在管理员列表里渲染 */
+:root {
+  --dl-hidden-ink: #c53f3f;
+  --dl-hidden-bg: rgba(214, 69, 69, 0.12);
+  --dl-hidden-border: rgba(214, 69, 69, 0.34);
+}
+
+:root[data-theme="dark"] {
+  --dl-hidden-ink: #f87171;
+  --dl-hidden-bg: rgba(248, 113, 113, 0.16);
+  --dl-hidden-border: rgba(248, 113, 113, 0.38);
+}
+
+.dl-hidden-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1px solid var(--dl-hidden-border);
+  border-radius: 999px;
+  background: var(--dl-hidden-bg);
+  color: var(--dl-hidden-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}

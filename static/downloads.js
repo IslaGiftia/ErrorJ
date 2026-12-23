@@ -45,9 +45,24 @@
   // null = 还没问到；站内通知只有登录账号有，游客不用去问（否则控制台一堆 401）
   var authed = null;
   var isOwner = false;
+  var canSortTabs = false;
+  var tabDrag = null;
+  var suppressTabClickUntil = 0;
+  var toastTimer = null;
 
   function $(id) {
     return document.getElementById(id);
+  }
+
+  function toast(message) {
+    var box = $("toast");
+    if (!box) return;
+    box.textContent = message;
+    box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      box.hidden = true;
+    }, 2200);
   }
 
   function specOf(key) {
@@ -63,6 +78,112 @@
 
   function panelEl(key) {
     return document.querySelector('.dl-panel[data-panel="' + key + '"]');
+  }
+
+  function normalizeTabOrder(order) {
+    var normalized = [];
+    if (Array.isArray(order)) {
+      order.forEach(function (value) {
+        var key = String(value || "");
+        if (TAB_KEYS.indexOf(key) >= 0 && normalized.indexOf(key) < 0) {
+          normalized.push(key);
+        }
+      });
+    }
+    TAB_KEYS.forEach(function (key) {
+      if (normalized.indexOf(key) < 0) normalized.push(key);
+    });
+    return normalized;
+  }
+
+  function applyTabOrder(order) {
+    var normalized = normalizeTabOrder(order);
+    var specs = {};
+    TABS.forEach(function (tab) {
+      specs[tab.key] = tab;
+    });
+    var nav = $("dlTabs");
+    if (nav) {
+      var buttons = {};
+      Array.prototype.forEach.call(nav.querySelectorAll(".dl-tab"), function (node) {
+        buttons[node.getAttribute("data-tab")] = node;
+      });
+      normalized.forEach(function (key) {
+        if (buttons[key]) nav.appendChild(buttons[key]);
+      });
+    }
+    var ordered = normalized.map(function (key) {
+      return specs[key];
+    }).filter(Boolean);
+    TABS.length = 0;
+    ordered.forEach(function (tab) {
+      TABS.push(tab);
+    });
+    TAB_KEYS = TABS.map(function (tab) {
+      return tab.key;
+    });
+    if (window.ErrorDownloadsTabs) window.ErrorDownloadsTabs.keys = TAB_KEYS.slice();
+  }
+
+  function syncTabsFromDom() {
+    var nav = $("dlTabs");
+    if (!nav) return;
+    var specs = {};
+    TABS.forEach(function (tab) {
+      specs[tab.key] = tab;
+    });
+    var ordered = [];
+    Array.prototype.forEach.call(nav.querySelectorAll(".dl-tab"), function (node) {
+      var spec = specs[node.getAttribute("data-tab")];
+      if (spec) ordered.push(spec);
+    });
+    if (ordered.length !== TABS.length) return;
+    TABS.length = 0;
+    ordered.forEach(function (tab) {
+      TABS.push(tab);
+    });
+    TAB_KEYS = TABS.map(function (tab) {
+      return tab.key;
+    });
+    if (window.ErrorDownloadsTabs) window.ErrorDownloadsTabs.keys = TAB_KEYS.slice();
+  }
+
+  function loadTabOrder() {
+    return fetch("/api/downloads/tabs", { cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("标签顺序加载失败");
+        return response.json();
+      })
+      .then(function (data) {
+        if (!tabDrag) applyTabOrder(data && data.order);
+      })
+      .catch(function () {});
+  }
+
+  function saveTabOrder(previousOrder) {
+    var order = TAB_KEYS.slice();
+    if (order.join(",") === (previousOrder || []).join(",")) return;
+    fetch("/api/downloads/tabs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order: order }),
+    })
+      .then(function (response) {
+        return response.json().catch(function () {
+          return {};
+        }).then(function (data) {
+          if (!response.ok) throw new Error((data && data.error) || "保存失败");
+          return data;
+        });
+      })
+      .then(function (data) {
+        if (data && Array.isArray(data.order)) applyTabOrder(data.order);
+        toast("标签顺序已保存");
+      })
+      .catch(function (err) {
+        toast(err.message || "标签顺序保存失败");
+        applyTabOrder(previousOrder);
+      });
   }
 
   function frameWindow(key) {
@@ -263,6 +384,10 @@
         loadCounts();
         return;
       }
+      if (data.type === "errorj-sidebar-refresh") {
+        if (window.ErrorSidebar) window.ErrorSidebar.refresh();
+        return;
+      }
       if (data.type !== "errorj-recommend-dialog") return;
       setDialogOpen(data.open);
     });
@@ -275,6 +400,105 @@
     activate(TAB_KEYS[next]);
     var node = tabEl(TAB_KEYS[next]);
     if (node) node.focus();
+  }
+
+  function cancelTabDrag() {
+    if (!tabDrag) return;
+    clearTimeout(tabDrag.timer);
+    tabDrag.tab.classList.remove("is-dragging");
+    var nav = $("dlTabs");
+    if (nav) nav.classList.remove("is-sorting");
+    tabDrag = null;
+  }
+
+  function bindTabSorting(nav) {
+    nav.addEventListener("pointerdown", function (event) {
+      if (!canSortTabs || event.button !== 0 || event.isPrimary === false) return;
+      var tab = event.target.closest(".dl-tab");
+      if (!tab) return;
+      if (tabDrag) cancelTabDrag();
+      var state = {
+        tab: tab,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        dragging: false,
+        originalOrder: TAB_KEYS.slice(),
+        timer: 0,
+      };
+      state.timer = window.setTimeout(function () {
+        if (tabDrag !== state) return;
+        state.dragging = true;
+        nav.classList.add("is-sorting");
+        tab.classList.add("is-dragging");
+        try {
+          tab.setPointerCapture(state.pointerId);
+        } catch (err) {}
+      }, 420);
+      tabDrag = state;
+    });
+    nav.addEventListener(
+      "click",
+      function (event) {
+        if (Date.now() >= suppressTabClickUntil) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        suppressTabClickUntil = 0;
+      },
+      true
+    );
+    nav.addEventListener("contextmenu", function (event) {
+      if (canSortTabs) event.preventDefault();
+    });
+    window.addEventListener(
+      "pointermove",
+      function (event) {
+        var state = tabDrag;
+        if (!state || event.pointerId !== state.pointerId) return;
+        if (!state.dragging) {
+          if (
+            Math.abs(event.clientX - state.startX) > 8 ||
+            Math.abs(event.clientY - state.startY) > 8
+          ) {
+            cancelTabDrag();
+          }
+          return;
+        }
+        event.preventDefault();
+        var tabs = Array.prototype.slice.call(nav.querySelectorAll(".dl-tab"));
+        var reference = null;
+        for (var i = 0; i < tabs.length; i += 1) {
+          var node = tabs[i];
+          if (node === state.tab) continue;
+          var rect = node.getBoundingClientRect();
+          if (event.clientX < rect.left + rect.width / 2) {
+            reference = node;
+            break;
+          }
+        }
+        if (state.tab.nextElementSibling !== reference) {
+          nav.insertBefore(state.tab, reference);
+          syncTabsFromDom();
+        }
+      },
+      { passive: false }
+    );
+    function endDrag(event) {
+      var state = tabDrag;
+      if (!state || (event && event.pointerId !== state.pointerId)) return;
+      clearTimeout(state.timer);
+      var wasDragging = state.dragging;
+      state.tab.classList.remove("is-dragging");
+      nav.classList.remove("is-sorting");
+      tabDrag = null;
+      if (wasDragging) {
+        suppressTabClickUntil = Date.now() + 400;
+        syncTabsFromDom();
+        saveTabOrder(state.originalOrder);
+      }
+    }
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
   }
 
   function bind() {
@@ -294,6 +518,7 @@
           moveTab(-1);
         }
       });
+      bindTabSorting(nav);
     }
     var action = $("dlAction");
     if (action) action.addEventListener("click", openAdd);
@@ -318,12 +543,18 @@
       .then(function (data) {
         authed = Boolean(data && data.authenticated);
         isOwner = Boolean(data && data.owner);
+        canSortTabs = Boolean(data && data.admin);
+        var nav = $("dlTabs");
+        if (nav) nav.classList.toggle("is-sortable", canSortTabs);
         paintAction(activeKey);
         if (authed) loadCounts();
       })
       .catch(function () {
         authed = false;
         isOwner = false;
+        canSortTabs = false;
+        var nav = $("dlTabs");
+        if (nav) nav.classList.remove("is-sortable");
         paintAction(activeKey);
       });
   }
@@ -397,6 +628,7 @@
       window.setTimeout(deliver, 1200);
       window.setTimeout(deliver, 2600);
     }
+    loadTabOrder();
     loadAuth();
   }
 

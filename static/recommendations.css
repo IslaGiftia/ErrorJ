@@ -314,6 +314,19 @@ a {
   border-color: color-mix(in srgb, var(--rec-accent) 52%, var(--rec-line));
 }
 
+.rec-card.is-hidden {
+  border-style: dashed;
+}
+
+.rec-card-title-row .rec-hidden-badge {
+  margin-left: auto;
+}
+
+.rec-web-body .rec-hidden-badge {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 .rec-card:hover::after {
   background-position: -10% 0;
   opacity: 1;

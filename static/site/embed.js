@@ -37,5 +37,13 @@
         );
       } catch (err) {}
     },
+    refreshSidebar: function () {
+      try {
+        window.parent.postMessage(
+          { type: "errorj-sidebar-refresh" },
+          window.location.origin
+        );
+      } catch (err) {}
+    },
   };
 })();

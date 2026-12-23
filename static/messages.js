@@ -1033,6 +1033,46 @@
   );
 
   // ---------- 卡片右下角「更多」菜单（删除 / 举报）----------
+  function messagePlainText(message) {
+    var content = String((message && message.content) || "");
+    if (!content.trim()) return "";
+    return (message.files || []).length ? "" : content;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        resolve();
+      } catch (err) {
+        reject(err);
+      } finally {
+        textarea.remove();
+      }
+    });
+  }
+
+  function copyMessage(message) {
+    var text = messagePlainText(message);
+    if (!text) return;
+    copyText(text)
+      .then(function () {
+        toast("已复制");
+      })
+      .catch(function () {
+        toast("复制失败，请手动复制");
+      });
+  }
+
   function closeAllMoreMenus() {
     Array.prototype.forEach.call(
       document.querySelectorAll(".mg-more.is-open"),
@@ -1058,6 +1098,16 @@
     var menu = el("div", "mg-more-menu");
     menu.hidden = true;
     menu.setAttribute("role", "menu");
+    if (messagePlainText(message)) {
+      var copyBtn = el("button", "mg-more-item", "复制");
+      copyBtn.type = "button";
+      copyBtn.setAttribute("role", "menuitem");
+      copyBtn.addEventListener("click", function () {
+        closeAllMoreMenus();
+        copyMessage(message);
+      });
+      menu.appendChild(copyBtn);
+    }
     if (canHide) {
       var hideBtn = el(
         "button",
@@ -1175,7 +1225,8 @@
     var canDelete = Boolean(message.can_delete);
     var canReport = message.status === "approved" && !message.mine;
     var canHide = Boolean(message.can_hide);
-    if (canDelete || canReport || canHide) {
+    var canCopy = Boolean(messagePlainText(message));
+    if (canDelete || canReport || canHide || canCopy) {
       social.appendChild(buildMoreMenu(message, canDelete, canReport, canHide));
     }
     if (social.childElementCount) {

@@ -122,6 +122,10 @@
     if (window.ErrorEmbed) window.ErrorEmbed.notifyDialog(open);
   }
 
+  function notifySidebarRefresh() {
+    if (window.ErrorEmbed) window.ErrorEmbed.refreshSidebar();
+  }
+
   // 说明文本域不要滚动条：改成随内容自动增高
   function autoGrowTextarea(node) {
     if (!node) return;
@@ -148,6 +152,7 @@
   function visibleItems() {
     var keyword = state.query.trim().toLowerCase();
     return state.items.filter(function (item) {
+      if (item.hidden && !state.canManage) return false;
       if (state.view === "web" && item.kind !== "site" && item.kind !== "tool") return false;
       if (state.view === "resource" && item.kind !== "resource") return false;
       if (state.view === "all") {
@@ -230,6 +235,23 @@
       })
       .then(function () {
         if (button) button.disabled = false;
+      });
+  }
+
+  function toggleHiddenItem(item) {
+    var hidden = !item.hidden;
+    api("/api/recommendations/" + item.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: hidden }),
+    })
+      .then(function () {
+        toast(hidden ? "已隐藏" : "已展示");
+        notifySidebarRefresh();
+        return loadRecommendations();
+      })
+      .catch(function (err) {
+        toast(err.message || "操作失败");
       });
   }
 
@@ -357,6 +379,12 @@
     var items = [];
     if (state.canManage) {
       items.push({
+        label: item.hidden ? "展示" : "隐藏",
+        onPick: function () {
+          toggleHiddenItem(item);
+        },
+      });
+      items.push({
         label: item.pinned ? "取消置顶" : "置顶",
         onPick: function () {
           togglePinItem(item);
@@ -420,6 +448,9 @@
       row.appendChild(icon);
     }
     row.appendChild(el("h2", "", item.title));
+    if (state.canManage && item.hidden) {
+      row.appendChild(el("span", "dl-hidden-badge rec-hidden-badge", "已隐藏"));
+    }
     return row;
   }
 
@@ -533,6 +564,9 @@
       body.rel = "noopener noreferrer";
     }
     body.appendChild(el("strong", "rec-web-title", item.title || "未命名"));
+    if (state.canManage && item.hidden) {
+      body.appendChild(el("span", "dl-hidden-badge rec-hidden-badge", "已隐藏"));
+    }
     var desc = item.description || (item.kind === "resource" ? item.subtitle : "") || "";
     var note = flatNote(item);
     if (note) desc = note;
@@ -563,6 +597,7 @@
         ? "rec-media-card"
         : "rec-resource-card";
     var card = el("article", "rec-card " + tier + (item.pinned ? " is-pinned" : ""));
+    if (state.canManage && item.hidden) card.classList.add("is-hidden");
     card.dataset.focusId = String(item.id || "");
     if (isFlat) {
       buildFlatCard(card, item);

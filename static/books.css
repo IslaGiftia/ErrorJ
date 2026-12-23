@@ -148,6 +148,17 @@ body {
   transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 
+.bk-hidden-badge {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+}
+
+.bk-card.is-hidden .bk-cover {
+  border-style: dashed;
+}
+
 .bk-card:hover .bk-cover {
   transform: translateY(-3px);
   box-shadow: 0 14px 28px rgba(24, 31, 45, 0.2);

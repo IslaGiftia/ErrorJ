@@ -90,6 +90,10 @@
     }, 3000);
   }
 
+  function notifySidebarRefresh() {
+    if (window.ErrorEmbed) window.ErrorEmbed.refreshSidebar();
+  }
+
   function formatTime(seconds) {
     var value = Number(seconds);
     if (!isFinite(value) || value <= 0) return "0:00";
@@ -191,6 +195,15 @@
             '<button class="mu-icon-btn" type="button" data-music-edit="' +
             track.id +
             '" title="编辑歌曲"><i data-lucide="pencil"></i></button>' +
+            '<button class="mu-icon-btn" type="button" data-music-hide="' +
+            track.id +
+            '" title="' +
+            (track.hidden ? "展示" : "隐藏") +
+            '" aria-label="' +
+            (track.hidden ? "展示" : "隐藏") +
+            '"><i data-lucide="' +
+            (track.hidden ? "eye" : "eye-off") +
+            '"></i></button>' +
             '<button class="mu-icon-btn" type="button" data-music-delete="' +
             track.id +
             '" title="长按删除歌曲"><i data-lucide="trash-2"></i></button>';
@@ -216,6 +229,7 @@
           '<li data-focus-id="' + track.id + '" class="mu-row' +
           (active ? " is-active" : "") +
           (active && playing ? " is-playing" : "") +
+          (state.canManage && track.hidden ? " is-hidden" : "") +
           '" ' +
           (state.authenticated
             ? 'data-music-play="' + track.id + '"'
@@ -227,8 +241,12 @@
             : index) +
           "</span>" +
           coverHtml(track) +
-          '<span class="mu-row-main"><span class="mu-row-title">' +
+          '<span class="mu-row-main"><span class="mu-row-titleline"><span class="mu-row-title">' +
           esc(track.title || "未命名歌曲") +
+          "</span>" +
+          (state.canManage && track.hidden
+            ? '<span class="dl-hidden-badge">已隐藏</span>'
+            : "") +
           '</span><span class="mu-row-artist">' +
           esc(track.artist || "未知歌手") +
           "</span></span>" +
@@ -626,6 +644,25 @@
       });
   }
 
+  function toggleHiddenTrack(id) {
+    var track = trackById(id);
+    if (!track) return;
+    var hidden = !track.hidden;
+    api("/api/site/music/" + id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: hidden }),
+    })
+      .then(function () {
+        toast(hidden ? "已隐藏" : "已展示");
+        notifySidebarRefresh();
+        return loadTracks();
+      })
+      .catch(function (err) {
+        toast(err.message);
+      });
+  }
+
   // ---------- 数据加载 ----------
 
   function loadTracks() {
@@ -657,7 +694,7 @@
   function loadAuth() {
     return api("/api/auth/status")
       .then(function (status) {
-        state.canManage = Boolean(status.owner);
+        state.canManage = Boolean(status.owner || status.admin);
         state.authenticated = Boolean(status.authenticated);
         $("musicUploadBtn").hidden = !state.canManage;
         if (!state.authenticated) {
@@ -707,6 +744,13 @@
 
   $("musicList").addEventListener("click", function (event) {
     if (event.target.closest("[data-report-type]")) return;
+    var hide = event.target.closest("[data-music-hide]");
+    if (hide) {
+      event.stopPropagation();
+      var hideTrack = trackById(Number(hide.getAttribute("data-music-hide")));
+      if (hideTrack) toggleHiddenTrack(hideTrack.id);
+      return;
+    }
     var edit = event.target.closest("[data-music-edit]");
     if (edit) {
       event.stopPropagation();

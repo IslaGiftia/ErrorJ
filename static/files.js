@@ -52,6 +52,10 @@
     }, 2600);
   }
 
+  function notifySidebarRefresh() {
+    if (window.ErrorEmbed) window.ErrorEmbed.refreshSidebar();
+  }
+
   function api(path, options) {
     return fetch(path, options).then(function (response) {
       return response
@@ -123,12 +127,29 @@
             item.id +
             '" title="分享"><i data-lucide="share-2"></i></button>'
           : "";
+        var hideAction = state.canShare
+          ? '<button class="fl-action" type="button" data-file-hide="' +
+            item.id +
+            '" title="' +
+            (item.hidden ? "展示" : "隐藏") +
+            '" aria-label="' +
+            (item.hidden ? "展示" : "隐藏") +
+            '"><i data-lucide="' +
+            (item.hidden ? "eye" : "eye-off") +
+            '"></i></button>'
+          : "";
+        var hiddenBadge =
+          state.canShare && item.hidden
+            ? '<span class="dl-hidden-badge">已隐藏</span>'
+            : "";
         return (
-          '<article class="fl-item" data-focus-id="' + item.id + '">' +
+          '<article class="fl-item' + (state.canShare && item.hidden ? " is-hidden" : "") + '" data-focus-id="' + item.id + '">' +
           '<span class="fl-icon"><i data-lucide="' + iconFor(item) + '"></i></span>' +
           '<div class="fl-body">' +
-          '<div class="fl-title" title="' + escapeHtml(item.title || "") + '">' +
+          '<div class="fl-title-row"><div class="fl-title" title="' + escapeHtml(item.title || "") + '">' +
           escapeHtml(item.title || item.original_name || "文件") +
+          "</div>" +
+          hiddenBadge +
           "</div>" +
           '<div class="fl-meta">' +
           meta
@@ -143,6 +164,7 @@
           "</div>" +
           '<div class="fl-actions">' +
           shareAction +
+          hideAction +
           '<button class="fl-action fl-action-download' + (guest ? " is-guest" : "") +
           '" type="button" data-file-download="' + item.id + '"' +
           (guest ? ' title="请登录后操作"' : ' title="下载"') +
@@ -196,6 +218,27 @@
       return;
     }
     location.href = "/api/site/files/" + item.id + "/download";
+  }
+
+  function toggleHidden(id) {
+    var item = state.files.filter(function (row) {
+      return Number(row.id) === Number(id);
+    })[0];
+    if (!item) return;
+    var hidden = !item.hidden;
+    api("/api/workbench/assets/" + item.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: hidden }),
+    })
+      .then(function () {
+        toast(hidden ? "已隐藏" : "已展示");
+        notifySidebarRefresh();
+        return loadFiles();
+      })
+      .catch(function (err) {
+        toast(err.message || "操作失败");
+      });
   }
 
   function share(id) {
@@ -295,6 +338,12 @@
     });
     var list = $("fileList");
     list.addEventListener("click", function (event) {
+      var hideButton = event.target.closest("[data-file-hide]");
+      if (hideButton) {
+        event.stopPropagation();
+        toggleHidden(hideButton.getAttribute("data-file-hide"));
+        return;
+      }
       var downloadButton = event.target.closest("[data-file-download]");
       if (downloadButton) {
         download(downloadButton.getAttribute("data-file-download"));

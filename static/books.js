@@ -75,6 +75,10 @@
     }, 3000);
   }
 
+  function notifySidebarRefresh() {
+    if (window.ErrorEmbed) window.ErrorEmbed.refreshSidebar();
+  }
+
   function formatSize(bytes) {
     var value = Number(bytes) || 0;
     if (value < 1024 * 1024) return Math.max(1, Math.round(value / 1024)) + " KB";
@@ -126,6 +130,17 @@
             book.id +
             '" title="分享"><i data-lucide="share-2"></i></button>'
           : "";
+        var hide = state.canManage
+          ? '<button class="bk-card-edit" type="button" data-book-hide="' +
+            book.id +
+            '" title="' +
+            (book.hidden ? "展示" : "隐藏") +
+            '" aria-label="' +
+            (book.hidden ? "展示" : "隐藏") +
+            '"><i data-lucide="' +
+            (book.hidden ? "eye" : "eye-off") +
+            '"></i></button>'
+          : "";
         // 登录后直接下载原文件
         var download = state.authenticated
           ? '<button class="bk-card-edit" type="button" data-book-download="' +
@@ -134,16 +149,20 @@
           : "";
         // 游客只有「举报」这一颗按钮（下载要登录）；右上角的格式标签仍然只给登录账号
         var coverActions =
-          edit + report + share + download
-            ? '<div class="bk-cover-actions">' + edit + report + share + download + "</div>"
+          edit + report + share + hide + download
+            ? '<div class="bk-cover-actions">' + edit + report + share + hide + download + "</div>"
             : "";
         var formatBadge = state.authenticated
           ? '<span class="bk-format">' +
             esc(String(book.format || "").toUpperCase()) +
             "</span>"
           : "";
+        var hiddenBadge =
+          state.canManage && book.hidden
+            ? '<span class="dl-hidden-badge bk-hidden-badge">已隐藏</span>'
+            : "";
         return (
-          '<article class="bk-card" data-focus-id="' +
+          '<article class="bk-card' + (state.canManage && book.hidden ? " is-hidden" : "") + '" data-focus-id="' +
           book.id +
           '" data-book-download-card="' +
           book.id +
@@ -157,6 +176,7 @@
               esc(book.title) +
               "</span></span>") +
           formatBadge +
+          hiddenBadge +
           coverActions +
           "</div>" +
           '<div class="bk-card-title">' +
@@ -195,7 +215,7 @@
     return api("/api/auth/status")
       .then(function (status) {
         state.authenticated = Boolean(status.authenticated);
-        state.canManage = Boolean(status.owner);
+        state.canManage = Boolean(status.owner || status.admin);
         $("bookUploadBtn").hidden = !state.canManage;
       })
       .catch(function () {
@@ -453,10 +473,37 @@
       });
   }
 
+  function toggleHiddenBook(id) {
+    var book = state.books.filter(function (row) {
+      return row.id === Number(id);
+    })[0];
+    if (!book) return;
+    var hidden = !book.hidden;
+    api("/api/books/" + book.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: hidden }),
+    })
+      .then(function () {
+        toast(hidden ? "已隐藏" : "已展示");
+        notifySidebarRefresh();
+        return loadBooks();
+      })
+      .catch(function (err) {
+        toast(err.message);
+      });
+  }
+
   // ---------- 事件 ----------
 
   $("bookGrid").addEventListener("click", function (event) {
     if (event.target.closest("[data-report-type]")) return;
+    var hide = event.target.closest("[data-book-hide]");
+    if (hide) {
+      event.stopPropagation();
+      toggleHiddenBook(hide.getAttribute("data-book-hide"));
+      return;
+    }
     var share = event.target.closest("[data-book-share]");
     if (share) {
       event.stopPropagation();
