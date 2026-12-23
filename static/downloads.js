@@ -49,6 +49,7 @@
   var tabDrag = null;
   var suppressTabClickUntil = 0;
   var toastTimer = null;
+  var ACTIVE_TAB_KEY = "errorDownloadsTab";
 
   function $(id) {
     return document.getElementById(id);
@@ -282,6 +283,20 @@
     } catch (err) {}
   }
 
+  function rememberedTab() {
+    try {
+      return normalizeTab(localStorage.getItem(ACTIVE_TAB_KEY) || "");
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function rememberTab(key) {
+    try {
+      localStorage.setItem(ACTIVE_TAB_KEY, key);
+    } catch (err) {}
+  }
+
   /*
    * 侧栏「更新日志」点在推荐页内部的那几类（歌曲 / 书籍 / 网页 / 站内）：
    * 原地切标签，并把要定位的那条用 postMessage 送进对应子页 —— 不重载 iframe，
@@ -301,6 +316,7 @@
 
   function activate(key, options) {
     if (TAB_KEYS.indexOf(key) < 0) key = TAB_KEYS[0];
+    rememberTab(key);
     if (activeKey === key && (!options || !options.force)) {
       if (!options || !options.keepUrl) updateUrl(key);
       return;
@@ -605,7 +621,10 @@
       wanted = "";
     }
     // 先无条件点亮一次，保证首屏按钮 / 面板状态正确，再按 URL 参数切换
-    activate(wanted || TAB_KEYS[0], { keepUrl: !wanted, force: true });
+    activate(wanted || rememberedTab() || TAB_KEYS[0], {
+      keepUrl: !wanted,
+      force: true,
+    });
     syncFrameMetrics();
     window.setTimeout(syncFrameActive, 0);
     window.setTimeout(syncFrameActive, 600);

@@ -344,6 +344,15 @@ class DownloadFrontendMarkupTests(unittest.TestCase):
         self.assertIn(".dl-tab.is-dragging", css)
         self.assertIn(".dl-tabs.is-sortable .dl-tab", css)
 
+    def test_download_tabs_remember_last_active_subpage(self):
+        script = (app.STATIC_DIR / "downloads.js").read_text(encoding="utf-8")
+        self.assertIn('var ACTIVE_TAB_KEY = "errorDownloadsTab";', script)
+        self.assertIn("function rememberedTab", script)
+        self.assertIn("function rememberTab", script)
+        self.assertIn("localStorage.getItem(ACTIVE_TAB_KEY)", script)
+        self.assertIn("localStorage.setItem(ACTIVE_TAB_KEY, key)", script)
+        self.assertIn("wanted || rememberedTab() || TAB_KEYS[0]", script)
+
 
 if __name__ == "__main__":
     unittest.main()
