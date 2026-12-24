@@ -177,10 +177,7 @@ html.ls-html ::-webkit-scrollbar-thumb {
   background: rgba(0, 0, 0, 0);
   -webkit-backdrop-filter: blur(0) saturate(1);
   backdrop-filter: blur(0) saturate(1);
-  transition:
-    background 0.2s var(--ls-ease),
-    -webkit-backdrop-filter 0.22s var(--ls-ease),
-    backdrop-filter 0.22s var(--ls-ease);
+  transition: background 0.14s linear;
 }
 
 body.is-searching .ls-blur,
@@ -240,10 +237,9 @@ body.is-panel-open .ls-stage {
   -webkit-backdrop-filter: blur(30px) saturate(1.75);
   backdrop-filter: blur(30px) saturate(1.75);
   transition:
-    background 0.25s var(--ls-ease),
-    box-shadow 0.25s var(--ls-ease),
-    border-color 0.25s var(--ls-ease),
-    transform 0.36s var(--ls-spring);
+    background 0.14s var(--ls-ease),
+    box-shadow 0.14s var(--ls-ease),
+    border-color 0.14s var(--ls-ease);
 }
 
 .ls-search:hover {
@@ -257,12 +253,12 @@ body.is-panel-open .ls-stage {
     0 10px 40px rgba(0, 0, 0, 0.32),
     0 0 0 1px rgba(255, 255, 255, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  transform: scale(1.012);
 }
 
 /* 焦点流光：LeiBox 流光描边的简化版，只在聚焦时沿胶囊边缘游走 */
 .ls-search::before {
   content: "";
+  display: none;
   position: absolute;
   inset: -1px;
   z-index: 0;
@@ -416,16 +412,11 @@ body.is-searching .ls-input::placeholder {
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
   opacity: 0;
-  transform: translateY(-6px) scale(0.985);
-  transform-origin: top center;
-  transition:
-    opacity 0.18s var(--ls-ease),
-    transform 0.26s var(--ls-spring);
+  transition: opacity 0.09s linear;
 }
 
 .ls-menu.is-open {
   opacity: 1;
-  transform: none;
 }
 
 .ls-engine-option {
@@ -2514,25 +2505,18 @@ html[data-theme="light"] .ls-panel .ls-credit a:hover {
   width: min(840px, calc(100vw - 40px));
   margin-top: 10px;
   opacity: 0;
-  transform: translateY(8px) scale(0.985);
-  transition:
-    opacity 0.14s var(--ls-ease),
-    transform 0.2s var(--ls-spring);
-  will-change: opacity, transform;
+  transition: opacity 0.08s linear;
+  will-change: opacity;
 }
 
 .ls-shortcut-board.is-open {
   opacity: 1;
-  transform: none;
 }
 
 .ls-shortcut-board.is-closing {
   opacity: 0;
   pointer-events: none;
-  transform: translateY(-6px) scale(0.985);
-  transition:
-    opacity 0.12s var(--ls-ease),
-    transform 0.16s var(--ls-ease);
+  transition: opacity 0.08s linear;
 }
 
 body.is-shortcuts-open .ls-search,

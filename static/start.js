@@ -703,8 +703,9 @@
       clearTimeout(state[timerName]);
       state[timerName] = null;
     }
+    var wasHidden = menu.hidden;
     menu.hidden = false;
-    void menu.offsetHeight;
+    if (wasHidden) void menu.offsetHeight;
     menu.classList.add("is-open");
   }
 
@@ -714,7 +715,7 @@
     state[timerName] = window.setTimeout(function () {
       menu.hidden = true;
       state[timerName] = null;
-    }, 180);
+    }, 110);
   }
 
   function openEngineMenu(focusOption) {
@@ -861,7 +862,6 @@
       return;
     }
     state.suggestions = [];
-    hideHistory();
     requestSuggestions(value, false);
   });
 
@@ -1885,7 +1885,7 @@
       if (isShortcutBoardOpen()) return;
       shortcutBoard.hidden = true;
       shortcutBoard.classList.remove("is-closing");
-    }, 165);
+    }, 100);
   }
 
   function toggleShortcutBoard() {
