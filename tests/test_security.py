@@ -4780,10 +4780,12 @@ class StartPageTests(unittest.TestCase):
         self.assertIn('id="spEngineMenu"', page)
         self.assertIn('id="spGrid"', page)
         self.assertIn('id="spLinkForm"', page)
-        self.assertIn('id="spTheme"', page)
         self.assertIn('id="spWallpaper"', page)
         self.assertIn('id="spPanel"', page)
-        self.assertIn('id="spWallpaperNext"', page)
+        self.assertIn('id="spShortcutGrid"', page)
+        self.assertIn('id="spWallpaperPanel"', page)
+        self.assertIn('id="spWallpaperGrid"', page)
+        self.assertIn('id="spWallpaperFile"', page)
 
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
         for marker in (
@@ -4797,8 +4799,9 @@ class StartPageTests(unittest.TestCase):
             self.assertIn(marker, script)
         # 快捷入口地址只允许 http(s) / 站内绝对路径，防止 localStorage 被改成 javascript:
         self.assertIn("normalizeLink", script)
-        self.assertIn("errorStartLinksV1", script)
-        self.assertIn("errorSiteTheme", script)
+        self.assertIn("errorStartShortcutsV2", script)
+        self.assertIn("errorStartTheme", script)
+        self.assertNotIn("errorSiteTheme", script)
         # 从搜索结果返回起始页时：清空输入框，并确保搜索词进入历史记录
         self.assertIn('window.addEventListener("pageshow"', script)
         self.assertIn("function resetSearchAfterReturn", script)
@@ -4845,6 +4848,48 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("--ls-glass: rgba(255, 255, 255, 0.42)", css)
         self.assertIn('html[data-theme="light"] .ls-time', css)
 
+    def test_start_page_shortcuts_wallpaper_and_independent_theme(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        for identifier in (
+            'id="spShortcutGrid"',
+            'id="spWallpaperPanel"',
+            'id="spWallpaperClose"',
+            'id="spWallpaperGrid"',
+            'id="spWallpaperCustom"',
+            'id="spWallpaperFile"',
+            'accept="image/*"',
+        ):
+            self.assertIn(identifier, page)
+        self.assertNotIn('id="spWallpaperNext"', page)
+        self.assertNotIn('id="spTheme"', page)
+        self.assertIn("errorStartTheme", page)
+        self.assertNotIn("errorSiteTheme", page)
+        for name in (
+            "Error酱",
+            "GitHub",
+            "深色主题",
+            "浅色主题",
+            "云音乐",
+            "壁纸",
+            "Bilibili",
+        ):
+            self.assertIn(name, script)
+        self.assertIn("https://github.com/IslaGiftia/ErrorJ", script)
+        self.assertIn("https://www.bilibili.com/", script)
+        self.assertIn("BUILTIN_SHORTCUTS", script)
+        self.assertIn("FileReader", script)
+        self.assertIn("canvas.toDataURL", script)
+        self.assertIn("contextmenu", script)
+        self.assertIn("SHORTCUT_LONG_PRESS_MS", script)
+        self.assertIn(".ls-shortcut-grid", css)
+        self.assertIn(".ls-shortcut-entry.is-dragging", css)
+        self.assertIn(".ls-wallpaper-grid", css)
+        self.assertIn(".ls-wallpaper-tile.is-active", css)
+        self.assertNotIn("AI 作图", page + script)
+        self.assertNotIn("AI作图", page + script)
+
     def test_start_page_permission_gate(self):
         page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
         self.assertIn('id="spToast"', page)
@@ -4858,6 +4903,24 @@ class StartPageTests(unittest.TestCase):
         # 起始页本身以及它读取的登录状态接口都必须公开
         self.assertIn("/start", app.ALWAYS_PUBLIC_PAGES)
         self.assertIn("/api/auth/status", app.ALWAYS_PUBLIC_APIS)
+
+    def test_start_page_light_theme_and_footer_clearance(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        # 浅色主题不再用大面积白色蒙层盖住壁纸
+        self.assertNotIn("--ls-scrim-1: rgba(255, 255, 255, 0.46);", css)
+        self.assertNotIn("--ls-scrim-2: rgba(255, 255, 255, 0.2);", css)
+        self.assertNotIn("--ls-scrim-3: rgba(255, 255, 255, 0.58);", css)
+        self.assertIn("--ls-scrim-1: rgba(15, 23, 42, 0.16);", css)
+        self.assertNotIn("filter: brightness(1.04) saturate(0.94);", css)
+        light_time = css[css.index('html[data-theme="light"] .ls-time') :]
+        light_time = light_time[: light_time.index("}")]
+        self.assertIn("color: #fff", light_time)
+        # 去掉悬停图标时扫过的白色光柱
+        self.assertNotIn(".ls-tile::after", css)
+        self.assertNotIn("ls-sheen", css)
+        # Dock 底部预留备案条和间距，避免 Chrome 字体高度下与 footer 重合
+        self.assertIn("bottom: clamp(40px, calc(4.4vh + 12px), 60px);", css)
+        self.assertIn("bottom: 64px;", css)
 
     def test_start_wallpaper_endpoint_and_parser(self):
         self.assertIn("/api/start/wallpaper", app.ALWAYS_PUBLIC_APIS)

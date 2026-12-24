@@ -1,19 +1,21 @@
 /*
- * 起始页：时钟、六引擎搜索、最近搜索、每日一句、玻璃 Dock 和「所有捷径」面板。
- * 版式对齐青柠起始页；玻璃层次、悬停高光、焦点流光和主题切换光带参考 LeiBox。
- * 数据仍只保存在浏览器 localStorage；壁纸 URL 由 /api/start/wallpaper 从 Bing 每日图取回。
+ * 起始页：时钟、六引擎搜索、最近搜索、每日一句、玻璃 Dock、捷径卡片与壁纸偏好。
+ * 版式对齐青柠起始页；数据仍只保存在浏览器 localStorage。
+ * 内置壁纸 URL 由 /api/start/wallpaper 从 Bing 每日图取回，本地壁纸保存在当前浏览器。
  */
 (function () {
   "use strict";
 
   var ENGINE_KEY = "errorStartEngine";
-  var LINKS_KEY = "errorStartLinksV1";
+  var SHORTCUTS_KEY = "errorStartShortcutsV2";
   var HISTORY_KEY = "errorStartHistoryV1";
-  var THEME_KEY = "errorSiteTheme";
+  var THEME_KEY = "errorStartTheme";
   var WALLPAPER_KEY = "errorStartWallpaper";
+  var CUSTOM_WALLPAPER_KEY = "errorStartCustomWallpaper";
   var HISTORY_LIMIT = 8;
-  var LINK_LIMIT = 60;
-  var DOCK_LIMIT = 9;
+  var CUSTOM_LIMIT = 16;
+  var DOCK_LIMIT = 24;
+  var SHORTCUT_LONG_PRESS_MS = 420;
   var FALLBACK_ICON = "🔗";
 
   var ENGINES = [
@@ -25,16 +27,62 @@
     { id: "so", name: "360 搜索", mark: "3", url: "https://www.so.com/s?q=" }
   ];
 
-  var DEFAULT_LINKS = [
-    { name: "仓库", url: "/inventory", icon: "📦" },
-    { name: "书签", url: "/bookmarks", icon: "🔖" },
-    { name: "笔记", url: "/notes", icon: "📝" },
-    { name: "工作台", url: "/workbench", icon: "🧰" },
-    { name: "留言", url: "/messages", icon: "💬" },
-    { name: "动态", url: "/moments", icon: "🕒" },
-    { name: "下载", url: "/downloads", icon: "⬇️" },
-    { name: "文档", url: "/docs/standards/", icon: "📚" },
-    { name: "GitHub", url: "https://github.com/IslaGiftia/ErrorJ", icon: "🐙" }
+  var BUILTIN_SHORTCUTS = [
+    {
+      id: "errorjiang",
+      custom: false,
+      action: "link",
+      name: "Error酱",
+      url: "/",
+      icon: "🏠",
+      image: "/static/site/error-chan-favicon.png"
+    },
+    {
+      id: "github",
+      custom: false,
+      action: "link",
+      name: "GitHub",
+      url: "https://github.com/IslaGiftia/ErrorJ",
+      icon: "🐙"
+    },
+    {
+      id: "theme-dark",
+      custom: false,
+      action: "theme",
+      value: "dark",
+      name: "深色主题",
+      icon: "🌙"
+    },
+    {
+      id: "theme-light",
+      custom: false,
+      action: "theme",
+      value: "light",
+      name: "浅色主题",
+      icon: "☀️"
+    },
+    {
+      id: "cloudmusic",
+      custom: false,
+      action: "placeholder",
+      name: "云音乐",
+      icon: "🎵"
+    },
+    {
+      id: "wallpaper",
+      custom: false,
+      action: "wallpaper",
+      name: "壁纸",
+      icon: "🖼️"
+    },
+    {
+      id: "bilibili",
+      custom: false,
+      action: "link",
+      name: "Bilibili",
+      url: "https://www.bilibili.com/",
+      icon: "📺"
+    }
   ];
 
   var QUOTES = [
@@ -108,25 +156,27 @@
   var panel = document.getElementById("spPanel");
   var overlay = document.getElementById("spPanelBackdrop");
   var panelClose = document.getElementById("spPanelClose");
-  var linkList = document.getElementById("spLinkList");
-  var editBtn = document.getElementById("spEdit");
-  var resetBtn = document.getElementById("spReset");
+  var shortcutGrid = document.getElementById("spShortcutGrid");
   var form = document.getElementById("spLinkForm");
   var iconInput = document.getElementById("spLinkIcon");
   var nameInput = document.getElementById("spLinkName");
   var urlInput = document.getElementById("spLinkUrl");
   var errorEl = document.getElementById("spLinkError");
   var cancelBtn = document.getElementById("spLinkCancel");
-  var themeGroup = document.getElementById("spTheme");
+  var wallpaperPanel = document.getElementById("spWallpaperPanel");
+  var wallpaperClose = document.getElementById("spWallpaperClose");
+  var wallpaperGrid = document.getElementById("spWallpaperGrid");
+  var wallpaperCustom = document.getElementById("spWallpaperCustom");
+  var wallpaperFile = document.getElementById("spWallpaperFile");
   var sweep = document.getElementById("spSweep");
   var wallpaper = document.getElementById("spWallpaper");
-  var wallpaperNext = document.getElementById("spWallpaperNext");
   var wallpaperCredit = document.getElementById("spWallpaperCredit");
   var footer = document.getElementById("spFooter");
   var footerClose = document.getElementById("spFooterClose");
   var footerRestore = document.getElementById("spFooterRestore");
   var toast = document.getElementById("spToast");
   var allShortcutsBtn = null;
+  var activePanel = null;
   var keyboardMode = false;
   var skipHistoryOnFocus = false;
 
@@ -145,12 +195,14 @@
 
   var state = {
     engine: "bing",
-    links: [],
+    shortcuts: [],
+    customShortcuts: [],
+    shortcutOrder: [],
     history: [],
-    editing: false,
-    editIndex: -1,
     wallpapers: [],
     wallpaperIndex: 0,
+    wallpaperMode: "builtin",
+    customWallpaper: "",
     quoteIndex: 0,
     menuTimer: null,
     historyTimer: null,
@@ -221,14 +273,40 @@
     return { name: name, url: url, icon: icon };
   }
 
-  function sanitizeLinks(list) {
-    if (!Array.isArray(list)) return null;
-    var links = [];
-    list.slice(0, LINK_LIMIT).forEach(function (item) {
-      var link = sanitizeLink(item);
-      if (link) links.push(link);
+  function sanitizeCustomShortcut(item) {
+    var link = sanitizeLink(item);
+    if (!link || !item) return null;
+    var id = String(item.id || "").trim();
+    if (!/^custom-[a-z0-9-]{1,48}$/.test(id)) return null;
+    return {
+      id: id,
+      custom: true,
+      action: "link",
+      name: link.name,
+      url: link.url,
+      icon: link.icon
+    };
+  }
+
+  function sanitizeCustomShortcuts(list) {
+    if (!Array.isArray(list)) return [];
+    var shortcuts = [];
+    var seen = {};
+    list.slice(0, CUSTOM_LIMIT).forEach(function (item) {
+      var shortcut = sanitizeCustomShortcut(item);
+      if (!shortcut || seen[shortcut.id]) return;
+      seen[shortcut.id] = true;
+      shortcuts.push(shortcut);
     });
-    return links;
+    return shortcuts;
+  }
+
+  function copyShortcut(item) {
+    var copy = {};
+    for (var key in item) {
+      if (Object.prototype.hasOwnProperty.call(item, key)) copy[key] = item[key];
+    }
+    return copy;
   }
 
   function sanitizeHistory(list) {
@@ -268,10 +346,8 @@
     return ENGINES[0];
   }
 
-  function cloneLinks(list) {
-    return list.map(function (item) {
-      return { name: item.name, url: item.url, icon: item.icon };
-    });
+  function cloneBuiltinShortcuts() {
+    return BUILTIN_SHORTCUTS.map(copyShortcut);
   }
 
   /* ---------- 时钟 ---------- */
@@ -317,16 +393,23 @@
     if (themeMeta) {
       themeMeta.setAttribute("content", dark ? "#121212" : "#eef1f5");
     }
+    syncThemeShortcuts();
+    if (animate) runSweep();
+  }
+
+  function syncThemeShortcuts() {
+    var current =
+      document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "light";
     Array.prototype.forEach.call(
-      themeGroup.querySelectorAll("[data-theme-pref]"),
-      function (button) {
-        button.setAttribute(
-          "aria-pressed",
-          button.getAttribute("data-theme-pref") === pref ? "true" : "false"
-        );
+      document.querySelectorAll("[data-shortcut-theme]"),
+      function (node) {
+        var active = node.getAttribute("data-shortcut-theme") === current;
+        node.classList.toggle("is-current", active);
+        node.setAttribute("aria-pressed", active ? "true" : "false");
       }
     );
-    if (animate) runSweep();
   }
 
   function runSweep() {
@@ -335,12 +418,6 @@
     void sweep.offsetWidth;
     sweep.classList.add("is-running");
   }
-
-  themeGroup.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-theme-pref]");
-    if (!button) return;
-    applyTheme(button.getAttribute("data-theme-pref"), true);
-  });
 
   sweep.addEventListener("animationend", function () {
     sweep.classList.remove("is-running");
@@ -462,7 +539,7 @@
   function guardPageLink(event) {
     var link = event.target.closest ? event.target.closest("a[href]") : null;
     if (!link) return;
-    if (!link.closest("#spDock") && !link.closest("#spLinkList")) return;
+    if (!link.closest("#spDock") && !link.closest("#spShortcutGrid")) return;
     var path = linkPath(link.href);
     if (path === null) return;
     var rule = pageRuleFor(path);
@@ -605,7 +682,7 @@
       if (
         document.activeElement !== input &&
         historyMenu.hidden &&
-        !panel.classList.contains("is-open")
+        !isAnyPanelOpen()
       ) {
         setSearching(false);
       }
@@ -722,7 +799,7 @@
       var active = document.activeElement;
       if (searchForm.contains(active)) return;
       if (active && active.closest && active.closest(".ls-quote-next")) return;
-      if (panel.classList.contains("is-open")) return;
+      if (isAnyPanelOpen()) return;
       setSearching(false);
     }, 120);
   });
@@ -754,7 +831,7 @@
   document.addEventListener(
     "pointerdown",
     function (event) {
-      if (panel.classList.contains("is-open")) return;
+      if (isAnyPanelOpen()) return;
       if (searchForm.contains(event.target)) return;
       if (event.target.closest(".ls-quote-next")) return;
       if (document.activeElement === input) input.blur();
@@ -770,7 +847,7 @@
       closeEngineMenu(false);
       hideHistory();
       if (
-        !panel.classList.contains("is-open") &&
+        !isAnyPanelOpen() &&
         !event.target.closest(".ls-quote-next")
       ) {
         setSearching(false);
@@ -893,17 +970,35 @@
 
   /* ---------- 壁纸 ---------- */
 
+  function activeWallpaperItem() {
+    if (state.wallpaperMode === "custom" && state.customWallpaper) {
+      return {
+        url: state.customWallpaper,
+        credit: "壁纸：本地图片（仅保存在当前浏览器）",
+        title: "本地图片",
+        custom: true
+      };
+    }
+    if (!state.wallpapers.length) return null;
+    var index = state.wallpaperIndex;
+    if (!(index >= 0 && index < state.wallpapers.length)) index = 0;
+    var item = state.wallpapers[index];
+    return {
+      url: item.url,
+      credit: item.copyright ? "壁纸：" + item.copyright : "壁纸：Bing 每日一图",
+      title: item.title || "Bing 每日一图",
+      custom: false
+    };
+  }
+
   function applyWallpaper(fade) {
-    if (!state.wallpapers.length) {
+    var item = activeWallpaperItem();
+    if (!item) {
       wallpaperCredit.textContent = "背景：渐变（Bing 壁纸暂不可用）";
-      wallpaperNext.hidden = true;
+      wallpaper.classList.remove("is-ready");
       return;
     }
-    var item = state.wallpapers[state.wallpaperIndex];
-    wallpaperNext.hidden = state.wallpapers.length < 2;
-    wallpaperCredit.textContent = item.copyright
-      ? "壁纸：" + item.copyright
-      : "壁纸：Bing 每日一图";
+    wallpaperCredit.textContent = item.credit;
     wallpaper.classList.remove("is-ready");
     var setSource = function () {
       wallpaper.onload = function () {
@@ -911,7 +1006,19 @@
       };
       wallpaper.onerror = function () {
         wallpaper.classList.remove("is-ready");
-        wallpaperCredit.textContent = "壁纸加载失败，已使用渐变背景";
+        if (item.custom) {
+          state.customWallpaper = "";
+          state.wallpaperMode = "builtin";
+          writeText(WALLPAPER_KEY, "0");
+          try {
+            localStorage.removeItem(CUSTOM_WALLPAPER_KEY);
+          } catch (err) {}
+          applyWallpaper(false);
+          renderWallpaperPanel();
+          showToast("本地壁纸加载失败，已切回内置壁纸。");
+        } else {
+          wallpaperCredit.textContent = "壁纸加载失败，已使用渐变背景";
+        }
       };
       wallpaper.src = item.url;
     };
@@ -919,7 +1026,27 @@
     else setSource();
   }
 
+  function selectWallpaperMode() {
+    var raw = readText(WALLPAPER_KEY).trim();
+    if (raw === "custom" && state.customWallpaper) {
+      state.wallpaperMode = "custom";
+      state.wallpaperIndex = 0;
+      return;
+    }
+    state.wallpaperMode = "builtin";
+    var stored = parseInt(raw, 10);
+    state.wallpaperIndex =
+      Number.isFinite(stored) &&
+      stored >= 0 &&
+      stored < state.wallpapers.length
+        ? stored
+        : 0;
+  }
+
   function loadWallpapers() {
+    state.customWallpaper = readText(CUSTOM_WALLPAPER_KEY);
+    selectWallpaperMode();
+    if (state.wallpaperMode === "custom") applyWallpaper(false);
     fetch("/api/start/wallpaper", {
       headers: { Accept: "application/json" },
       cache: "no-store"
@@ -933,32 +1060,337 @@
         state.wallpapers = items.filter(function (item) {
           return item && typeof item.url === "string" && item.url.indexOf("https://") === 0;
         });
-        if (!state.wallpapers.length) {
-          wallpaperCredit.textContent = "背景：渐变（Bing 壁纸暂不可用）";
-          return;
-        }
-        var stored = parseInt(readText(WALLPAPER_KEY), 10);
-        state.wallpaperIndex =
-          Number.isFinite(stored) &&
-          stored >= 0 &&
-          stored < state.wallpapers.length
-            ? stored
-            : 0;
+        selectWallpaperMode();
         applyWallpaper(false);
+        if (activePanel === wallpaperPanel) renderWallpaperPanel();
       })
       .catch(function () {
-        wallpaperCredit.textContent = "背景：渐变（Bing 壁纸暂不可用）";
+        if (state.wallpaperMode === "custom" && state.customWallpaper) {
+          applyWallpaper(false);
+        } else {
+          wallpaperCredit.textContent = "背景：渐变（Bing 壁纸暂不可用）";
+        }
+        if (activePanel === wallpaperPanel) renderWallpaperPanel();
       });
   }
 
-  wallpaperNext.addEventListener("click", function () {
-    if (state.wallpapers.length < 2) return;
-    state.wallpaperIndex = (state.wallpaperIndex + 1) % state.wallpapers.length;
-    writeText(WALLPAPER_KEY, String(state.wallpaperIndex));
+  function chooseBuiltinWallpaper(index) {
+    if (!Number.isFinite(index) || index < 0 || index >= state.wallpapers.length) return;
+    state.wallpaperMode = "builtin";
+    state.wallpaperIndex = index;
+    writeText(WALLPAPER_KEY, String(index));
     applyWallpaper(true);
+    renderWallpaperPanel();
+  }
+
+  function chooseCustomWallpaper() {
+    if (!state.customWallpaper) return;
+    state.wallpaperMode = "custom";
+    writeText(WALLPAPER_KEY, "custom");
+    applyWallpaper(true);
+    renderWallpaperPanel();
+  }
+
+  function readWallpaperFile(file) {
+    if (!file || !/^image\//.test(String(file.type || ""))) {
+      showToast("请选择图片文件。");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onerror = function () {
+      showToast("图片读取失败，请重试。");
+    };
+    reader.onload = function () {
+      var image = new Image();
+      image.onload = function () {
+        if (!image.naturalWidth || !image.naturalHeight) {
+          showToast("这张图片无法读取，请换一张试试。");
+          return;
+        }
+        var maxWidth = 1920;
+        var maxHeight = 1200;
+        var scale = Math.min(
+          1,
+          maxWidth / image.naturalWidth,
+          maxHeight / image.naturalHeight
+        );
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        var context = canvas.getContext("2d");
+        if (!context) {
+          showToast("当前浏览器无法处理这张图片，请换一张试试。");
+          return;
+        }
+        context.fillStyle = "#111";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        var dataUrl;
+        try {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+        } catch (err) {
+          showToast("这张图片无法保存，请换一张试试。");
+          return;
+        }
+        try {
+          localStorage.setItem(CUSTOM_WALLPAPER_KEY, dataUrl);
+        } catch (err) {
+          showToast("图片太大，浏览器无法保存为壁纸，请选择较小的图片。");
+          return;
+        }
+        state.customWallpaper = dataUrl;
+        state.wallpaperMode = "custom";
+        state.wallpaperIndex = 0;
+        writeText(WALLPAPER_KEY, "custom");
+        applyWallpaper(true);
+        renderWallpaperPanel();
+        showToast("已设为壁纸");
+      };
+      image.onerror = function () {
+        showToast("这张图片无法读取，请换一张试试。");
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function wallpaperCheckNode() {
+    var check = document.createElement("span");
+    check.className = "ls-wallpaper-pick-check";
+    check.setAttribute("aria-hidden", "true");
+    check.textContent = "✓";
+    return check;
+  }
+
+  function renderWallpaperPanel() {
+    if (!wallpaperGrid || !wallpaperCustom) return;
+    wallpaperCustom.textContent = "";
+
+    var row = document.createElement("div");
+    row.className = "ls-wallpaper-custom-row";
+    var tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "ls-wallpaper-custom-tile";
+    var copy = document.createElement("div");
+    copy.className = "ls-wallpaper-custom-copy";
+    var lead = document.createElement("p");
+    lead.className = "ls-wallpaper-lead";
+    lead.textContent = "将喜爱的图片设为壁纸";
+    var note = document.createElement("p");
+    note.className = "ls-wallpaper-note";
+    note.textContent =
+      "支持 JPG、PNG、WebP；图片仅保存在当前浏览器，不会上传到服务器。";
+    var actions = document.createElement("div");
+    actions.className = "ls-wallpaper-custom-actions";
+    var upload = document.createElement("button");
+    upload.type = "button";
+    upload.className = "ls-btn";
+    upload.setAttribute("data-wallpaper-upload", "1");
+
+    if (state.customWallpaper) {
+      var customActive = state.wallpaperMode === "custom";
+      tile.setAttribute("data-wallpaper-custom", "1");
+      tile.setAttribute("aria-label", "使用本地壁纸");
+      tile.setAttribute("aria-pressed", customActive ? "true" : "false");
+      if (customActive) tile.classList.add("is-active");
+      var customImage = document.createElement("img");
+      customImage.src = state.customWallpaper;
+      customImage.alt = "";
+      tile.append(customImage);
+      if (customActive) tile.append(wallpaperCheckNode());
+      upload.textContent = "更换本地图片";
+    } else {
+      tile.setAttribute("data-wallpaper-upload", "1");
+      tile.setAttribute("aria-label", "上传本地图片作为壁纸");
+      var plus = document.createElement("span");
+      plus.className = "ls-wallpaper-upload-plus";
+      plus.setAttribute("aria-hidden", "true");
+      plus.textContent = "＋";
+      var pick = document.createElement("span");
+      pick.className = "ls-wallpaper-upload-label";
+      pick.textContent = "选择图片";
+      tile.append(plus, pick);
+      upload.textContent = "上传本地图片";
+    }
+
+    actions.append(upload);
+    copy.append(lead, note, actions);
+    row.append(tile, copy);
+    wallpaperCustom.append(row);
+
+    wallpaperGrid.textContent = "";
+    if (!state.wallpapers.length) {
+      var empty = document.createElement("p");
+      empty.className = "ls-wallpaper-empty";
+      empty.textContent = "内置壁纸暂不可用，仍可上传本地图片。";
+      wallpaperGrid.append(empty);
+    } else {
+      state.wallpapers.forEach(function (item, index) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "ls-wallpaper-tile";
+        button.setAttribute("data-wallpaper-index", String(index));
+        var active = state.wallpaperMode === "builtin" && state.wallpaperIndex === index;
+        if (active) button.classList.add("is-active");
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.setAttribute("aria-label", "使用壁纸：" + (item.title || "Bing 每日一图"));
+        if (item.copyright) button.title = item.copyright;
+        var thumb = document.createElement("img");
+        thumb.src = item.url;
+        thumb.alt = "";
+        thumb.loading = "lazy";
+        thumb.referrerPolicy = "no-referrer";
+        button.append(thumb);
+        if (active) button.append(wallpaperCheckNode());
+        wallpaperGrid.append(button);
+      });
+    }
+    var current = activeWallpaperItem();
+    wallpaperCredit.textContent = current
+      ? current.credit
+      : "背景：渐变（内置壁纸暂不可用）";
+  }
+
+  wallpaperCustom.addEventListener("click", function (event) {
+    if (event.target.closest("[data-wallpaper-upload]")) {
+      wallpaperFile.click();
+      return;
+    }
+    if (event.target.closest("[data-wallpaper-custom]")) {
+      chooseCustomWallpaper();
+    }
   });
 
-  /* ---------- Dock ---------- */
+  wallpaperGrid.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-wallpaper-index]");
+    if (!button) return;
+    chooseBuiltinWallpaper(parseInt(button.getAttribute("data-wallpaper-index"), 10));
+  });
+
+  wallpaperFile.addEventListener("change", function () {
+    var file = wallpaperFile.files && wallpaperFile.files[0];
+    wallpaperFile.value = "";
+    readWallpaperFile(file);
+  });
+
+  /* ---------- Dock 与捷径 ---------- */
+
+  function renderShortcutIcon(shortcut, className) {
+    var icon = document.createElement("span");
+    icon.className = className;
+    icon.setAttribute("aria-hidden", "true");
+    if (shortcut.image) {
+      var image = document.createElement("img");
+      image.src = shortcut.image;
+      image.alt = "";
+      image.draggable = false;
+      icon.append(image);
+    } else {
+      icon.textContent = shortcut.icon || FALLBACK_ICON;
+    }
+    return icon;
+  }
+
+  function shortcutControl(shortcut, compact) {
+    var node = document.createElement(shortcut.action === "link" ? "a" : "button");
+    node.className = compact ? "ls-tile" : "ls-shortcut-card";
+    node.setAttribute("data-shortcut-id", shortcut.id);
+    node.setAttribute("data-label", shortcut.name);
+    node.setAttribute("aria-label", shortcut.name);
+    node.title = shortcut.name;
+    if (shortcut.action === "link") {
+      node.href = shortcut.url;
+      node.draggable = false;
+      if (isExternal(shortcut.url)) {
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+      }
+    } else {
+      node.type = "button";
+      if (shortcut.action === "theme") {
+        node.setAttribute("data-shortcut-theme", shortcut.value);
+      }
+    }
+    node.append(
+      renderShortcutIcon(shortcut, compact ? "ls-tile-emoji" : "ls-shortcut-icon")
+    );
+    if (!compact) {
+      var name = document.createElement("span");
+      name.className = "ls-shortcut-name";
+      name.textContent = shortcut.name;
+      node.append(name);
+    }
+    if (shortcut.action !== "link") {
+      node.addEventListener("click", function (event) {
+        event.preventDefault();
+        if (shortcut.action === "theme") {
+          applyTheme(shortcut.value, true);
+        } else if (shortcut.action === "placeholder") {
+          showToast("云音乐页面即将上线。");
+        } else if (shortcut.action === "wallpaper") {
+          openWallpaperPanel();
+        }
+      });
+    }
+    return node;
+  }
+
+  function rebuildShortcuts() {
+    var lookup = {};
+    var seen = {};
+    BUILTIN_SHORTCUTS.forEach(function (item) {
+      lookup[item.id] = item;
+    });
+    state.customShortcuts.forEach(function (item) {
+      lookup[item.id] = item;
+    });
+    var ordered = [];
+    state.shortcutOrder.forEach(function (id) {
+      var item = lookup[id];
+      if (!item || seen[id]) return;
+      seen[id] = true;
+      ordered.push(item);
+    });
+    BUILTIN_SHORTCUTS.forEach(function (item) {
+      if (!seen[item.id]) {
+        seen[item.id] = true;
+        ordered.push(item);
+      }
+    });
+    state.customShortcuts.forEach(function (item) {
+      if (!seen[item.id]) {
+        seen[item.id] = true;
+        ordered.push(item);
+      }
+    });
+    state.shortcuts = ordered;
+    state.shortcutOrder = ordered.map(function (item) {
+      return item.id;
+    });
+  }
+
+  function loadShortcutState() {
+    var stored = readJSON(SHORTCUTS_KEY, null);
+    if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+      state.customShortcuts = sanitizeCustomShortcuts(stored.custom);
+      state.shortcutOrder = Array.isArray(stored.order)
+        ? stored.order.filter(function (id) {
+            return typeof id === "string";
+          })
+        : [];
+    } else {
+      state.customShortcuts = [];
+      state.shortcutOrder = [];
+    }
+    rebuildShortcuts();
+  }
+
+  function saveShortcutState() {
+    writeJSON(SHORTCUTS_KEY, {
+      order: state.shortcutOrder,
+      custom: state.customShortcuts
+    });
+  }
 
   function renderDock() {
     grid.textContent = "";
@@ -978,133 +1410,35 @@
     allShortcutsBtn.addEventListener("click", openPanel);
     grid.append(allShortcutsBtn);
 
-    state.links.slice(0, DOCK_LIMIT).forEach(function (link) {
-      var tile = document.createElement("a");
-      tile.className = "ls-tile";
-      tile.href = link.url;
-      tile.setAttribute("data-label", link.name);
-      tile.setAttribute("aria-label", link.name);
-      tile.title = link.name;
-      if (isExternal(link.url)) {
-        tile.target = "_blank";
-        tile.rel = "noopener noreferrer";
-      }
-      var icon = document.createElement("span");
-      icon.className = "ls-tile-emoji";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = link.icon;
-      tile.append(icon);
-      grid.append(tile);
+    state.shortcuts.slice(0, DOCK_LIMIT).forEach(function (shortcut) {
+      grid.append(shortcutControl(shortcut, true));
     });
+    syncThemeShortcuts();
   }
 
-  /* ---------- 所有捷径面板 ---------- */
+  /* ---------- 所有捷径卡片 ---------- */
 
-  var resetTimer = null;
-  var removeTimers = {};
+  var shortcutRemoveTimer = null;
 
-  function renderPanelLinks() {
-    linkList.textContent = "";
-    state.links.forEach(function (link, index) {
-      if (state.editing) {
-        var row = document.createElement("div");
-        row.className = "ls-link-row";
-
-        var icon = document.createElement("span");
-        icon.className = "ls-link-icon";
-        icon.setAttribute("aria-hidden", "true");
-        icon.textContent = link.icon;
-
-        var main = document.createElement("span");
-        main.className = "ls-link-main";
-        var name = document.createElement("span");
-        name.className = "ls-link-name";
-        name.textContent = link.name;
-        var url = document.createElement("span");
-        url.className = "ls-link-url";
-        url.textContent = linkHost(link.url);
-        main.append(name, url);
-
-        var actions = document.createElement("span");
-        actions.className = "ls-link-actions";
-        var edit = document.createElement("button");
-        edit.type = "button";
-        edit.className = "ls-mini-btn";
-        edit.textContent = "改";
-        edit.setAttribute("aria-label", "编辑 " + link.name);
-        edit.addEventListener("click", function () {
-          openForm(index);
-        });
-        var remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "ls-mini-btn";
-        remove.textContent = "删";
-        remove.setAttribute("aria-label", "删除 " + link.name);
-        remove.addEventListener("click", function () {
-          removeLink(index, remove);
-        });
-        actions.append(edit, remove);
-        row.append(icon, main, actions);
-        linkList.append(row);
-      } else {
-        var anchor = document.createElement("a");
-        anchor.className = "ls-link-row";
-        anchor.href = link.url;
-        if (isExternal(link.url)) {
-          anchor.target = "_blank";
-          anchor.rel = "noopener noreferrer";
-        }
-        var anchorIcon = document.createElement("span");
-        anchorIcon.className = "ls-link-icon";
-        anchorIcon.setAttribute("aria-hidden", "true");
-        anchorIcon.textContent = link.icon;
-        var anchorMain = document.createElement("span");
-        anchorMain.className = "ls-link-main";
-        var anchorName = document.createElement("span");
-        anchorName.className = "ls-link-name";
-        anchorName.textContent = link.name;
-        var anchorUrl = document.createElement("span");
-        anchorUrl.className = "ls-link-url";
-        anchorUrl.textContent = linkHost(link.url);
-        anchorMain.append(anchorName, anchorUrl);
-        anchor.append(anchorIcon, anchorMain);
-        linkList.append(anchor);
-      }
-    });
-
-    if (state.editing) {
-      var add = document.createElement("button");
-      add.type = "button";
-      add.className = "ls-link-add";
-      add.innerHTML = "<span aria-hidden=\"true\">＋</span><span>添加快捷方式</span>";
-      add.addEventListener("click", function () {
-        openForm(-1);
-      });
-      linkList.append(add);
+  function openShortcutForm() {
+    if (!form) return;
+    if (state.customShortcuts.length >= CUSTOM_LIMIT) {
+      showToast("最多可添加 " + CUSTOM_LIMIT + " 个自定义网站。");
+      return;
     }
-  }
-
-  function saveLinks() {
-    writeJSON(LINKS_KEY, state.links);
-  }
-
-  function openForm(index) {
-    if (!state.editing) return;
-    state.editIndex = index;
-    var link = index >= 0 ? state.links[index] : null;
-    iconInput.value = link ? link.icon : "";
-    nameInput.value = link ? link.name : "";
-    urlInput.value = link ? link.url : "";
+    iconInput.value = "";
+    nameInput.value = "";
+    urlInput.value = "";
     errorEl.hidden = true;
     errorEl.textContent = "";
     form.hidden = false;
-    panel.querySelector(".ls-panel-body").scrollTop = 0;
+    var body = document.getElementById("spShortcutBody");
+    if (body) body.scrollTop = 0;
     nameInput.focus({ preventScroll: true });
-    nameInput.select();
   }
 
-  function closeForm() {
-    state.editIndex = -1;
+  function closeShortcutForm() {
+    if (!form) return;
     form.hidden = true;
     errorEl.hidden = true;
     errorEl.textContent = "";
@@ -1116,30 +1450,86 @@
     if (field) field.focus({ preventScroll: true });
   }
 
-  function removeLink(index, button) {
+  function requestRemoveCustomShortcut(id, button) {
     if (button.getAttribute("data-confirm") !== "1") {
       button.setAttribute("data-confirm", "1");
       button.textContent = "确认";
       button.classList.add("is-confirm");
-      if (removeTimers[index]) clearTimeout(removeTimers[index]);
-      removeTimers[index] = window.setTimeout(function () {
+      if (shortcutRemoveTimer) clearTimeout(shortcutRemoveTimer);
+      shortcutRemoveTimer = window.setTimeout(function () {
+        shortcutRemoveTimer = null;
+        if (!button.isConnected) return;
         button.removeAttribute("data-confirm");
-        button.textContent = "删";
+        button.textContent = "×";
         button.classList.remove("is-confirm");
-        delete removeTimers[index];
-      }, 3000);
+      }, 2500);
       return;
     }
-    if (removeTimers[index]) {
-      clearTimeout(removeTimers[index]);
-      delete removeTimers[index];
+    if (shortcutRemoveTimer) {
+      clearTimeout(shortcutRemoveTimer);
+      shortcutRemoveTimer = null;
     }
-    state.links.splice(index, 1);
-    saveLinks();
-    if (state.editIndex === index) closeForm();
-    else if (state.editIndex > index) state.editIndex -= 1;
-    renderPanelLinks();
+    removeCustomShortcut(id);
+  }
+
+  function removeCustomShortcut(id) {
+    state.customShortcuts = state.customShortcuts.filter(function (item) {
+      return item.id !== id;
+    });
+    state.shortcutOrder = state.shortcutOrder.filter(function (itemId) {
+      return itemId !== id;
+    });
+    rebuildShortcuts();
+    saveShortcutState();
+    renderShortcutPanel();
     renderDock();
+    showToast("已删除自定义捷径。");
+  }
+
+  function renderShortcutPanel() {
+    if (!shortcutGrid) return;
+    shortcutGrid.textContent = "";
+    state.shortcuts.forEach(function (shortcut) {
+      var entry = document.createElement("div");
+      entry.className = "ls-shortcut-entry";
+      entry.setAttribute("data-shortcut-id", shortcut.id);
+      var control = shortcutControl(shortcut, false);
+      control.removeAttribute("data-shortcut-id");
+      entry.append(control);
+      if (shortcut.custom) {
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "ls-shortcut-delete";
+        remove.textContent = "×";
+        remove.title = "删除 " + shortcut.name;
+        remove.setAttribute("aria-label", "删除 " + shortcut.name);
+        remove.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          requestRemoveCustomShortcut(shortcut.id, remove);
+        });
+        entry.append(remove);
+      }
+      shortcutGrid.append(entry);
+    });
+
+    var add = document.createElement("button");
+    add.type = "button";
+    add.id = "spShortcutAdd";
+    add.className = "ls-shortcut-card ls-shortcut-add";
+    add.setAttribute("aria-label", "添加快捷方式");
+    add.title = "添加快捷方式";
+    var addIcon = document.createElement("span");
+    addIcon.className = "ls-shortcut-icon";
+    addIcon.setAttribute("aria-hidden", "true");
+    addIcon.textContent = "＋";
+    var addName = document.createElement("span");
+    addName.className = "ls-shortcut-name";
+    addName.textContent = "添加网站";
+    add.append(addIcon, addName);
+    add.addEventListener("click", openShortcutForm);
+    shortcutGrid.append(add);
+    syncThemeShortcuts();
   }
 
   form.addEventListener("submit", function (event) {
@@ -1157,76 +1547,199 @@
       );
       return;
     }
-    var icon = iconInput.value.trim().slice(0, 8) || FALLBACK_ICON;
-    var link = { name: name, url: url, icon: icon };
-    if (state.editIndex >= 0 && state.editIndex < state.links.length) {
-      state.links[state.editIndex] = link;
-    } else {
-      state.links.push(link);
+    if (state.customShortcuts.length >= CUSTOM_LIMIT) {
+      showFormError("自定义网站数量已达上限。", nameInput);
+      return;
     }
-    saveLinks();
-    closeForm();
-    renderPanelLinks();
+    var icon = iconInput.value.trim().slice(0, 8) || FALLBACK_ICON;
+    var id =
+      "custom-" +
+      Date.now().toString(36) +
+      "-" +
+      Math.floor(Math.random() * 46656).toString(36);
+    state.customShortcuts.push({
+      id: id,
+      custom: true,
+      action: "link",
+      name: name,
+      url: url,
+      icon: icon
+    });
+    state.shortcutOrder.push(id);
+    rebuildShortcuts();
+    saveShortcutState();
+    closeShortcutForm();
+    renderShortcutPanel();
     renderDock();
+    showToast("已添加快捷方式。");
   });
 
-  cancelBtn.addEventListener("click", function () {
-    closeForm();
-  });
+  cancelBtn.addEventListener("click", closeShortcutForm);
 
   form.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      closeForm();
+      closeShortcutForm();
     }
   });
 
-  function setEditing(editing) {
-    state.editing = editing;
-    editBtn.textContent = editing ? "完成" : "编辑";
-    editBtn.setAttribute("aria-pressed", editing ? "true" : "false");
-    resetBtn.hidden = !editing;
-    if (!editing) {
-      closeForm();
-      clearResetConfirm();
-    }
-    renderPanelLinks();
+  /* ---------- 长按拖动捷径排序 ---------- */
+
+  var shortcutDrag = null;
+  var shortcutSuppressClickUntil = 0;
+
+  function shortcutDragItems(container) {
+    return Array.prototype.slice.call(
+      container.querySelectorAll("[data-shortcut-id]")
+    );
   }
 
-  editBtn.addEventListener("click", function () {
-    setEditing(!state.editing);
-  });
-
-  function clearResetConfirm() {
-    resetBtn.removeAttribute("data-confirm");
-    resetBtn.textContent = "恢复默认";
-    resetBtn.classList.remove("is-confirm");
-    if (resetTimer) {
-      clearTimeout(resetTimer);
-      resetTimer = null;
-    }
+  function beginShortcutDrag(drag) {
+    if (!drag || shortcutDrag !== drag) return;
+    drag.timer = null;
+    drag.active = true;
+    drag.item.classList.add("is-dragging");
+    drag.container.classList.add("is-sorting");
+    try {
+      if (drag.item.setPointerCapture) {
+        drag.item.setPointerCapture(drag.pointerId);
+      }
+    } catch (err) {}
   }
 
-  resetBtn.addEventListener("click", function () {
-    if (resetBtn.getAttribute("data-confirm") !== "1") {
-      resetBtn.setAttribute("data-confirm", "1");
-      resetBtn.textContent = "确认恢复？";
-      resetBtn.classList.add("is-confirm");
-      resetTimer = window.setTimeout(clearResetConfirm, 3000);
+  function cancelShortcutDrag() {
+    if (!shortcutDrag) return;
+    var drag = shortcutDrag;
+    if (drag.timer) clearTimeout(drag.timer);
+    if (drag.active) {
+      drag.item.classList.remove("is-dragging");
+      drag.container.classList.remove("is-sorting");
+    }
+    shortcutDrag = null;
+  }
+
+  function onShortcutPointerDown(event) {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (event.isPrimary === false) return;
+    if (
+      event.target.closest &&
+      event.target.closest(".ls-shortcut-delete, .ls-shortcut-add")
+    ) {
       return;
     }
-    state.links = cloneLinks(DEFAULT_LINKS);
-    saveLinks();
-    closeForm();
-    renderPanelLinks();
-    renderDock();
-    clearResetConfirm();
-  });
+    var item = event.target.closest ? event.target.closest("[data-shortcut-id]") : null;
+    if (!item) return;
+    var container = item.parentNode;
+    if (!container || !container.contains(item)) return;
+    if (shortcutDrag) cancelShortcutDrag();
+    var drag = {
+      pointerId: event.pointerId,
+      item: item,
+      container: container,
+      startX: event.clientX,
+      startY: event.clientY,
+      timer: null,
+      active: false
+    };
+    drag.timer = window.setTimeout(function () {
+      beginShortcutDrag(drag);
+    }, SHORTCUT_LONG_PRESS_MS);
+    shortcutDrag = drag;
+  }
 
-  function focusableInPanel() {
+  function moveShortcutDrag(event) {
+    if (!shortcutDrag || event.pointerId !== shortcutDrag.pointerId) return;
+    if (!shortcutDrag.active) {
+      var dx = event.clientX - shortcutDrag.startX;
+      var dy = event.clientY - shortcutDrag.startY;
+      if (dx * dx + dy * dy > 64) cancelShortcutDrag();
+      return;
+    }
+    event.preventDefault();
+    var drag = shortcutDrag;
+    var items = shortcutDragItems(drag.container).filter(function (item) {
+      return item !== drag.item;
+    });
+    if (!items.length) return;
+    var best = null;
+    var bestDistance = Infinity;
+    items.forEach(function (item) {
+      var rect = item.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var distance =
+        (event.clientX - cx) * (event.clientX - cx) +
+        (event.clientY - cy) * (event.clientY - cy);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = item;
+      }
+    });
+    if (!best) return;
+    var rect = best.getBoundingClientRect();
+    var before = event.clientX < rect.left + rect.width / 2;
+    if (before) {
+      if (drag.item.nextElementSibling !== best) {
+        drag.container.insertBefore(drag.item, best);
+      }
+    } else if (best.nextElementSibling !== drag.item) {
+      drag.container.insertBefore(drag.item, best.nextElementSibling);
+    }
+  }
+
+  function finishShortcutDrag(event) {
+    if (!shortcutDrag || event.pointerId !== shortcutDrag.pointerId) return;
+    var drag = shortcutDrag;
+    if (drag.timer) clearTimeout(drag.timer);
+    shortcutDrag = null;
+    if (!drag.active) return;
+    drag.item.classList.remove("is-dragging");
+    drag.container.classList.remove("is-sorting");
+    shortcutSuppressClickUntil = Date.now() + 500;
+    try {
+      if (
+        drag.item.hasPointerCapture &&
+        drag.item.hasPointerCapture(event.pointerId)
+      ) {
+        drag.item.releasePointerCapture(event.pointerId);
+      }
+    } catch (err) {}
+    var order = shortcutDragItems(drag.container).map(function (item) {
+      return item.getAttribute("data-shortcut-id");
+    });
+    if (!order.length) return;
+    state.shortcutOrder = order;
+    rebuildShortcuts();
+    saveShortcutState();
+    renderDock();
+    renderShortcutPanel();
+  }
+
+  function suppressShortcutClick(event) {
+    if (Date.now() < shortcutSuppressClickUntil) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+
+  grid.addEventListener("pointerdown", onShortcutPointerDown);
+  shortcutGrid.addEventListener("pointerdown", onShortcutPointerDown);
+  window.addEventListener("pointermove", moveShortcutDrag, { passive: false });
+  window.addEventListener("pointerup", finishShortcutDrag);
+  window.addEventListener("pointercancel", finishShortcutDrag);
+  grid.addEventListener("click", suppressShortcutClick, true);
+  shortcutGrid.addEventListener("click", suppressShortcutClick, true);
+
+  /* ---------- 面板开关与右键入口 ---------- */
+
+  function isAnyPanelOpen() {
+    return activePanel !== null;
+  }
+
+  function focusableInPanel(targetPanel) {
     return Array.prototype.filter.call(
-      panel.querySelectorAll(
+      targetPanel.querySelectorAll(
         'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
       ),
       function (element) {
@@ -1235,44 +1748,95 @@
     );
   }
 
-  function openPanel() {
-    if (panel.classList.contains("is-open")) return;
+  function showPanel(target) {
+    if (!target) return;
+    if (activePanel === target) return;
     if (state.panelTimer) {
       clearTimeout(state.panelTimer);
       state.panelTimer = null;
     }
     closeEngineMenu(false);
     hideHistory();
+    if (document.activeElement === input) input.blur();
     setSearching(false);
-    panel.hidden = false;
+    if (activePanel && activePanel !== target) {
+      activePanel.classList.remove("is-open");
+      activePanel.hidden = true;
+    }
+    if (target === wallpaperPanel) closeShortcutForm();
+    activePanel = target;
     overlay.hidden = false;
-    void panel.offsetHeight;
-    panel.classList.add("is-open");
+    target.hidden = false;
+    void target.offsetHeight;
     overlay.classList.add("is-open");
+    target.classList.add("is-open");
     body.classList.add("is-panel-open");
-    renderPanelLinks();
-    panelClose.focus({ preventScroll: true });
+    if (target === panel) {
+      renderShortcutPanel();
+      panelClose.focus({ preventScroll: true });
+    } else {
+      renderWallpaperPanel();
+      wallpaperClose.focus({ preventScroll: true });
+    }
+  }
+
+  function openPanel() {
+    showPanel(panel);
+  }
+
+  function openWallpaperPanel() {
+    showPanel(wallpaperPanel);
   }
 
   function closePanel() {
-    if (!panel.classList.contains("is-open")) return;
-    panel.classList.remove("is-open");
+    if (!activePanel) return;
+    var closing = activePanel;
+    closing.classList.remove("is-open");
     overlay.classList.remove("is-open");
     body.classList.remove("is-panel-open");
-    setEditing(false);
+    activePanel = null;
+    closeShortcutForm();
+    if (state.panelTimer) clearTimeout(state.panelTimer);
     state.panelTimer = window.setTimeout(function () {
       state.panelTimer = null;
-      if (panel.classList.contains("is-open")) return;
+      if (activePanel) return;
       panel.hidden = true;
+      wallpaperPanel.hidden = true;
       overlay.hidden = true;
       var active = document.activeElement;
-      var activeInPanel = active && panel.contains(active);
-      if (keyboardMode && allShortcutsBtn && (activeInPanel || active === document.body)) {
+      if (
+        keyboardMode &&
+        allShortcutsBtn &&
+        ((closing && closing.contains(active)) || active === document.body)
+      ) {
         allShortcutsBtn.focus({ preventScroll: true });
-      } else if (activeInPanel && active.blur) {
+      } else if (active && closing && closing.contains(active) && active.blur) {
         active.blur();
       }
     }, 260);
+  }
+
+  function bindPanelKeyboard(targetPanel) {
+    targetPanel.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closePanel();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      var items = focusableInPanel(targetPanel);
+      if (!items.length) return;
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
   }
 
   /* 记住最近一次交互是键盘还是指针，关闭面板时决定要不要把焦点框还给 Dock。 */
@@ -1292,32 +1856,31 @@
   );
 
   panelClose.addEventListener("click", closePanel);
+  wallpaperClose.addEventListener("click", closePanel);
   overlay.addEventListener("click", closePanel);
+  bindPanelKeyboard(panel);
+  bindPanelKeyboard(wallpaperPanel);
 
-  panel.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closePanel();
+  document.addEventListener("contextmenu", function (event) {
+    if (isAnyPanelOpen()) return;
+    var target = event.target;
+    if (
+      target &&
+      target.closest &&
+      target.closest(
+        "a, button, input, textarea, select, label, form, .ls-dock, .ls-footer, .ls-quote, .ls-menu"
+      )
+    ) {
       return;
     }
-    if (event.key !== "Tab") return;
-    var items = focusableInPanel();
-    if (!items.length) return;
-    var first = items[0];
-    var last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    event.preventDefault();
+    openPanel();
   });
 
   /* ---------- 全局快捷键 ---------- */
 
   document.addEventListener("keydown", function (event) {
-    if (panel.classList.contains("is-open")) return;
+    if (isAnyPanelOpen()) return;
     if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       var target = event.target;
       var typing =
@@ -1342,8 +1905,7 @@
 
   /* ---------- 启动 ---------- */
 
-  var storedLinks = sanitizeLinks(readJSON(LINKS_KEY, null));
-  state.links = storedLinks || cloneLinks(DEFAULT_LINKS);
+  loadShortcutState();
   state.history = sanitizeHistory(readJSON(HISTORY_KEY, []));
   state.engine = engineById(readText(ENGINE_KEY)).id;
   state.quoteIndex = Math.floor(Date.now() / 86400000) % QUOTES.length;
@@ -1354,7 +1916,7 @@
   renderHistory();
   renderQuote(false);
   renderDock();
-  renderPanelLinks();
+  renderShortcutPanel();
   updateSubmitLabel();
   // 备案号只在本次页面里隐藏，刷新后重新显示
   applyFooterHidden(false);
