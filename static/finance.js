@@ -262,7 +262,11 @@
           "</strong><b>" +
           escapeHtml(money(item.total_cents)) +
           "</b></span>" +
-          '<span class="fin-event-item-bottom"><span>' +
+          '<span class="fin-event-item-bottom">' +
+          (item.settled
+            ? '<span class="fin-event-flags"><span class="fin-event-flag is-settled">已平账</span></span>'
+            : "") +
+          "<span>" +
           Number(item.member_count) +
           " 人 · " +
           escapeHtml(balanceText) +
@@ -574,6 +578,10 @@
       detail.owner_name +
       " · 更新于 " +
       formatTime(detail.updated_at);
+    $("settledBadge").hidden = !detail.settled;
+    var settleButton = $("settleEventBtn");
+    settleButton.hidden = !detail.can_manage;
+    settleButton.textContent = detail.settled ? "撤销平账" : "标记已平账";
     $("metricTotal").textContent = money(detail.total_cents);
     $("metricAverage").textContent = money(
       detail.member_count ? Number(detail.total_cents) / detail.member_count : 0
@@ -919,6 +927,27 @@
     }
   }
 
+  async function toggleEventSettled() {
+    if (!state.detail || !state.detail.can_manage) return;
+    var next = !state.detail.settled;
+    var button = $("settleEventBtn");
+    button.disabled = true;
+    try {
+      var data = await api("/api/aa/events/" + state.detail.id + "/state", {
+        method: "PATCH",
+        body: { settled: next },
+      });
+      if (data.event) state.detail = data.event;
+      renderDetail();
+      await loadEvents(state.detail && state.detail.id);
+      toast(next ? "已标记平账" : "已撤销平账");
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function openReceipts() {
     if (!state.detail) return;
     renderReceiptsDialog();
@@ -1028,6 +1057,7 @@
       openEventDialog(state.detail.id);
     });
     $("deleteEventBtn").addEventListener("click", deleteCurrentEvent);
+    $("settleEventBtn").addEventListener("click", toggleEventSettled);
     $("receiptsBtn").addEventListener("click", openReceipts);
 
     $("eventList").addEventListener("click", function (event) {

@@ -1746,6 +1746,7 @@ def init_db():
                 owner_user_id INTEGER NOT NULL DEFAULT 0,
                 qr_path TEXT,
                 qr_name TEXT,
+                settled INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -2635,6 +2636,13 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
             conn.execute(
                 "INSERT INTO app_meta (key, value) VALUES ('guest_page_files_v1', ?)",
                 (now_text(),),
+            )
+        aa_event_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(aa_events)").fetchall()
+        }
+        if "settled" not in aa_event_columns:
+            conn.execute(
+                "ALTER TABLE aa_events ADD COLUMN settled INTEGER NOT NULL DEFAULT 0"
             )
         # 旧费用没有分摊明细时，按当时活动成员全员平均分摊回填。
         conn.execute(
@@ -11630,6 +11638,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_bookmark_item(path)
             elif re.fullmatch(r"/api/notes/\d+", path):
                 self.api_note_item(path)
+            elif re.fullmatch(r"/api/aa/events/\d+/state", path):
+                self.api_aa_event_state(int(path.split("/")[4]))
             elif re.fullmatch(r"/api/aa/events/\d+", path):
                 self.api_aa_event_update(int(path.rsplit("/", 1)[1]))
             elif re.fullmatch(r"/api/aa/expenses/\d+", path):
@@ -11906,6 +11916,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
             "owner_name": owner_name,
             "created_at": event["created_at"],
             "updated_at": event["updated_at"],
+            "settled": bool(event.get("settled")),
             "member_count": len(members),
             "members": settlement["members"],
             "expenses": expenses,
@@ -11949,6 +11960,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     "title": payload["title"],
                     "owner_name": payload["owner_name"],
                     "updated_at": payload["updated_at"],
+                    "created_at": payload["created_at"],
+                    "settled": payload["settled"],
                     "member_count": payload["member_count"],
                     "total_cents": payload["total_cents"],
                     "my_balance_cents": payload["my_balance_cents"],
@@ -11962,6 +11975,48 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "current_user_id": current_user_id,
                 "is_admin": self.aa_identity_is_admin(identity),
             },
+        )
+
+    def api_aa_event_state(self, event_id):
+        identity = self.session_identity()
+        if not identity:
+            api_error(self, 401, "请登录后操作")
+            return
+        event = query_one("SELECT * FROM aa_events WHERE id = ?", (event_id,))
+        if not event:
+            api_error(self, 404, "账目不存在。")
+            return
+        current_user_id = self.aa_identity_user_id(identity)
+        if not (
+            self.aa_identity_is_admin(identity)
+            or int(event["owner_user_id"]) == current_user_id
+        ):
+            api_error(self, 403, "只有发起人可以修改账目状态。")
+            return
+        payload = get_payload(self)
+        if payload is None:
+            return
+        if not isinstance(payload, dict):
+            api_error(self, 400, "请求数据格式不正确。")
+            return
+        if "settled" not in payload:
+            api_error(self, 400, "没有需要修改的账目状态。")
+            return
+        settled = 1 if payload.get("settled") else 0
+        execute(
+            "UPDATE aa_events SET settled = ? WHERE id = ?",
+            (settled, event_id),
+        )
+        title = event.get("title") or event_id
+        if settled != int(event.get("settled") or 0):
+            self.log_activity(
+                "aa_event_settled" if settled else "aa_event_unsettled",
+                f"{'标记已平账' if settled else '撤销平账'}：{title}",
+                target_type="aa_event",
+                target_id=event_id,
+            )
+        self.send_json(
+            200, {"ok": True, "event": self.aa_event_payload(event_id, identity)}
         )
 
     def api_aa_candidates(self):
@@ -18710,14 +18765,23 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if not self.agent_require_aa(identity):
             return
         current_user_id = int(identity.get("user_id") or 0)
+        include_settled = bool((args or {}).get("include_settled"))
+        settled_filter = (
+            "" if include_settled else " AND IFNULL(e.settled, 0) = 0"
+        )
         if identity.get("kind") in ("owner", "admin"):
-            rows = query("SELECT id FROM aa_events ORDER BY updated_at DESC, id DESC")
+            rows = query(
+                "SELECT e.id FROM aa_events e WHERE 1 = 1"
+                + settled_filter
+                + " ORDER BY e.created_at DESC, e.id DESC"
+            )
         else:
             rows = query(
                 """SELECT e.id FROM aa_events e
                    JOIN aa_members m ON m.event_id = e.id
-                   WHERE m.user_id = ?
-                   ORDER BY e.updated_at DESC, e.id DESC""",
+                   WHERE m.user_id = ?"""
+                + settled_filter
+                + " ORDER BY e.created_at DESC, e.id DESC",
                 (current_user_id,),
             )
         results = []
@@ -18734,6 +18798,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     "total_cents": payload["total_cents"],
                     "my_balance_cents": payload["my_balance_cents"],
                     "can_manage": payload["can_manage"],
+                    "settled": payload["settled"],
+                    "created_at": payload["created_at"],
                 }
             )
         self.send_json(200, {"count": len(results), "events": results})
@@ -18755,19 +18821,49 @@ class InventoryHandler(BaseHTTPRequestHandler):
     def agent_tool_aa_expense_add(self, identity, args):
         if not self.agent_require_aa(identity):
             return
-        try:
-            event_id = int(args.get("event_id"))
-        except (TypeError, ValueError):
-            api_error(self, 400, "账目编号不正确。")
-            return
-        event = query_one("SELECT * FROM aa_events WHERE id = ?", (event_id,))
-        if not event:
-            api_error(self, 404, "账目不存在。")
-            return
         current_user_id = int(identity.get("user_id") or 0)
+        raw_event_id = (args or {}).get("event_id")
+        explicit_event = raw_event_id not in (None, "")
+        if explicit_event:
+            try:
+                event_id = int(raw_event_id)
+            except (TypeError, ValueError):
+                api_error(self, 400, "账目编号不正确。")
+                return
+            event = query_one("SELECT * FROM aa_events WHERE id = ?", (event_id,))
+            if not event:
+                api_error(self, 404, "账目不存在。")
+                return
+        else:
+            # 用户没点名账目：按创建时间取最新新建、未平账、且当前账号是成员的账目。
+            event = query_one(
+                """SELECT e.* FROM aa_events e
+                   JOIN aa_members m ON m.event_id = e.id
+                   WHERE m.user_id = ? AND IFNULL(e.settled, 0) = 0
+                   ORDER BY e.created_at DESC, e.id DESC
+                   LIMIT 1""",
+                (current_user_id,),
+            )
+            if not event:
+                api_error(
+                    self,
+                    400,
+                    "还没有可记账的账目，请先在财务页新建账目，"
+                    "或撤销旧账目的平账后再记账。",
+                )
+                return
+            event_id = int(event["id"])
         member_ids = self.aa_event_member_ids(event_id)
         if current_user_id not in member_ids:
             api_error(self, 403, "只有账目成员可以录入费用。")
+            return
+        if int(event.get("settled") or 0):
+            api_error(
+                self,
+                400,
+                f"账目「{event['title']}」已标记平账，"
+                "请先在财务页撤销平账后再记账。",
+            )
             return
         amount_cents = aa_amount_cents(args.get("amount_cents"))
         if amount_cents is None:
