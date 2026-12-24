@@ -139,10 +139,13 @@ html.ls-html ::-webkit-scrollbar-thumb {
   object-fit: cover;
   object-position: center;
   opacity: 0;
+  scale: 1;
   transform: scale(1.03);
   transition:
     opacity 900ms var(--ls-ease),
-    transform 1200ms var(--ls-ease);
+    transform 1200ms var(--ls-ease),
+    scale 0.36s var(--ls-ease);
+  will-change: transform, scale;
 }
 
 .ls-wallpaper.is-ready {
@@ -174,17 +177,27 @@ html.ls-html ::-webkit-scrollbar-thumb {
 .ls-blur {
   z-index: 3;
   pointer-events: none;
-  background: rgba(0, 0, 0, 0);
-  -webkit-backdrop-filter: blur(0) saturate(1);
-  backdrop-filter: blur(0) saturate(1);
-  transition: background 0.14s linear;
-}
-
-body.is-searching .ls-blur,
-body.is-panel-open .ls-blur {
   background: rgba(0, 0, 0, 0.16);
   -webkit-backdrop-filter: blur(22px) saturate(1.12);
   backdrop-filter: blur(22px) saturate(1.12);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s var(--ls-ease), visibility 0s 0.28s;
+  will-change: opacity;
+}
+
+body.is-searching .ls-blur,
+body.is-panel-open .ls-blur,
+body.is-shortcuts-open .ls-blur {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.28s var(--ls-ease), visibility 0s;
+}
+
+body.is-searching .ls-wallpaper,
+body.is-panel-open .ls-wallpaper,
+body.is-shortcuts-open .ls-wallpaper {
+  scale: 1.035;
 }
 
 /* ---------- 舞台 ---------- */
@@ -1562,11 +1575,6 @@ html[data-theme="light"] .ls-wallpaper-fallback {
 }
 
 html[data-theme="light"] .ls-blur {
-  background: rgba(255, 255, 255, 0);
-}
-
-html[data-theme="light"] body.is-searching .ls-blur,
-html[data-theme="light"] body.is-panel-open .ls-blur {
   background: rgba(255, 255, 255, 0.22);
 }
 
@@ -2524,16 +2532,6 @@ body.is-shortcuts-open .ls-quote {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-}
-
-body.is-shortcuts-open .ls-blur {
-  background: rgba(0, 0, 0, 0.16);
-  -webkit-backdrop-filter: blur(22px) saturate(1.12);
-  backdrop-filter: blur(22px) saturate(1.12);
-}
-
-html[data-theme="light"] body.is-shortcuts-open .ls-blur {
-  background: rgba(255, 255, 255, 0.22);
 }
 
 .ls-shortcut-grid {

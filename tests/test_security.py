@@ -4959,6 +4959,27 @@ class StartPageTests(unittest.TestCase):
         self.assertNotIn("window.location.href = url", script)
         self.assertIn('node.target = "_blank";', script)
 
+    def test_start_page_wallpaper_zoom_blur_transition(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        self.assertIn("scale 0.36s var(--ls-ease);", css)
+        self.assertIn("scale: 1.035;", css)
+        self.assertIn("backdrop-filter: blur(22px) saturate(1.12);", css)
+        self.assertIn(
+            "transition: opacity 0.28s var(--ls-ease), visibility 0s 0.28s;", css
+        )
+        self.assertIn(
+            "transition: opacity 0.28s var(--ls-ease), visibility 0s;", css
+        )
+        # 用预模糊层的透明度淡入配合壁纸缩放，不再逐帧过渡大面积滤镜半径
+        self.assertNotIn("backdrop-filter 0.22s", css)
+        self.assertNotIn("-webkit-backdrop-filter 0.22s", css)
+        for selector in (
+            "body.is-searching .ls-wallpaper",
+            "body.is-panel-open .ls-wallpaper",
+            "body.is-shortcuts-open .ls-wallpaper",
+        ):
+            self.assertIn(selector, css)
+
     def test_start_page_light_theme_and_footer_clearance(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         # 浅色主题不再用大面积白色蒙层盖住壁纸
