@@ -4077,6 +4077,37 @@ class ComplianceWorkflowTests(unittest.TestCase):
         self.assertIn("text-align: center", footer_rule)
         self.assertIn('class="landing-credit-spacer"', html)
 
+    def test_public_security_filing_link_and_icon_on_home_and_start(self):
+        home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
+        start = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        url = "https://beian.mps.gov.cn/#/query/webSearch?code=61048102000236"
+        for html in (home, start):
+            self.assertIn(url, html)
+            self.assertIn("陕公网安备61048102000236号", html)
+            self.assertIn('rel="noreferrer" target="_blank"', html)
+            self.assertIn("/static/site/gongan-beian.png", html)
+        self.assertIn('id="spFooterClose"', start)
+        self.assertNotIn('id="spFooterClose"', home)
+
+        icon = app.STATIC_DIR / "site" / "gongan-beian.png"
+        self.assertTrue(icon.is_file())
+        self.assertTrue(icon.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+        site_css = (app.STATIC_DIR / "site" / "site.css").read_text(encoding="utf-8")
+        record_rule = site_css[
+            site_css.index(".landing-record {") : site_css.index("}", site_css.index(".landing-record {"))
+        ]
+        self.assertIn("display: flex", record_rule)
+        self.assertIn("flex-wrap: wrap", record_rule)
+        self.assertIn(
+            "bottom: max(10px, env(safe-area-inset-bottom, 0px));", site_css
+        )
+        self.assertIn("bottom: max(14px, env(safe-area-inset-bottom, 0px));", site_css)
+        self.assertIn(".landing-record-police img", site_css)
+        start_css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        self.assertIn(".ls-footer-police img", start_css)
+        self.assertIn("flex-wrap: wrap", start_css)
+
     def test_notification_summary_includes_all_admin_queues(self):
         stamp = app.now_text()
         app.execute(

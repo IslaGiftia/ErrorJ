@@ -871,7 +871,13 @@ html[data-theme="dark"] .theme-glyph__moon {
 }
 
 .landing-record {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  max-width: calc(100vw - 24px);
+  margin: 0 auto;
   color: var(--ink-3, var(--muted));
   font-size: var(--type-caption);
   line-height: 1;
@@ -881,7 +887,7 @@ html[data-theme="dark"] .theme-glyph__moon {
 .landing-three .landing-credit-block {
   position: absolute;
   right: 20px;
-  bottom: max(32px, env(safe-area-inset-bottom, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
   left: 20px;
   z-index: 3;
   width: auto;
@@ -899,8 +905,22 @@ html[data-theme="dark"] .theme-glyph__moon {
   display: inline-flex;
   min-height: 32px;
   align-items: center;
+  gap: 4px;
+  white-space: nowrap;
   color: inherit;
   text-decoration: none;
+}
+
+.landing-record-sep {
+  opacity: 0.55;
+  user-select: none;
+}
+
+.landing-record-police img {
+  width: 16px;
+  height: 18px;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .landing-record a:hover {
@@ -1304,7 +1324,12 @@ html[data-theme="dark"] .theme-glyph__moon {
   }
 
   .landing-three .landing-credit-block {
-    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .landing-record {
+    gap: 1px 6px;
+    font-size: 11px;
   }
 
   .landing-credit-spacer {

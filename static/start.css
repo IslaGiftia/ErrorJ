@@ -820,7 +820,10 @@ body.is-searching .ls-quote {
   bottom: 10px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: calc(100vw - 24px);
   padding: 4px 10px 4px 14px;
   border-radius: 11px;
   background: rgba(0, 0, 0, 0.06);
@@ -829,7 +832,6 @@ body.is-searching .ls-quote {
   color: rgba(255, 255, 255, 0.58);
   font-size: 12px;
   line-height: 1.3;
-  white-space: nowrap;
   transform: translateX(-50%);
   transition:
     opacity 0.3s var(--ls-ease),
@@ -838,8 +840,24 @@ body.is-searching .ls-quote {
 }
 
 .ls-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
   color: inherit;
   text-decoration: none;
+}
+
+.ls-footer-sep {
+  opacity: 0.55;
+  user-select: none;
+}
+
+.ls-footer-police img {
+  width: 16px;
+  height: 18px;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .ls-footer a:hover {
@@ -1444,7 +1462,15 @@ body.is-searching .ls-footer {
 
   .ls-footer {
     bottom: 14px;
-    font-size: 11px;
+    gap: 2px;
+    max-width: calc(100vw - 4px);
+    padding: 4px 4px 4px 6px;
+    font-size: 9.5px;
+  }
+
+  .ls-footer-police img {
+    width: 12px;
+    height: 14px;
   }
 
   .ls-footer-close,
