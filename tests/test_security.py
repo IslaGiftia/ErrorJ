@@ -4781,11 +4781,12 @@ class StartPageTests(unittest.TestCase):
         self.assertIn('id="spGrid"', page)
         self.assertIn('id="spLinkForm"', page)
         self.assertIn('id="spWallpaper"', page)
-        self.assertIn('id="spPanel"', page)
+        self.assertIn('id="spShortcutBoard"', page)
         self.assertIn('id="spShortcutGrid"', page)
         self.assertIn('id="spWallpaperPanel"', page)
         self.assertIn('id="spWallpaperGrid"', page)
         self.assertIn('id="spWallpaperFile"', page)
+        self.assertIn("/static/vendor/Sortable.min.js", page)
 
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
         for marker in (
@@ -4854,6 +4855,7 @@ class StartPageTests(unittest.TestCase):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         for identifier in (
             'id="spShortcutGrid"',
+            'id="spShortcutBoard"',
             'id="spWallpaperPanel"',
             'id="spWallpaperClose"',
             'id="spWallpaperGrid"',
@@ -4862,6 +4864,8 @@ class StartPageTests(unittest.TestCase):
             'accept="image/*"',
         ):
             self.assertIn(identifier, page)
+        self.assertNotIn('id="spPanel"', page)
+        self.assertNotIn("spSweep", page)
         self.assertNotIn('id="spWallpaperNext"', page)
         self.assertNotIn('id="spTheme"', page)
         self.assertIn("errorStartTheme", page)
@@ -4879,12 +4883,24 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("https://github.com/IslaGiftia/ErrorJ", script)
         self.assertIn("https://www.bilibili.com/", script)
         self.assertIn("BUILTIN_SHORTCUTS", script)
+        self.assertIn("SHORTCUT_ICONS", script)
+        self.assertIn("Sortable.create", script)
         self.assertIn("FileReader", script)
         self.assertIn("canvas.toDataURL", script)
         self.assertIn("contextmenu", script)
-        self.assertIn("SHORTCUT_LONG_PRESS_MS", script)
-        self.assertIn(".ls-shortcut-grid", css)
-        self.assertIn(".ls-shortcut-entry.is-dragging", css)
+        self.assertIn("is-shortcuts-open", script)
+        self.assertNotIn("runSweep", script)
+        self.assertNotIn('id: "theme-dark"', script)
+        self.assertNotIn('id: "theme-light"', script)
+        self.assertNotIn("icon: \"🐙\"", script)
+        self.assertIn(".ls-shortcut-board", css)
+        self.assertIn("body.is-shortcuts-open .ls-blur", css)
+        self.assertIn(".ls-sortable-fallback", css)
+        self.assertIn(".ls-sortable-ghost", css)
+        self.assertNotIn(".ls-sweep", css)
+        sortable = app.STATIC_DIR / "vendor" / "Sortable.min.js"
+        self.assertTrue(sortable.is_file())
+        self.assertIn("Sortable", sortable.read_text(encoding="utf-8")[:200])
         self.assertIn(".ls-wallpaper-grid", css)
         self.assertIn(".ls-wallpaper-tile.is-active", css)
         self.assertNotIn("AI 作图", page + script)
@@ -4903,6 +4919,26 @@ class StartPageTests(unittest.TestCase):
         # 起始页本身以及它读取的登录状态接口都必须公开
         self.assertIn("/start", app.ALWAYS_PUBLIC_PAGES)
         self.assertIn("/api/auth/status", app.ALWAYS_PUBLIC_APIS)
+
+    def test_start_page_search_suggestions_and_context_menu_lock(self):
+        self.assertIn("/api/start/suggest", app.ALWAYS_PUBLIC_APIS)
+        self.assertEqual(
+            app.parse_search_suggestions(
+                '({q:"搜索",p:false,s:["搜索 AI 伙伴","搜索测试","","搜索 1"]});'
+            ),
+            ["搜索 AI 伙伴", "搜索测试", "搜索 1"],
+        )
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        self.assertIn('id="spHistoryTitle"', page)
+        self.assertIn("/api/start/suggest", script)
+        self.assertIn("function renderSuggestions", script)
+        self.assertIn("function requestSuggestions", script)
+        self.assertIn("--ls-search-focus-bg", css)
+        self.assertIn("--ls-suggest-bg", css)
+        context = script[script.index('document.addEventListener("contextmenu"') :]
+        self.assertIn("event.preventDefault()", context[:500])
 
     def test_start_page_light_theme_and_footer_clearance(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")

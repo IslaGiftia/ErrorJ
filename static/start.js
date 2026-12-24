@@ -13,10 +13,11 @@
   var WALLPAPER_KEY = "errorStartWallpaper";
   var CUSTOM_WALLPAPER_KEY = "errorStartCustomWallpaper";
   var HISTORY_LIMIT = 8;
+  var SUGGEST_LIMIT = 8;
   var CUSTOM_LIMIT = 16;
   var DOCK_LIMIT = 24;
-  var SHORTCUT_LONG_PRESS_MS = 420;
-  var FALLBACK_ICON = "🔗";
+  var SHORTCUT_SORT_DELAY = 150;
+  var FALLBACK_ICON = "globe";
 
   var ENGINES = [
     { id: "baidu", name: "百度", mark: "百", url: "https://www.baidu.com/s?wd=" },
@@ -27,6 +28,35 @@
     { id: "so", name: "360 搜索", mark: "3", url: "https://www.so.com/s?q=" }
   ];
 
+  var SHORTCUT_ICONS = {
+    home: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.4 3.4 10.5a1 1 0 0 0 .64 1.77H5v7.23a1 1 0 0 0 1 1h4v-4.8h4v4.8h4a1 1 0 0 0 1-1v-7.23h.96a1 1 0 0 0 .64-1.77z" fill="#ff7288"/><path d="M9.8 20.5v-4.8h4.4v4.8" fill="#ffe4e9"/></svg>',
+    github: '<svg class="ls-flat-icon ls-flat-github" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
+    moon: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.4 15.2A8.6 8.6 0 0 1 8.8 3.6a8.6 8.6 0 1 0 11.6 11.6Z" fill="#fbbf24"/><circle cx="17.8" cy="6.3" r="1" fill="#fde68a"/></svg>',
+    sun: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2" fill="#fbbf24"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    music: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V4.8l11-2v13.4" fill="none" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.3" cy="18" r="3.2" fill="#fb7185"/><circle cx="17.3" cy="16.2" r="3.2" fill="#fb7185"/></svg>',
+    image: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="3.2" fill="#60a5fa"/><circle cx="8.5" cy="9.5" r="1.7" fill="#eff6ff"/><path d="m4.8 17.5 4.8-4.9 3.3 3 2.5-2.2 4.1 4.3z" fill="#dbeafe"/></svg>',
+    tv: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 2.8 10.6 5.7M16 2.8l-2.6 2.9" fill="none" stroke="#fb7299" stroke-width="2.2" stroke-linecap="round"/><rect x="3.2" y="5.8" width="17.6" height="13.2" rx="4" fill="#fb7299"/><rect x="7.3" y="10" width="2.2" height="3.7" rx="1.1" fill="#fff"/><rect x="14.5" y="10" width="2.2" height="3.7" rx="1.1" fill="#fff"/><path d="M10.5 15.1h3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    globe: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="#38bdf8"/><path d="M3.6 9.6h16.8M3.6 14.4h16.8M12 3.4c2.2 2.3 3.4 5.1 3.4 8.6s-1.2 6.3-3.4 8.6c-2.2-2.3-3.4-5.1-3.4-8.6S9.8 5.7 12 3.4Z" fill="none" stroke="#e0f2fe" stroke-width="1.3"/></svg>',
+    link: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.6 14.4a4.2 4.2 0 0 0 5.9 0l2.3-2.3a4.2 4.2 0 1 0-5.9-5.9l-1.1 1.1M14.4 9.6a4.2 4.2 0 0 0-5.9 0l-2.3 2.3a4.2 4.2 0 1 0 5.9 5.9l1.1-1.1" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    star: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" fill="#fbbf24"/></svg>',
+    folder: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7.2A2.2 2.2 0 0 1 5.2 5h4.6l2 2h7A2.2 2.2 0 0 1 21 9.2v7.6a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 16.8z" fill="#f59e0b"/><path d="M3.4 9.3h17.2" stroke="#fde68a" stroke-width="1.3"/></svg>',
+    mail: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="3" fill="#60a5fa"/><path d="m4.5 7.6 7.5 5.7 7.5-5.7" fill="none" stroke="#eff6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    chat: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6.2A2.2 2.2 0 0 1 6.2 4h11.6A2.2 2.2 0 0 1 20 6.2v7.6a2.2 2.2 0 0 1-2.2 2.2H11l-4.8 3.4V16H6.2A2.2 2.2 0 0 1 4 13.8z" fill="#34d399"/><circle cx="8.2" cy="10" r="1.2" fill="#ecfdf5"/><circle cx="12" cy="10" r="1.2" fill="#ecfdf5"/><circle cx="15.8" cy="10" r="1.2" fill="#ecfdf5"/></svg>',
+    play: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4.2" fill="#a78bfa"/><path d="m10 8.1 6 3.9-6 3.9z" fill="#fff"/></svg>',
+    code: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 7.8-4.2 4.2L9 16.2M15 7.8l4.2 4.2L15 16.2M13.2 5.6l-2.4 12.8" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    plus: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+  };
+  var CUSTOM_ICON_KEYS = [
+    "globe",
+    "link",
+    "star",
+    "folder",
+    "mail",
+    "chat",
+    "play",
+    "code"
+  ];
+
   var BUILTIN_SHORTCUTS = [
     {
       id: "errorjiang",
@@ -34,8 +64,7 @@
       action: "link",
       name: "Error酱",
       url: "/",
-      icon: "🏠",
-      image: "/static/site/error-chan-favicon.png"
+      icon: "home"
     },
     {
       id: "github",
@@ -43,37 +72,28 @@
       action: "link",
       name: "GitHub",
       url: "https://github.com/IslaGiftia/ErrorJ",
-      icon: "🐙"
+      icon: "github"
     },
     {
-      id: "theme-dark",
+      id: "theme",
       custom: false,
       action: "theme",
-      value: "dark",
-      name: "深色主题",
-      icon: "🌙"
-    },
-    {
-      id: "theme-light",
-      custom: false,
-      action: "theme",
-      value: "light",
-      name: "浅色主题",
-      icon: "☀️"
+      name: "主题",
+      icon: "moon"
     },
     {
       id: "cloudmusic",
       custom: false,
       action: "placeholder",
       name: "云音乐",
-      icon: "🎵"
+      icon: "music"
     },
     {
       id: "wallpaper",
       custom: false,
       action: "wallpaper",
       name: "壁纸",
-      icon: "🖼️"
+      icon: "image"
     },
     {
       id: "bilibili",
@@ -81,7 +101,7 @@
       action: "link",
       name: "Bilibili",
       url: "https://www.bilibili.com/",
-      icon: "📺"
+      icon: "tv"
     }
   ];
 
@@ -144,6 +164,7 @@
   var engineName = document.getElementById("spEngineName");
   var engineMenu = document.getElementById("spEngineMenu");
   var historyMenu = document.getElementById("spHistory");
+  var historyTitle = document.getElementById("spHistoryTitle");
   var historyList = document.getElementById("spHistoryList");
   var historyClear = document.getElementById("spHistoryClear");
   var timeEl = document.getElementById("spTime");
@@ -153,9 +174,8 @@
   var quoteNext = document.getElementById("spQuoteNext");
   var dock = document.getElementById("spDock");
   var grid = document.getElementById("spGrid");
-  var panel = document.getElementById("spPanel");
+  var shortcutBoard = document.getElementById("spShortcutBoard");
   var overlay = document.getElementById("spPanelBackdrop");
-  var panelClose = document.getElementById("spPanelClose");
   var shortcutGrid = document.getElementById("spShortcutGrid");
   var form = document.getElementById("spLinkForm");
   var iconInput = document.getElementById("spLinkIcon");
@@ -168,14 +188,13 @@
   var wallpaperGrid = document.getElementById("spWallpaperGrid");
   var wallpaperCustom = document.getElementById("spWallpaperCustom");
   var wallpaperFile = document.getElementById("spWallpaperFile");
-  var sweep = document.getElementById("spSweep");
   var wallpaper = document.getElementById("spWallpaper");
   var wallpaperCredit = document.getElementById("spWallpaperCredit");
   var footer = document.getElementById("spFooter");
   var footerClose = document.getElementById("spFooterClose");
   var footerRestore = document.getElementById("spFooterRestore");
   var toast = document.getElementById("spToast");
-  var allShortcutsBtn = null;
+  var allShortcutsBtn = document.getElementById("spAllShortcuts");
   var activePanel = null;
   var keyboardMode = false;
   var skipHistoryOnFocus = false;
@@ -199,6 +218,10 @@
     customShortcuts: [],
     shortcutOrder: [],
     history: [],
+    suggestions: [],
+    suggestTimer: null,
+    suggestSeq: 0,
+    suggestCache: {},
     wallpapers: [],
     wallpaperIndex: 0,
     wallpaperMode: "builtin",
@@ -264,12 +287,28 @@
     return "";
   }
 
+  function normalizeCustomIcon(value) {
+    var raw = String(value || "").trim();
+    if (CUSTOM_ICON_KEYS.indexOf(raw) >= 0) return raw;
+    var legacy = {
+      "🌐": "globe",
+      "🔗": "link",
+      "⭐": "star",
+      "📁": "folder",
+      "✉️": "mail",
+      "💬": "chat",
+      "▶️": "play",
+      "💻": "code"
+    };
+    return legacy[raw] || FALLBACK_ICON;
+  }
+
   function sanitizeLink(item) {
     if (!item || typeof item !== "object") return null;
     var name = String(item.name || "").trim().slice(0, 24);
     var url = normalizeLink(item.url);
     if (!name || !url) return null;
-    var icon = String(item.icon || "").trim().slice(0, 8) || FALLBACK_ICON;
+    var icon = normalizeCustomIcon(item.icon);
     return { name: name, url: url, icon: icon };
   }
 
@@ -380,7 +419,21 @@
     return readText(THEME_KEY) || "auto";
   }
 
-  function applyTheme(pref, animate) {
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark"
+      ? "dark"
+      : "light";
+  }
+
+  function linkThemeLabel() {
+    return currentTheme() === "light" ? "深色主题" : "浅色主题";
+  }
+
+  function linkThemeIcon() {
+    return currentTheme() === "light" ? "moon" : "sun";
+  }
+
+  function applyTheme(pref) {
     var dark =
       pref === "dark" ||
       (pref === "auto" &&
@@ -393,44 +446,48 @@
     if (themeMeta) {
       themeMeta.setAttribute("content", dark ? "#121212" : "#eef1f5");
     }
-    syncThemeShortcuts();
-    if (animate) runSweep();
+    refreshThemeShortcut();
   }
 
-  function syncThemeShortcuts() {
-    var current =
-      document.documentElement.getAttribute("data-theme") === "dark"
-        ? "dark"
-        : "light";
+  function toggleTheme() {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  }
+
+  function refreshThemeShortcut() {
+    var label = linkThemeLabel();
+    var icon = linkThemeIcon();
     Array.prototype.forEach.call(
-      document.querySelectorAll("[data-shortcut-theme]"),
-      function (node) {
-        var active = node.getAttribute("data-shortcut-theme") === current;
-        node.classList.toggle("is-current", active);
-        node.setAttribute("aria-pressed", active ? "true" : "false");
+      document.querySelectorAll('[data-shortcut-id="theme"]'),
+      function (item) {
+        item.setAttribute("data-label", label);
+        item.setAttribute("aria-label", label);
+        item.title = label;
+        var control = item.classList.contains("ls-tile")
+          ? item
+          : item.querySelector(".ls-shortcut-card");
+        if (control) {
+          control.setAttribute("data-label", label);
+          control.setAttribute("aria-label", label);
+          control.title = label;
+        }
+        var iconNode = item.classList.contains("ls-tile")
+          ? item.querySelector(".ls-tile-emoji")
+          : item.querySelector(".ls-shortcut-icon");
+        if (iconNode) iconNode.innerHTML = SHORTCUT_ICONS[icon];
+        var nameNode = item.querySelector(".ls-shortcut-name");
+        if (nameNode) nameNode.textContent = label;
       }
     );
   }
 
-  function runSweep() {
-    if (!sweep) return;
-    sweep.classList.remove("is-running");
-    void sweep.offsetWidth;
-    sweep.classList.add("is-running");
-  }
-
-  sweep.addEventListener("animationend", function () {
-    sweep.classList.remove("is-running");
-  });
-
   window.addEventListener("storage", function (event) {
-    if (event.key === THEME_KEY) applyTheme(event.newValue || "auto", false);
+    if (event.key === THEME_KEY) applyTheme(event.newValue || "auto");
   });
 
   if (window.matchMedia) {
     var themeQuery = window.matchMedia("(prefers-color-scheme: dark)");
     var onSystemThemeChange = function () {
-      if (themePref() === "auto") applyTheme("auto", false);
+      if (themePref() === "auto") applyTheme("auto");
     };
     if (themeQuery.addEventListener) themeQuery.addEventListener("change", onSystemThemeChange);
     else if (themeQuery.addListener) themeQuery.addListener(onSystemThemeChange);
@@ -781,8 +838,24 @@
   });
 
   input.addEventListener("input", function () {
-    if (input.value.trim()) hideHistory();
     updateSubmitLabel();
+    var value = input.value.trim();
+    if (!value) {
+      resetSuggestions();
+      state.suggestions = [];
+      if (document.activeElement === input) showHistory();
+      else hideHistory();
+      return;
+    }
+    if (looksLikeUrl(value)) {
+      resetSuggestions();
+      state.suggestions = [];
+      hideHistory();
+      return;
+    }
+    state.suggestions = [];
+    hideHistory();
+    requestSuggestions(value, false);
   });
 
   input.addEventListener("focus", function () {
@@ -791,7 +864,8 @@
       skipHistoryOnFocus = false;
       return;
     }
-    if (!input.value.trim()) showHistory();
+    if (input.value.trim()) requestSuggestions(input.value, true);
+    else showHistory();
   });
 
   input.addEventListener("blur", function () {
@@ -863,6 +937,8 @@
     var pending = input.value.trim();
     if (pending && !looksLikeUrl(pending)) rememberSearch(pending);
     input.value = "";
+    resetSuggestions();
+    state.suggestions = [];
     updateSubmitLabel();
     hideHistory();
     closeEngineMenu(false);
@@ -881,24 +957,18 @@
     resetSearchAfterReturn();
   });
 
-  /* ---------- 最近搜索 ---------- */
+  /* ---------- 最近搜索与搜索联想 ---------- */
 
-  function renderHistory() {
-    historyList.textContent = "";
-    state.history.forEach(function (query) {
-      var item = document.createElement("button");
-      item.type = "button";
-      item.className = "ls-history-item";
-      item.title = "搜索：" + query;
-
-      var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      icon.setAttribute("viewBox", "0 0 24 24");
-      icon.setAttribute("fill", "none");
-      icon.setAttribute("stroke", "currentColor");
-      icon.setAttribute("stroke-width", "2");
-      icon.setAttribute("stroke-linecap", "round");
-      icon.setAttribute("stroke-linejoin", "round");
-      icon.setAttribute("aria-hidden", "true");
+  function searchMenuIcon(kind) {
+    var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "2");
+    icon.setAttribute("stroke-linecap", "round");
+    icon.setAttribute("stroke-linejoin", "round");
+    icon.setAttribute("aria-hidden", "true");
+    if (kind === "history") {
       var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
       circle.setAttribute("cx", "12");
       circle.setAttribute("cy", "12");
@@ -906,23 +976,127 @@
       var hand = document.createElementNS("http://www.w3.org/2000/svg", "path");
       hand.setAttribute("d", "M12 7v5l3 2");
       icon.append(circle, hand);
+    } else {
+      var lens = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      lens.setAttribute("cx", "11");
+      lens.setAttribute("cy", "11");
+      lens.setAttribute("r", "7");
+      var handle = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      handle.setAttribute("d", "m20 20-4.3-4.3");
+      icon.append(lens, handle);
+    }
+    return icon;
+  }
 
-      var text = document.createElement("span");
-      text.textContent = query;
+  function searchMenuItem(query, suggestion) {
+    var item = document.createElement("button");
+    item.type = "button";
+    item.className = "ls-history-item" + (suggestion ? " is-suggestion" : "");
+    item.title = (suggestion ? "搜索联想：" : "搜索：") + query;
+    var text = document.createElement("span");
+    text.textContent = query;
+    item.append(searchMenuIcon(suggestion ? "suggestion" : "history"), text);
+    item.addEventListener("click", function () {
+      input.value = query;
+      state.suggestions = [];
+      hideHistory();
+      runSearch(false);
+    });
+    return item;
+  }
 
-      item.append(icon, text);
-      item.addEventListener("click", function () {
-        input.value = query;
-        hideHistory();
-        runSearch(false);
-      });
-      historyList.append(item);
+  function renderHistory() {
+    historyTitle.textContent = "最近搜索";
+    historyClear.hidden = false;
+    historyMenu.classList.remove("is-suggestions");
+    historyList.textContent = "";
+    state.history.forEach(function (query) {
+      historyList.append(searchMenuItem(query, false));
+    });
+  }
+
+  function renderSuggestions() {
+    historyTitle.textContent = "搜索联想";
+    historyClear.hidden = true;
+    historyMenu.classList.add("is-suggestions");
+    historyList.textContent = "";
+    state.suggestions.forEach(function (query) {
+      historyList.append(searchMenuItem(query, true));
     });
   }
 
   function showHistory() {
     if (!state.history.length || !engineMenu.hidden) return;
+    renderHistory();
     showMenu(historyMenu, "historyTimer");
+  }
+
+  function showSuggestions() {
+    if (!state.suggestions.length || !engineMenu.hidden || !input.value.trim()) return;
+    renderSuggestions();
+    showMenu(historyMenu, "historyTimer");
+  }
+
+  function resetSuggestions() {
+    state.suggestSeq += 1;
+    if (state.suggestTimer) {
+      clearTimeout(state.suggestTimer);
+      state.suggestTimer = null;
+    }
+  }
+
+  function requestSuggestions(rawValue, immediate) {
+    var value = String(rawValue || "").trim().slice(0, 60);
+    if (state.suggestTimer) {
+      clearTimeout(state.suggestTimer);
+      state.suggestTimer = null;
+    }
+    if (!value || looksLikeUrl(value)) {
+      state.suggestions = [];
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(state.suggestCache, value)) {
+      state.suggestions = state.suggestCache[value].slice(0, SUGGEST_LIMIT);
+      if (state.suggestions.length) showSuggestions();
+      else hideHistory();
+      return;
+    }
+    var seq = ++state.suggestSeq;
+    var run = function () {
+      state.suggestTimer = null;
+      fetch("/api/start/suggest?q=" + encodeURIComponent(value), {
+        headers: { Accept: "application/json" },
+        cache: "no-store"
+      })
+        .then(function (response) {
+          if (!response.ok) throw new Error("suggest");
+          return response.json();
+        })
+        .then(function (data) {
+          if (seq !== state.suggestSeq || input.value.trim() !== value) return;
+          var clean = [];
+          var seen = {};
+          var items = data && Array.isArray(data.items) ? data.items : [];
+          items.forEach(function (item) {
+            var text = String(item || "").trim().slice(0, 80);
+            if (!text || seen[text]) return;
+            seen[text] = true;
+            clean.push(text);
+          });
+          clean = clean.slice(0, SUGGEST_LIMIT);
+          state.suggestCache[value] = clean;
+          state.suggestions = clean;
+          if (clean.length) showSuggestions();
+          else hideHistory();
+        })
+        .catch(function () {
+          if (seq !== state.suggestSeq || input.value.trim() !== value) return;
+          state.suggestions = [];
+          hideHistory();
+        });
+    };
+    if (immediate) run();
+    else state.suggestTimer = window.setTimeout(run, 160);
   }
 
   function hideHistory() {
@@ -1275,29 +1449,33 @@
 
   /* ---------- Dock 与捷径 ---------- */
 
-  function renderShortcutIcon(shortcut, className) {
+  function shortcutDisplayName(shortcut) {
+    if (shortcut.action === "theme") return linkThemeLabel();
+    return shortcut.name;
+  }
+
+  function shortcutDisplayIcon(shortcut) {
+    if (shortcut.action === "theme") return linkThemeIcon();
+    return SHORTCUT_ICONS[shortcut.icon] ? shortcut.icon : FALLBACK_ICON;
+  }
+
+  function shortcutIconNode(shortcut, className) {
     var icon = document.createElement("span");
     icon.className = className;
     icon.setAttribute("aria-hidden", "true");
-    if (shortcut.image) {
-      var image = document.createElement("img");
-      image.src = shortcut.image;
-      image.alt = "";
-      image.draggable = false;
-      icon.append(image);
-    } else {
-      icon.textContent = shortcut.icon || FALLBACK_ICON;
-    }
+    icon.innerHTML =
+      SHORTCUT_ICONS[shortcutDisplayIcon(shortcut)] || SHORTCUT_ICONS[FALLBACK_ICON];
     return icon;
   }
 
   function shortcutControl(shortcut, compact) {
+    var label = shortcutDisplayName(shortcut);
     var node = document.createElement(shortcut.action === "link" ? "a" : "button");
     node.className = compact ? "ls-tile" : "ls-shortcut-card";
     node.setAttribute("data-shortcut-id", shortcut.id);
-    node.setAttribute("data-label", shortcut.name);
-    node.setAttribute("aria-label", shortcut.name);
-    node.title = shortcut.name;
+    node.setAttribute("data-label", label);
+    node.setAttribute("aria-label", label);
+    node.title = label;
     if (shortcut.action === "link") {
       node.href = shortcut.url;
       node.draggable = false;
@@ -1307,24 +1485,19 @@
       }
     } else {
       node.type = "button";
-      if (shortcut.action === "theme") {
-        node.setAttribute("data-shortcut-theme", shortcut.value);
-      }
     }
-    node.append(
-      renderShortcutIcon(shortcut, compact ? "ls-tile-emoji" : "ls-shortcut-icon")
-    );
+    node.append(shortcutIconNode(shortcut, compact ? "ls-tile-emoji" : "ls-shortcut-icon"));
     if (!compact) {
       var name = document.createElement("span");
       name.className = "ls-shortcut-name";
-      name.textContent = shortcut.name;
+      name.textContent = label;
       node.append(name);
     }
     if (shortcut.action !== "link") {
       node.addEventListener("click", function (event) {
         event.preventDefault();
         if (shortcut.action === "theme") {
-          applyTheme(shortcut.value, true);
+          toggleTheme();
         } else if (shortcut.action === "placeholder") {
           showToast("云音乐页面即将上线。");
         } else if (shortcut.action === "wallpaper") {
@@ -1373,16 +1546,20 @@
     var stored = readJSON(SHORTCUTS_KEY, null);
     if (stored && typeof stored === "object" && !Array.isArray(stored)) {
       state.customShortcuts = sanitizeCustomShortcuts(stored.custom);
-      state.shortcutOrder = Array.isArray(stored.order)
-        ? stored.order.filter(function (id) {
-            return typeof id === "string";
-          })
-        : [];
+      var rawOrder = Array.isArray(stored.order) ? stored.order : [];
+      var normalized = [];
+      rawOrder.forEach(function (id) {
+        if (typeof id !== "string") return;
+        if (id === "theme-dark" || id === "theme-light") id = "theme";
+        if (normalized.indexOf(id) < 0) normalized.push(id);
+      });
+      state.shortcutOrder = normalized;
     } else {
       state.customShortcuts = [];
       state.shortcutOrder = [];
     }
     rebuildShortcuts();
+    saveShortcutState();
   }
 
   function saveShortcutState() {
@@ -1393,30 +1570,20 @@
   }
 
   function renderDock() {
+    if (!grid) return;
     grid.textContent = "";
-
-    allShortcutsBtn = document.createElement("button");
-    allShortcutsBtn.type = "button";
-    allShortcutsBtn.className = "ls-tile";
-    allShortcutsBtn.id = "spAllShortcuts";
-    allShortcutsBtn.setAttribute("data-label", "所有捷径");
-    allShortcutsBtn.setAttribute("aria-label", "打开所有捷径");
-    allShortcutsBtn.title = "所有捷径";
-    var gridIcon = document.createElement("span");
-    gridIcon.className = "ls-grid-icon";
-    gridIcon.setAttribute("aria-hidden", "true");
-    for (var i = 0; i < 9; i += 1) gridIcon.append(document.createElement("i"));
-    allShortcutsBtn.append(gridIcon);
-    allShortcutsBtn.addEventListener("click", openPanel);
-    grid.append(allShortcutsBtn);
-
     state.shortcuts.slice(0, DOCK_LIMIT).forEach(function (shortcut) {
       grid.append(shortcutControl(shortcut, true));
     });
-    syncThemeShortcuts();
+    if (allShortcutsBtn) {
+      allShortcutsBtn.setAttribute(
+        "aria-expanded",
+        isShortcutBoardOpen() ? "true" : "false"
+      );
+    }
   }
 
-  /* ---------- 所有捷径卡片 ---------- */
+  /* ---------- 所有捷径展开区 ---------- */
 
   var shortcutRemoveTimer = null;
 
@@ -1426,14 +1593,12 @@
       showToast("最多可添加 " + CUSTOM_LIMIT + " 个自定义网站。");
       return;
     }
-    iconInput.value = "";
+    iconInput.value = FALLBACK_ICON;
     nameInput.value = "";
     urlInput.value = "";
     errorEl.hidden = true;
     errorEl.textContent = "";
     form.hidden = false;
-    var body = document.getElementById("spShortcutBody");
-    if (body) body.scrollTop = 0;
     nameInput.focus({ preventScroll: true });
   }
 
@@ -1481,12 +1646,12 @@
     });
     rebuildShortcuts();
     saveShortcutState();
-    renderShortcutPanel();
+    renderShortcutBoard();
     renderDock();
     showToast("已删除自定义捷径。");
   }
 
-  function renderShortcutPanel() {
+  function renderShortcutBoard() {
     if (!shortcutGrid) return;
     shortcutGrid.textContent = "";
     state.shortcuts.forEach(function (shortcut) {
@@ -1516,20 +1681,16 @@
     var add = document.createElement("button");
     add.type = "button";
     add.id = "spShortcutAdd";
-    add.className = "ls-shortcut-card ls-shortcut-add";
+    add.className = "ls-shortcut-add";
     add.setAttribute("aria-label", "添加快捷方式");
     add.title = "添加快捷方式";
     var addIcon = document.createElement("span");
     addIcon.className = "ls-shortcut-icon";
     addIcon.setAttribute("aria-hidden", "true");
-    addIcon.textContent = "＋";
-    var addName = document.createElement("span");
-    addName.className = "ls-shortcut-name";
-    addName.textContent = "添加网站";
-    add.append(addIcon, addName);
+    addIcon.innerHTML = SHORTCUT_ICONS.plus;
+    add.append(addIcon);
     add.addEventListener("click", openShortcutForm);
     shortcutGrid.append(add);
-    syncThemeShortcuts();
   }
 
   form.addEventListener("submit", function (event) {
@@ -1551,7 +1712,7 @@
       showFormError("自定义网站数量已达上限。", nameInput);
       return;
     }
-    var icon = iconInput.value.trim().slice(0, 8) || FALLBACK_ICON;
+    var icon = normalizeCustomIcon(iconInput.value);
     var id =
       "custom-" +
       Date.now().toString(36) +
@@ -1569,7 +1730,7 @@
     rebuildShortcuts();
     saveShortcutState();
     closeShortcutForm();
-    renderShortcutPanel();
+    renderShortcutBoard();
     renderDock();
     showToast("已添加快捷方式。");
   });
@@ -1584,163 +1745,125 @@
     }
   });
 
-  /* ---------- 长按拖动捷径排序 ---------- */
+  /* ---------- 长按拖动排序（SortableJS） ---------- */
 
-  var shortcutDrag = null;
-  var shortcutSuppressClickUntil = 0;
+  var sortableInstances = [];
 
-  function shortcutDragItems(container) {
-    return Array.prototype.slice.call(
-      container.querySelectorAll("[data-shortcut-id]")
+  function shortcutOrderFrom(container) {
+    return Array.prototype.map.call(
+      container.querySelectorAll("[data-shortcut-id]"),
+      function (item) {
+        return item.getAttribute("data-shortcut-id");
+      }
     );
   }
 
-  function beginShortcutDrag(drag) {
-    if (!drag || shortcutDrag !== drag) return;
-    drag.timer = null;
-    drag.active = true;
-    drag.item.classList.add("is-dragging");
-    drag.container.classList.add("is-sorting");
-    try {
-      if (drag.item.setPointerCapture) {
-        drag.item.setPointerCapture(drag.pointerId);
-      }
-    } catch (err) {}
-  }
-
-  function cancelShortcutDrag() {
-    if (!shortcutDrag) return;
-    var drag = shortcutDrag;
-    if (drag.timer) clearTimeout(drag.timer);
-    if (drag.active) {
-      drag.item.classList.remove("is-dragging");
-      drag.container.classList.remove("is-sorting");
-    }
-    shortcutDrag = null;
-  }
-
-  function onShortcutPointerDown(event) {
-    if (event.button !== undefined && event.button !== 0) return;
-    if (event.isPrimary === false) return;
-    if (
-      event.target.closest &&
-      event.target.closest(".ls-shortcut-delete, .ls-shortcut-add")
-    ) {
-      return;
-    }
-    var item = event.target.closest ? event.target.closest("[data-shortcut-id]") : null;
-    if (!item) return;
-    var container = item.parentNode;
-    if (!container || !container.contains(item)) return;
-    if (shortcutDrag) cancelShortcutDrag();
-    var drag = {
-      pointerId: event.pointerId,
-      item: item,
-      container: container,
-      startX: event.clientX,
-      startY: event.clientY,
-      timer: null,
-      active: false
-    };
-    drag.timer = window.setTimeout(function () {
-      beginShortcutDrag(drag);
-    }, SHORTCUT_LONG_PRESS_MS);
-    shortcutDrag = drag;
-  }
-
-  function moveShortcutDrag(event) {
-    if (!shortcutDrag || event.pointerId !== shortcutDrag.pointerId) return;
-    if (!shortcutDrag.active) {
-      var dx = event.clientX - shortcutDrag.startX;
-      var dy = event.clientY - shortcutDrag.startY;
-      if (dx * dx + dy * dy > 64) cancelShortcutDrag();
-      return;
-    }
-    event.preventDefault();
-    var drag = shortcutDrag;
-    var items = shortcutDragItems(drag.container).filter(function (item) {
-      return item !== drag.item;
-    });
-    if (!items.length) return;
-    var best = null;
-    var bestDistance = Infinity;
-    items.forEach(function (item) {
-      var rect = item.getBoundingClientRect();
-      var cx = rect.left + rect.width / 2;
-      var cy = rect.top + rect.height / 2;
-      var distance =
-        (event.clientX - cx) * (event.clientX - cx) +
-        (event.clientY - cy) * (event.clientY - cy);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = item;
-      }
-    });
-    if (!best) return;
-    var rect = best.getBoundingClientRect();
-    var before = event.clientX < rect.left + rect.width / 2;
-    if (before) {
-      if (drag.item.nextElementSibling !== best) {
-        drag.container.insertBefore(drag.item, best);
-      }
-    } else if (best.nextElementSibling !== drag.item) {
-      drag.container.insertBefore(drag.item, best.nextElementSibling);
-    }
-  }
-
-  function finishShortcutDrag(event) {
-    if (!shortcutDrag || event.pointerId !== shortcutDrag.pointerId) return;
-    var drag = shortcutDrag;
-    if (drag.timer) clearTimeout(drag.timer);
-    shortcutDrag = null;
-    if (!drag.active) return;
-    drag.item.classList.remove("is-dragging");
-    drag.container.classList.remove("is-sorting");
-    shortcutSuppressClickUntil = Date.now() + 500;
-    try {
-      if (
-        drag.item.hasPointerCapture &&
-        drag.item.hasPointerCapture(event.pointerId)
-      ) {
-        drag.item.releasePointerCapture(event.pointerId);
-      }
-    } catch (err) {}
-    var order = shortcutDragItems(drag.container).map(function (item) {
-      return item.getAttribute("data-shortcut-id");
-    });
+  function handleShortcutSortEnd(event) {
+    var order = shortcutOrderFrom(event.from);
     if (!order.length) return;
+    if (order.join("|") === state.shortcutOrder.join("|")) return;
     state.shortcutOrder = order;
     rebuildShortcuts();
     saveShortcutState();
     renderDock();
-    renderShortcutPanel();
+    renderShortcutBoard();
   }
 
-  function suppressShortcutClick(event) {
-    if (Date.now() < shortcutSuppressClickUntil) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
+  function sortableOptions(draggableSelector, filterSelector) {
+    var options = {
+      animation: 260,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      delay: SHORTCUT_SORT_DELAY,
+      delayOnTouchOnly: false,
+      touchStartThreshold: 3,
+      forceFallback: true,
+      fallbackOnBody: true,
+      fallbackTolerance: 3,
+      fallbackClass: "ls-sortable-fallback",
+      ghostClass: "ls-sortable-ghost",
+      chosenClass: "ls-sortable-chosen",
+      dragClass: "ls-sortable-drag",
+      swapThreshold: 0.62,
+      invertSwap: true,
+      emptyInsertThreshold: 16,
+      scroll: false,
+      draggable: draggableSelector,
+      preventOnFilter: false,
+      onEnd: handleShortcutSortEnd
+    };
+    if (filterSelector) options.filter = filterSelector;
+    return options;
+  }
+
+  function initShortcutSorting() {
+    if (!window.Sortable) return;
+    sortableInstances.forEach(function (instance) {
+      try {
+        instance.destroy();
+      } catch (err) {}
+    });
+    sortableInstances = [];
+    if (shortcutGrid) {
+      sortableInstances.push(
+        Sortable.create(
+          shortcutGrid,
+          sortableOptions(".ls-shortcut-entry", ".ls-shortcut-delete")
+        )
+      );
+    }
+    if (grid) {
+      var dockSortOptions = sortableOptions(
+        ".ls-tile[data-shortcut-id]",
+        ""
+      );
+      dockSortOptions.fallbackOnBody = false;
+      sortableInstances.push(
+        Sortable.create(grid, dockSortOptions)
+      );
     }
   }
 
-  grid.addEventListener("pointerdown", onShortcutPointerDown);
-  shortcutGrid.addEventListener("pointerdown", onShortcutPointerDown);
-  window.addEventListener("pointermove", moveShortcutDrag, { passive: false });
-  window.addEventListener("pointerup", finishShortcutDrag);
-  window.addEventListener("pointercancel", finishShortcutDrag);
-  grid.addEventListener("click", suppressShortcutClick, true);
-  shortcutGrid.addEventListener("click", suppressShortcutClick, true);
+  /* ---------- 展开区开关 / 右键入口 / 壁纸面板 ---------- */
 
-  /* ---------- 面板开关与右键入口 ---------- */
+  function isShortcutBoardOpen() {
+    return Boolean(shortcutBoard && !shortcutBoard.hidden);
+  }
 
   function isAnyPanelOpen() {
-    return activePanel !== null;
+    return activePanel !== null || isShortcutBoardOpen();
+  }
+
+  function openShortcutBoard() {
+    if (isShortcutBoardOpen()) return;
+    if (activePanel) closePanel();
+    closeEngineMenu(false);
+    hideHistory();
+    if (document.activeElement === input) input.blur();
+    setSearching(false);
+    closeShortcutForm();
+    shortcutBoard.hidden = false;
+    body.classList.add("is-shortcuts-open");
+    if (allShortcutsBtn) allShortcutsBtn.setAttribute("aria-expanded", "true");
+    renderShortcutBoard();
+  }
+
+  function closeShortcutBoard() {
+    if (!isShortcutBoardOpen()) return;
+    closeShortcutForm();
+    shortcutBoard.hidden = true;
+    body.classList.remove("is-shortcuts-open");
+    if (allShortcutsBtn) allShortcutsBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleShortcutBoard() {
+    if (isShortcutBoardOpen()) closeShortcutBoard();
+    else openShortcutBoard();
   }
 
   function focusableInPanel(targetPanel) {
     return Array.prototype.filter.call(
       targetPanel.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
       ),
       function (element) {
         return !element.closest("[hidden]") && element.offsetParent !== null;
@@ -1748,9 +1871,9 @@
     );
   }
 
-  function showPanel(target) {
-    if (!target) return;
-    if (activePanel === target) return;
+  function openWallpaperPanel() {
+    if (activePanel === wallpaperPanel) return;
+    closeShortcutBoard();
     if (state.panelTimer) {
       clearTimeout(state.panelTimer);
       state.panelTimer = null;
@@ -1759,33 +1882,15 @@
     hideHistory();
     if (document.activeElement === input) input.blur();
     setSearching(false);
-    if (activePanel && activePanel !== target) {
-      activePanel.classList.remove("is-open");
-      activePanel.hidden = true;
-    }
-    if (target === wallpaperPanel) closeShortcutForm();
-    activePanel = target;
+    activePanel = wallpaperPanel;
     overlay.hidden = false;
-    target.hidden = false;
-    void target.offsetHeight;
+    wallpaperPanel.hidden = false;
+    void wallpaperPanel.offsetHeight;
     overlay.classList.add("is-open");
-    target.classList.add("is-open");
+    wallpaperPanel.classList.add("is-open");
     body.classList.add("is-panel-open");
-    if (target === panel) {
-      renderShortcutPanel();
-      panelClose.focus({ preventScroll: true });
-    } else {
-      renderWallpaperPanel();
-      wallpaperClose.focus({ preventScroll: true });
-    }
-  }
-
-  function openPanel() {
-    showPanel(panel);
-  }
-
-  function openWallpaperPanel() {
-    showPanel(wallpaperPanel);
+    renderWallpaperPanel();
+    wallpaperClose.focus({ preventScroll: true });
   }
 
   function closePanel() {
@@ -1795,12 +1900,10 @@
     overlay.classList.remove("is-open");
     body.classList.remove("is-panel-open");
     activePanel = null;
-    closeShortcutForm();
     if (state.panelTimer) clearTimeout(state.panelTimer);
     state.panelTimer = window.setTimeout(function () {
       state.panelTimer = null;
       if (activePanel) return;
-      panel.hidden = true;
       wallpaperPanel.hidden = true;
       overlay.hidden = true;
       var active = document.activeElement;
@@ -1855,14 +1958,35 @@
     true
   );
 
-  panelClose.addEventListener("click", closePanel);
+  if (allShortcutsBtn) {
+    allShortcutsBtn.addEventListener("click", toggleShortcutBoard);
+  }
   wallpaperClose.addEventListener("click", closePanel);
   overlay.addEventListener("click", closePanel);
-  bindPanelKeyboard(panel);
   bindPanelKeyboard(wallpaperPanel);
 
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && isShortcutBoardOpen()) {
+      event.preventDefault();
+      closeShortcutBoard();
+    }
+  });
+
+  document.addEventListener("click", function (event) {
+    if (!isShortcutBoardOpen()) return;
+    if (
+      event.target.closest &&
+      (event.target.closest("#spShortcutBoard") ||
+        event.target.closest("#spDock"))
+    ) {
+      return;
+    }
+    closeShortcutBoard();
+  });
+
   document.addEventListener("contextmenu", function (event) {
-    if (isAnyPanelOpen()) return;
+    event.preventDefault();
+    if (isShortcutBoardOpen() || activePanel) return;
     var target = event.target;
     if (
       target &&
@@ -1873,8 +1997,7 @@
     ) {
       return;
     }
-    event.preventDefault();
-    openPanel();
+    openShortcutBoard();
   });
 
   /* ---------- 全局快捷键 ---------- */
@@ -1911,12 +2034,13 @@
   state.quoteIndex = Math.floor(Date.now() / 86400000) % QUOTES.length;
 
   setEngine(state.engine);
-  applyTheme(themePref(), false);
+  applyTheme(themePref());
   renderClock();
   renderHistory();
   renderQuote(false);
   renderDock();
-  renderShortcutPanel();
+  renderShortcutBoard();
+  initShortcutSorting();
   updateSubmitLabel();
   // 备案号只在本次页面里隐藏，刷新后重新显示
   applyFooterHidden(false);

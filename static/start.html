@@ -49,55 +49,29 @@
 
       <div class="ls-menu ls-history" id="spHistory" hidden>
         <div class="ls-menu-head">
-          <span>最近搜索</span>
+          <span id="spHistoryTitle">最近搜索</span>
           <button class="ls-menu-clear" id="spHistoryClear" type="button">清空</button>
         </div>
         <div class="ls-history-list" id="spHistoryList"></div>
       </div>
     </form>
 
-    <section class="ls-quote" id="spQuote" aria-live="polite">
-      <div class="ls-quote-body">
-        <p class="ls-quote-text" id="spQuoteText">「少无适俗韵，性本爱丘山。」</p>
-        <p class="ls-quote-source" id="spQuoteSource">—— 归园田居·其一</p>
-      </div>
-      <button class="ls-quote-next" id="spQuoteNext" type="button" aria-label="换一句" title="换一句">
-        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
-      </button>
-    </section>
-
-    <nav class="ls-dock" id="spDock" aria-label="快捷入口">
-      <div class="ls-dock-inner" id="spGrid"></div>
-    </nav>
-
-    <footer class="ls-footer" id="spFooter">
-      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">陕ICP备2026028018号-1</a>
-      <span class="ls-footer-sep" aria-hidden="true">|</span>
-      <a class="ls-footer-police" href="https://beian.mps.gov.cn/#/query/webSearch?code=61048102000236" rel="noreferrer" target="_blank"><img src="/static/site/gongan-beian.png" alt="" width="16" height="18" decoding="async">陕公网安备61048102000236号</a>
-      <button class="ls-footer-close" id="spFooterClose" type="button" aria-label="隐藏备案信息" title="隐藏备案信息">×</button>
-    </footer>
-  </main>
-
-  <div class="ls-toast" id="spToast" role="status" aria-live="polite" hidden></div>
-
-  <!-- 所有捷径 / 壁纸偏好：桌面端的卡片面板。 -->
-  <div class="ls-overlay" id="spPanelBackdrop" hidden></div>
-  <section class="ls-panel ls-shortcut-panel" id="spPanel" role="dialog" aria-modal="true" aria-labelledby="spPanelTitle" hidden>
-    <header class="ls-panel-head">
-      <div>
-        <h1 id="spPanelTitle">所有捷径</h1>
-        <p class="ls-panel-desc">长按卡片拖动排序，点击即可打开或切换。</p>
-      </div>
-      <button class="ls-panel-close" id="spPanelClose" type="button" aria-label="关闭">×</button>
-    </header>
-
-    <div class="ls-panel-body" id="spShortcutBody">
-      <form class="ls-form" id="spLinkForm" hidden novalidate>
+    <section class="ls-shortcut-board" id="spShortcutBoard" aria-label="所有捷径" hidden>
+      <form class="ls-form ls-shortcut-form" id="spLinkForm" hidden novalidate>
         <p class="ls-form-title">添加自定义网站</p>
         <div class="ls-form-row">
           <label class="ls-form-field ls-form-field--icon">
             <span>图标</span>
-            <input id="spLinkIcon" maxlength="8" autocomplete="off" placeholder="🔗" aria-label="图标">
+            <select id="spLinkIcon" aria-label="图标">
+              <option value="globe">网页</option>
+              <option value="link">链接</option>
+              <option value="star">星标</option>
+              <option value="folder">文件夹</option>
+              <option value="mail">邮件</option>
+              <option value="chat">聊天</option>
+              <option value="play">播放</option>
+              <option value="code">代码</option>
+            </select>
           </label>
           <label class="ls-form-field">
             <span>名称</span>
@@ -114,24 +88,41 @@
           <button class="ls-btn" id="spLinkSave" type="submit">保存</button>
         </div>
       </form>
-
       <div class="ls-shortcut-grid" id="spShortcutGrid"></div>
-    </div>
+    </section>
 
-    <footer class="ls-panel-foot ls-shortcut-foot">
-      <div class="ls-panel-row ls-panel-row--meta">
-        <a href="/">← 回到 Error酱首页</a>
-        <span class="ls-meta-actions">
-          <button class="ls-linkish" id="spFooterRestore" type="button" hidden>显示备案号</button>
-        </span>
+    <section class="ls-quote" id="spQuote" aria-live="polite">
+      <div class="ls-quote-body">
+        <p class="ls-quote-text" id="spQuoteText">「少无适俗韵，性本爱丘山。」</p>
+        <p class="ls-quote-source" id="spQuoteSource">—— 归园田居·其一</p>
       </div>
-      <p class="ls-credit">
-        视觉参考 <a href="https://www.limestart.cn/" target="_blank" rel="noopener noreferrer">青柠起始页</a>
-        · 动效参考 <a href="https://github.com/leishifu666/LeiBox" target="_blank" rel="noopener noreferrer">LeiBox</a>
-      </p>
-    </footer>
-  </section>
+      <button class="ls-quote-next" id="spQuoteNext" type="button" aria-label="换一句" title="换一句">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+      </button>
+    </section>
 
+    <nav class="ls-dock" id="spDock" aria-label="快捷入口">
+      <div class="ls-dock-inner" id="spDockInner">
+        <button class="ls-tile" id="spAllShortcuts" type="button" data-label="所有捷径" aria-label="打开所有捷径" aria-expanded="false" title="所有捷径">
+          <span class="ls-grid-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </button>
+        <div class="ls-dock-shortcuts" id="spGrid"></div>
+      </div>
+    </nav>
+
+    <footer class="ls-footer" id="spFooter">
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">陕ICP备2026028018号-1</a>
+      <span class="ls-footer-sep" aria-hidden="true">|</span>
+      <a class="ls-footer-police" href="https://beian.mps.gov.cn/#/query/webSearch?code=61048102000236" rel="noreferrer" target="_blank"><img src="/static/site/gongan-beian.png" alt="" width="16" height="18" decoding="async">陕公网安备61048102000236号</a>
+      <button class="ls-footer-close" id="spFooterClose" type="button" aria-label="隐藏备案信息" title="隐藏备案信息">×</button>
+    </footer>
+    <button class="ls-footer-restore ls-linkish" id="spFooterRestore" type="button" hidden>显示备案号</button>
+  </main>
+
+  <div class="ls-toast" id="spToast" role="status" aria-live="polite" hidden></div>
+
+  <!-- 壁纸偏好：桌面端的卡片面板。 -->
+  <div class="ls-overlay" id="spPanelBackdrop" hidden></div>
   <section class="ls-panel ls-wallpaper-panel" id="spWallpaperPanel" role="dialog" aria-modal="true" aria-labelledby="spWallpaperTitle" hidden>
     <header class="ls-panel-head">
       <div>
@@ -154,7 +145,7 @@
     </div>
   </section>
 
-  <div class="ls-sweep" id="spSweep" aria-hidden="true"></div>
+  <script src="/static/vendor/Sortable.min.js"></script>
   <script src="/static/start.js"></script>
 </body>
 </html>

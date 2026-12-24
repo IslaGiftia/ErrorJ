@@ -18,6 +18,9 @@
   --ls-line-strong: rgba(255, 255, 255, 0.18);
   --ls-glass: rgba(0, 0, 0, 0.42);
   --ls-glass-strong: rgba(0, 0, 0, 0.52);
+  --ls-search-focus-bg: rgba(10, 13, 16, 0.8);
+  --ls-suggest-bg: rgba(76, 80, 78, 0.48);
+  --ls-suggest-border: rgba(255, 255, 255, 0.16);
   --ls-panel: rgba(16, 16, 18, 0.74);
   --ls-tile: rgba(30, 30, 30, 0.8);
   --ls-tile-hover: rgba(44, 44, 46, 0.92);
@@ -39,6 +42,9 @@
   --ls-line-strong: rgba(27, 29, 34, 0.16);
   --ls-glass: rgba(255, 255, 255, 0.42);
   --ls-glass-strong: rgba(255, 255, 255, 0.58);
+  --ls-search-focus-bg: rgba(12, 15, 20, 0.72);
+  --ls-suggest-bg: rgba(255, 255, 255, 0.56);
+  --ls-suggest-border: rgba(255, 255, 255, 0.78);
   --ls-panel: rgba(250, 250, 252, 0.86);
   --ls-tile: rgba(255, 255, 255, 0.58);
   --ls-tile-hover: rgba(255, 255, 255, 0.78);
@@ -246,7 +252,7 @@ body.is-panel-open .ls-stage {
 
 .ls-search:focus-within {
   border-color: rgba(255, 255, 255, 0.18);
-  background: var(--ls-glass-strong);
+  background: var(--ls-search-focus-bg);
   box-shadow:
     0 10px 40px rgba(0, 0, 0, 0.32),
     0 0 0 1px rgba(255, 255, 255, 0.12),
@@ -403,9 +409,9 @@ body.is-searching .ls-input::placeholder {
   z-index: 12;
   width: 100%;
   padding: 6px;
-  border: 1px solid var(--ls-line);
+  border: 1px solid var(--ls-suggest-border);
   border-radius: 16px;
-  background: var(--ls-panel);
+  background: var(--ls-suggest-bg);
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
   -webkit-backdrop-filter: blur(32px) saturate(1.6);
   backdrop-filter: blur(32px) saturate(1.6);
@@ -1330,46 +1336,6 @@ body.is-searching .ls-footer {
   }
 }
 
-/* ---------- 主题切换光带 ---------- */
-
-.ls-sweep {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: linear-gradient(
-    105deg,
-    transparent 0% 32%,
-    rgba(167, 139, 250, 0.3) 42%,
-    rgba(255, 255, 255, 0.34) 50%,
-    rgba(56, 189, 248, 0.26) 58%,
-    transparent 70%
-  );
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-120%);
-}
-
-.ls-sweep.is-running {
-  animation: ls-sweep 0.72s var(--ls-ease);
-}
-
-@keyframes ls-sweep {
-  0% {
-    opacity: 0;
-    transform: translateX(-120%);
-  }
-  16% {
-    opacity: 1;
-  }
-  82% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(120%);
-  }
-}
-
 /* ---------- 移动端 ---------- */
 
 /* 平板也保持 16px 输入字号，避免聚焦时被系统放大 */
@@ -1636,11 +1602,12 @@ html[data-theme="light"] .ls-search:hover {
 }
 
 html[data-theme="light"] .ls-search:focus-within {
-  border-color: rgba(85, 70, 196, 0.35);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--ls-search-focus-bg);
   box-shadow:
-    0 10px 40px rgba(31, 35, 48, 0.16),
-    0 0 0 1px rgba(85, 70, 196, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 10px 40px rgba(31, 35, 48, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 html[data-theme="light"] .ls-search::before {
@@ -1662,12 +1629,29 @@ html[data-theme="light"] .ls-input::placeholder {
   color: rgba(27, 29, 34, 0.66);
 }
 
+html[data-theme="light"] .ls-search:focus-within .ls-input {
+  color: #fff;
+  caret-color: #fff;
+}
+
+html[data-theme="light"] .ls-search:focus-within .ls-input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+
 html[data-theme="light"] .ls-icon {
   color: rgba(27, 29, 34, 0.68);
 }
 
+html[data-theme="light"] .ls-search:focus-within .ls-icon {
+  color: rgba(255, 255, 255, 0.82);
+}
+
 html[data-theme="light"] .ls-icon:hover {
   background: rgba(0, 0, 0, 0.07);
+}
+
+html[data-theme="light"] .ls-search:focus-within .ls-icon:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 html[data-theme="light"] .ls-engine-mark {
@@ -2521,6 +2505,319 @@ html[data-theme="light"] .ls-panel .ls-credit a:hover {
   .ls-shortcut-delete {
     opacity: 0.86;
     pointer-events: auto;
+  }
+}
+
+/* ---------- 展开式捷径网格（主页面内） ---------- */
+
+.ls-shortcut-board {
+  width: min(840px, calc(100vw - 40px));
+  margin-top: 10px;
+}
+
+body.is-shortcuts-open .ls-search,
+body.is-shortcuts-open .ls-quote {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.is-shortcuts-open .ls-blur {
+  background: rgba(0, 0, 0, 0.16);
+  -webkit-backdrop-filter: blur(22px) saturate(1.12);
+  backdrop-filter: blur(22px) saturate(1.12);
+}
+
+html[data-theme="light"] body.is-shortcuts-open .ls-blur {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ls-shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 104px);
+  justify-content: center;
+  gap: 26px clamp(24px, 4.7vw, 76px);
+  padding: 0;
+}
+
+.ls-shortcut-entry {
+  min-width: 0;
+}
+
+.ls-shortcut-card {
+  width: 100%;
+  gap: 10px;
+  color: var(--ls-text);
+}
+
+.ls-shortcut-icon {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--ls-line);
+  border-radius: 18px;
+  background: var(--ls-tile);
+  color: var(--ls-text);
+  box-shadow: none;
+}
+
+.ls-shortcut-card:hover .ls-shortcut-icon,
+.ls-shortcut-card:focus-visible .ls-shortcut-icon {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile-hover);
+  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.22);
+  transform: translateY(-5px) scale(1.02);
+}
+
+.ls-shortcut-name {
+  color: var(--ls-text);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.ls-shortcut-icon .ls-flat-icon {
+  width: 49%;
+  height: 49%;
+}
+
+.ls-tile-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ls-tile-emoji .ls-flat-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.ls-flat-icon {
+  display: block;
+  overflow: visible;
+}
+
+.ls-flat-github {
+  color: #e5e7eb;
+}
+
+html[data-theme="light"] .ls-flat-github {
+  color: #24292f;
+}
+
+.ls-shortcut-add {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ls-shortcut-add .ls-shortcut-icon {
+  color: var(--ls-text);
+  border: 1px solid var(--ls-line);
+  background: var(--ls-tile);
+}
+
+.ls-shortcut-add .ls-flat-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.ls-shortcut-add:hover .ls-shortcut-icon,
+.ls-shortcut-add:focus-visible .ls-shortcut-icon {
+  border-color: var(--ls-text);
+  background: var(--ls-tile-hover);
+  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.22);
+  transform: translateY(-5px) scale(1.02);
+}
+
+#spAllShortcuts[aria-expanded="true"] {
+  background: var(--ls-tile-hover);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28);
+}
+
+.ls-dock-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+#spShortcutBoard .ls-form {
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--ls-line);
+  border-radius: 14px;
+  background: var(--ls-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+#spShortcutBoard .ls-form-title {
+  color: var(--ls-text);
+}
+
+#spShortcutBoard .ls-form-field {
+  color: var(--ls-muted);
+}
+
+#spShortcutBoard .ls-form-field input,
+#spShortcutBoard .ls-form-field select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ls-line);
+  border-radius: 9px;
+  background: var(--ls-tile);
+  color: var(--ls-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+#spShortcutBoard .ls-form-field select {
+  cursor: pointer;
+}
+
+#spShortcutBoard .ls-form-field input:focus,
+#spShortcutBoard .ls-form-field select:focus {
+  border-color: var(--ls-line-strong);
+  outline: none;
+}
+
+#spShortcutBoard .ls-form-error {
+  color: #ff9a9a;
+}
+
+html[data-theme="light"] #spShortcutBoard .ls-form-error {
+  color: #b42318;
+}
+
+#spShortcutBoard .ls-btn {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile);
+  color: var(--ls-text);
+}
+
+#spShortcutBoard .ls-btn:hover {
+  background: var(--ls-tile-hover);
+}
+
+#spShortcutBoard .ls-btn--ghost {
+  background: transparent;
+}
+
+.ls-footer-restore {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 2;
+  padding: 4px 10px;
+  border: 1px solid var(--ls-line);
+  border-radius: 999px;
+  background: var(--ls-glass);
+  color: var(--ls-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.ls-footer-restore:hover {
+  color: var(--ls-text);
+}
+
+/* SortableJS：拖动中的卡片明显抬起，其余卡片淡出，落位平滑过渡。 */
+.ls-sortable-fallback,
+.ls-sortable-drag {
+  z-index: 9999 !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  cursor: grabbing !important;
+  filter: drop-shadow(0 20px 24px rgba(0, 0, 0, 0.34));
+}
+
+.ls-shortcut-entry.ls-sortable-fallback,
+.ls-shortcut-entry.ls-sortable-drag {
+  overflow: visible !important;
+}
+
+.ls-shortcut-entry.ls-sortable-fallback .ls-shortcut-icon,
+.ls-shortcut-entry.ls-sortable-drag .ls-shortcut-icon {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile-hover);
+  box-shadow:
+    0 24px 46px rgba(0, 0, 0, 0.42),
+    0 0 0 1px var(--ls-line-strong);
+  transform: translateY(-6px) scale(1.14) rotate(-3deg);
+}
+
+.ls-shortcut-entry.ls-sortable-fallback .ls-shortcut-delete,
+.ls-shortcut-entry.ls-sortable-drag .ls-shortcut-delete {
+  display: none;
+}
+
+.ls-shortcut-entry.ls-sortable-ghost,
+.ls-tile.ls-sortable-ghost {
+  opacity: 0.24;
+}
+
+.ls-shortcut-entry.ls-sortable-ghost {
+  opacity: 1;
+}
+
+.ls-shortcut-entry.ls-sortable-ghost .ls-shortcut-icon {
+  border: 1px dashed var(--ls-line-strong);
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.65;
+  transform: scale(0.95);
+}
+
+.ls-shortcut-entry.ls-sortable-ghost .ls-shortcut-name {
+  opacity: 0;
+}
+
+.ls-tile.ls-sortable-fallback,
+.ls-tile.ls-sortable-drag {
+  border-radius: 12px;
+  background: var(--ls-tile-hover) !important;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.42),
+    0 0 0 1px var(--ls-line-strong) !important;
+  rotate: -2deg;
+  scale: 1.16;
+}
+
+.ls-tile.ls-sortable-ghost {
+  box-shadow: none;
+  scale: 0.9;
+}
+
+@media (max-width: 720px) {
+  .ls-dock-shortcuts {
+    display: contents;
+  }
+
+  .ls-shortcut-board {
+    width: calc(100vw - 24px);
+    margin-top: 8px;
+  }
+
+  .ls-shortcut-grid {
+    grid-template-columns: repeat(3, minmax(0, 86px));
+    justify-content: center;
+    gap: 20px clamp(16px, 6vw, 36px);
+  }
+}
+
+@media (max-width: 420px) {
+  .ls-shortcut-grid {
+    grid-template-columns: repeat(3, minmax(0, 78px));
+    gap: 18px 16px;
   }
 }
 

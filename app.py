@@ -67,6 +67,11 @@ BING_WALLPAPER_API = (
 )
 BING_WALLPAPER_CACHE = {"expires": 0.0, "items": []}
 BING_WALLPAPER_LOCK = threading.Lock()
+SEARCH_SUGGEST_API = "https://suggestion.baidu.com/su"
+SEARCH_SUGGEST_CACHE = {}
+SEARCH_SUGGEST_LOCK = threading.Lock()
+SEARCH_SUGGEST_TTL = 300
+SEARCH_SUGGEST_CACHE_LIMIT = 256
 MAP_PUBLIC = os.environ.get("INVENTORY_MAP_PUBLIC", "1").strip().lower() not in (
     "0",
     "false",
@@ -162,6 +167,7 @@ ALWAYS_PUBLIC_APIS = {
     "/api/site/reports",
     "/api/site/upload-limits",
     "/api/start/wallpaper",
+    "/api/start/suggest",
     "/api/site/notifications/unread",
     "/api/auth/status",
     "/api/login",
@@ -958,6 +964,64 @@ def parse_bing_wallpaper(payload):
         if len(items) >= 8:
             break
     return items
+
+
+def parse_search_suggestions(payload):
+    """把百度联想接口的 JSONP 文本整理成前端可直接展示的词条列表。"""
+    text = payload if isinstance(payload, str) else ""
+    match = re.search(r"s:(\[.*\])\s*[,}]", text, re.S)
+    if not match:
+        return []
+    try:
+        values = json.loads(match.group(1))
+    except (TypeError, ValueError):
+        return []
+    items = []
+    seen = set()
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        item = value.strip()[:80]
+        if not item or item in seen:
+            continue
+        seen.add(item)
+        items.append(item)
+        if len(items) >= 8:
+            break
+    return items
+
+
+def search_suggestions(query_text):
+    """获取搜索联想词；短时缓存，网络失败时静默返回空列表。"""
+    query_value = str(query_text or "").strip()[:60]
+    if not query_value:
+        return []
+    now = time.time()
+    with SEARCH_SUGGEST_LOCK:
+        cached = SEARCH_SUGGEST_CACHE.get(query_value)
+        if cached and cached["expires"] > now:
+            return list(cached["items"])
+    items = []
+    try:
+        request = Request(
+            SEARCH_SUGGEST_API + "?" + urlencode({"wd": query_value, "cb": ""}),
+            headers={"User-Agent": "Mozilla/5.0 (compatible; ErrorJiang/1.0)"},
+        )
+        with urlopen(
+            request, timeout=4, context=ssl.create_default_context()
+        ) as response:
+            raw = response.read(200000)
+        items = parse_search_suggestions(raw.decode("gbk", "replace"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, UnicodeError):
+        pass
+    with SEARCH_SUGGEST_LOCK:
+        if len(SEARCH_SUGGEST_CACHE) >= SEARCH_SUGGEST_CACHE_LIMIT:
+            SEARCH_SUGGEST_CACHE.clear()
+        SEARCH_SUGGEST_CACHE[query_value] = {
+            "expires": now + (SEARCH_SUGGEST_TTL if items else 30),
+            "items": items,
+        }
+    return list(items)
 
 
 def bing_wallpaper_items():
@@ -9518,6 +9582,16 @@ class InventoryHandler(BaseHTTPRequestHandler):
     def api_start_wallpaper(self):
         self.send_json(200, {"items": bing_wallpaper_items()})
 
+    def api_start_suggest(self, params):
+        query_text = str((params.get("q") or [""])[0]).strip()[:60]
+        self.send_json(
+            200,
+            {
+                "query": query_text,
+                "items": search_suggestions(query_text) if query_text else [],
+            },
+        )
+
     def api_site_user_status_save(self, payload):
         """本人设置自己的展示状态：在线 / 在线-<设备> / 隐身。
 
@@ -11133,6 +11207,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_download_tabs()
             elif path == "/api/start/wallpaper":
                 self.api_start_wallpaper()
+            elif path == "/api/start/suggest":
+                self.api_start_suggest(query)
             elif path == "/api/dashboard":
                 self.api_dashboard()
             elif path == "/api/categories":
