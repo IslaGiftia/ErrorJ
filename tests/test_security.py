@@ -4943,8 +4943,10 @@ class StartPageTests(unittest.TestCase):
     def test_start_page_compact_shortcut_grid_gaussian_menu_and_exit_animation(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
-        self.assertIn("grid-template-columns: repeat(5, 68px);", css)
-        self.assertIn("grid-auto-rows: 90.2px;", css)
+        self.assertIn("grid-template-columns: repeat(5, var(--sc-tile));", css)
+        self.assertIn("--sc-tile: clamp(72px, 5.56vw, 96px);", css)
+        self.assertIn("--sc-gap: clamp(45px, 3.475vw, 60px);", css)
+        self.assertIn("grid-auto-rows: calc(var(--sc-tile) + var(--sc-extra));", css)
         self.assertIn("--ls-suggest-bg: rgba(0, 0, 0, 0.08);", css)
         self.assertIn("--ls-suggest-bg: rgba(255, 255, 255, 0.08);", css)
         self.assertIn("backdrop-filter: blur(22px);", css)
@@ -4952,6 +4954,10 @@ class StartPageTests(unittest.TestCase):
         self.assertIn('shortcutBoard.classList.add("is-closing")', script)
         self.assertIn("shortcutBoardClickGuardUntil", script)
         self.assertIn(".ls-shortcut-card, .ls-shortcut-add, .ls-shortcut-delete", script)
+        self.assertIn('addName.textContent = "添加网站";', script)
+        self.assertIn('window.open(url, "_blank", "noopener")', script)
+        self.assertNotIn("window.location.href = url", script)
+        self.assertIn('node.target = "_blank";', script)
 
     def test_start_page_light_theme_and_footer_clearance(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")

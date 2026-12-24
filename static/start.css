@@ -2553,13 +2553,17 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
 }
 
 .ls-shortcut-grid {
+  --sc-tile: clamp(72px, 5.56vw, 96px);
+  --sc-gap: clamp(45px, 3.475vw, 60px);
+  --sc-extra: 27.5px;
   display: grid;
-  grid-template-columns: repeat(5, 68px);
-  grid-auto-rows: 90.2px;
+  grid-template-columns: repeat(5, var(--sc-tile));
+  grid-auto-rows: calc(var(--sc-tile) + var(--sc-extra));
   justify-content: center;
   align-content: start;
-  gap: 9px calc(clamp(24px, 4.7vw, 76px) + 45px);
-  min-height: 289px;
+  column-gap: var(--sc-gap);
+  row-gap: calc(var(--sc-gap) - var(--sc-extra));
+  min-height: calc(3 * var(--sc-tile) + 2 * var(--sc-gap) + var(--sc-extra));
   padding: 0;
 }
 
@@ -2569,7 +2573,7 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
 
 .ls-shortcut-card {
   width: 100%;
-  gap: 6px;
+  gap: 10px;
   color: var(--ls-text);
 }
 
@@ -2577,7 +2581,7 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid var(--ls-line);
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--ls-tile);
   color: var(--ls-text);
   box-shadow: none;
@@ -2593,7 +2597,7 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
 
 .ls-shortcut-name {
   color: var(--ls-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.35;
@@ -2646,8 +2650,12 @@ html[data-theme="light"] .ls-flat-github {
 }
 
 .ls-shortcut-add .ls-flat-icon {
-  width: 24px;
-  height: 24px;
+  width: 34%;
+  height: 34%;
+}
+
+.ls-shortcut-add .ls-shortcut-name {
+  color: var(--ls-muted);
 }
 
 .ls-shortcut-add:hover .ls-shortcut-icon,
@@ -2832,19 +2840,17 @@ html[data-theme="light"] #spShortcutBoard .ls-form-error {
   }
 
   .ls-shortcut-grid {
-    grid-template-columns: repeat(3, minmax(0, 74px));
-    grid-auto-rows: 96.2px;
-    justify-content: center;
-    min-height: 0;
-    gap: 14px clamp(18px, 7vw, 48px);
+    --sc-tile: clamp(68px, 20vw, 78px);
+    grid-template-columns: repeat(3, var(--sc-tile));
+    column-gap: clamp(24px, 7vw, 48px);
+    row-gap: 12px;
+    min-height: calc(3 * var(--sc-tile) + 3 * var(--sc-extra) + 24px);
   }
 }
 
 @media (max-width: 420px) {
   .ls-shortcut-grid {
-    grid-template-columns: repeat(3, minmax(0, 68px));
-    grid-auto-rows: 90.2px;
-    gap: 12px 20px;
+    --sc-tile: 68px;
   }
 }
 

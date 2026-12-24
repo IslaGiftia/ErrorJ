@@ -809,7 +809,7 @@
     renderHistory();
   }
 
-  function runSearch(newTab) {
+  function runSearch() {
     var query = input.value.trim();
     if (!query) {
       input.focus({ preventScroll: true });
@@ -822,8 +822,15 @@
       url = engineById(state.engine).url + encodeURIComponent(query);
       rememberSearch(query);
     }
-    if (newTab) window.open(url, "_blank", "noopener");
-    else window.location.href = url;
+    window.open(url, "_blank", "noopener");
+    input.value = "";
+    resetSuggestions();
+    state.suggestions = [];
+    updateSubmitLabel();
+    hideHistory();
+    closeEngineMenu(false);
+    if (document.activeElement === input) input.blur();
+    setSearching(false);
   }
 
   function updateSubmitLabel() {
@@ -1479,10 +1486,8 @@
     if (shortcut.action === "link") {
       node.href = shortcut.url;
       node.draggable = false;
-      if (isExternal(shortcut.url)) {
-        node.target = "_blank";
-        node.rel = "noopener noreferrer";
-      }
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
     } else {
       node.type = "button";
     }
@@ -1683,14 +1688,17 @@
     var add = document.createElement("button");
     add.type = "button";
     add.id = "spShortcutAdd";
-    add.className = "ls-shortcut-add";
+    add.className = "ls-shortcut-card ls-shortcut-add";
     add.setAttribute("aria-label", "添加快捷方式");
     add.title = "添加快捷方式";
     var addIcon = document.createElement("span");
     addIcon.className = "ls-shortcut-icon";
     addIcon.setAttribute("aria-hidden", "true");
     addIcon.innerHTML = SHORTCUT_ICONS.plus;
-    add.append(addIcon);
+    var addName = document.createElement("span");
+    addName.className = "ls-shortcut-name";
+    addName.textContent = "添加网站";
+    add.append(addIcon, addName);
     add.addEventListener("click", openShortcutForm);
     shortcutGrid.append(add);
   }
