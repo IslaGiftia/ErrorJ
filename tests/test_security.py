@@ -4940,6 +4940,19 @@ class StartPageTests(unittest.TestCase):
         context = script[script.index('document.addEventListener("contextmenu"') :]
         self.assertIn("event.preventDefault()", context[:500])
 
+    def test_start_page_compact_shortcut_grid_gaussian_menu_and_exit_animation(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        self.assertIn("grid-template-columns: repeat(5, 68px);", css)
+        self.assertIn("grid-auto-rows: 90.2px;", css)
+        self.assertIn("--ls-suggest-bg: rgba(0, 0, 0, 0.08);", css)
+        self.assertIn("--ls-suggest-bg: rgba(255, 255, 255, 0.08);", css)
+        self.assertIn("backdrop-filter: blur(22px);", css)
+        self.assertIn(".ls-shortcut-board.is-closing", css)
+        self.assertIn('shortcutBoard.classList.add("is-closing")', script)
+        self.assertIn("shortcutBoardClickGuardUntil", script)
+        self.assertIn(".ls-shortcut-card, .ls-shortcut-add, .ls-shortcut-delete", script)
+
     def test_start_page_light_theme_and_footer_clearance(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         # 浅色主题不再用大面积白色蒙层盖住壁纸

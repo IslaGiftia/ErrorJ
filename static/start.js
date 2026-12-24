@@ -14,7 +14,7 @@
   var CUSTOM_WALLPAPER_KEY = "errorStartCustomWallpaper";
   var HISTORY_LIMIT = 8;
   var SUGGEST_LIMIT = 8;
-  var CUSTOM_LIMIT = 16;
+  var CUSTOM_LIMIT = 8;
   var DOCK_LIMIT = 24;
   var SHORTCUT_SORT_DELAY = 150;
   var FALLBACK_ICON = "globe";
@@ -1586,6 +1586,8 @@
   /* ---------- 所有捷径展开区 ---------- */
 
   var shortcutRemoveTimer = null;
+  var shortcutBoardTimer = null;
+  var shortcutBoardClickGuardUntil = 0;
 
   function openShortcutForm() {
     if (!form) return;
@@ -1761,6 +1763,7 @@
   function handleShortcutSortEnd(event) {
     var order = shortcutOrderFrom(event.from);
     if (!order.length) return;
+    shortcutBoardClickGuardUntil = Date.now() + 360;
     if (order.join("|") === state.shortcutOrder.join("|")) return;
     state.shortcutOrder = order;
     rebuildShortcuts();
@@ -1826,7 +1829,11 @@
   /* ---------- 展开区开关 / 右键入口 / 壁纸面板 ---------- */
 
   function isShortcutBoardOpen() {
-    return Boolean(shortcutBoard && !shortcutBoard.hidden);
+    return Boolean(
+      shortcutBoard &&
+        !shortcutBoard.hidden &&
+        !shortcutBoard.classList.contains("is-closing")
+    );
   }
 
   function isAnyPanelOpen() {
@@ -1835,24 +1842,42 @@
 
   function openShortcutBoard() {
     if (isShortcutBoardOpen()) return;
+    if (shortcutBoardTimer) {
+      clearTimeout(shortcutBoardTimer);
+      shortcutBoardTimer = null;
+    }
     if (activePanel) closePanel();
     closeEngineMenu(false);
     hideHistory();
     if (document.activeElement === input) input.blur();
     setSearching(false);
     closeShortcutForm();
+    shortcutBoard.classList.remove("is-closing", "is-open");
     shortcutBoard.hidden = false;
+    renderShortcutBoard();
+    void shortcutBoard.offsetWidth;
     body.classList.add("is-shortcuts-open");
     if (allShortcutsBtn) allShortcutsBtn.setAttribute("aria-expanded", "true");
-    renderShortcutBoard();
+    window.requestAnimationFrame(function () {
+      if (shortcutBoard.hidden || shortcutBoard.classList.contains("is-closing")) return;
+      shortcutBoard.classList.add("is-open");
+    });
   }
 
   function closeShortcutBoard() {
-    if (!isShortcutBoardOpen()) return;
+    if (!shortcutBoard || shortcutBoard.hidden || shortcutBoard.classList.contains("is-closing")) return;
     closeShortcutForm();
-    shortcutBoard.hidden = true;
+    shortcutBoard.classList.remove("is-open");
+    shortcutBoard.classList.add("is-closing");
     body.classList.remove("is-shortcuts-open");
     if (allShortcutsBtn) allShortcutsBtn.setAttribute("aria-expanded", "false");
+    if (shortcutBoardTimer) clearTimeout(shortcutBoardTimer);
+    shortcutBoardTimer = window.setTimeout(function () {
+      shortcutBoardTimer = null;
+      if (isShortcutBoardOpen()) return;
+      shortcutBoard.hidden = true;
+      shortcutBoard.classList.remove("is-closing");
+    }, 165);
   }
 
   function toggleShortcutBoard() {
@@ -1974,10 +1999,12 @@
 
   document.addEventListener("click", function (event) {
     if (!isShortcutBoardOpen()) return;
+    if (Date.now() < shortcutBoardClickGuardUntil) return;
     if (
       event.target.closest &&
-      (event.target.closest("#spShortcutBoard") ||
-        event.target.closest("#spDock"))
+      event.target.closest(
+        ".ls-shortcut-card, .ls-shortcut-add, .ls-shortcut-delete, #spLinkForm, #spAllShortcuts"
+      )
     ) {
       return;
     }

@@ -19,8 +19,8 @@
   --ls-glass: rgba(0, 0, 0, 0.42);
   --ls-glass-strong: rgba(0, 0, 0, 0.52);
   --ls-search-focus-bg: rgba(10, 13, 16, 0.8);
-  --ls-suggest-bg: rgba(76, 80, 78, 0.48);
-  --ls-suggest-border: rgba(255, 255, 255, 0.16);
+  --ls-suggest-bg: rgba(0, 0, 0, 0.08);
+  --ls-suggest-border: rgba(255, 255, 255, 0.12);
   --ls-panel: rgba(16, 16, 18, 0.74);
   --ls-tile: rgba(30, 30, 30, 0.8);
   --ls-tile-hover: rgba(44, 44, 46, 0.92);
@@ -43,8 +43,8 @@
   --ls-glass: rgba(255, 255, 255, 0.42);
   --ls-glass-strong: rgba(255, 255, 255, 0.58);
   --ls-search-focus-bg: rgba(12, 15, 20, 0.72);
-  --ls-suggest-bg: rgba(255, 255, 255, 0.56);
-  --ls-suggest-border: rgba(255, 255, 255, 0.78);
+  --ls-suggest-bg: rgba(255, 255, 255, 0.08);
+  --ls-suggest-border: rgba(255, 255, 255, 0.22);
   --ls-panel: rgba(250, 250, 252, 0.86);
   --ls-tile: rgba(255, 255, 255, 0.58);
   --ls-tile-hover: rgba(255, 255, 255, 0.78);
@@ -178,9 +178,9 @@ html.ls-html ::-webkit-scrollbar-thumb {
   -webkit-backdrop-filter: blur(0) saturate(1);
   backdrop-filter: blur(0) saturate(1);
   transition:
-    background 0.36s var(--ls-ease),
-    -webkit-backdrop-filter 0.4s var(--ls-ease),
-    backdrop-filter 0.4s var(--ls-ease);
+    background 0.2s var(--ls-ease),
+    -webkit-backdrop-filter 0.22s var(--ls-ease),
+    backdrop-filter 0.22s var(--ls-ease);
 }
 
 body.is-searching .ls-blur,
@@ -412,9 +412,9 @@ body.is-searching .ls-input::placeholder {
   border: 1px solid var(--ls-suggest-border);
   border-radius: 16px;
   background: var(--ls-suggest-bg);
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
-  -webkit-backdrop-filter: blur(32px) saturate(1.6);
-  backdrop-filter: blur(32px) saturate(1.6);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
   opacity: 0;
   transform: translateY(-6px) scale(0.985);
   transform-origin: top center;
@@ -1659,8 +1659,8 @@ html[data-theme="light"] .ls-engine-mark {
 }
 
 html[data-theme="light"] .ls-menu {
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 22px 60px rgba(31, 35, 48, 0.2);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
 }
 
 html[data-theme="light"] .ls-engine-option:hover,
@@ -2513,6 +2513,26 @@ html[data-theme="light"] .ls-panel .ls-credit a:hover {
 .ls-shortcut-board {
   width: min(840px, calc(100vw - 40px));
   margin-top: 10px;
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition:
+    opacity 0.14s var(--ls-ease),
+    transform 0.2s var(--ls-spring);
+  will-change: opacity, transform;
+}
+
+.ls-shortcut-board.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.ls-shortcut-board.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.985);
+  transition:
+    opacity 0.12s var(--ls-ease),
+    transform 0.16s var(--ls-ease);
 }
 
 body.is-shortcuts-open .ls-search,
@@ -2534,9 +2554,12 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
 
 .ls-shortcut-grid {
   display: grid;
-  grid-template-columns: repeat(5, 104px);
+  grid-template-columns: repeat(5, 68px);
+  grid-auto-rows: 90.2px;
   justify-content: center;
-  gap: 26px clamp(24px, 4.7vw, 76px);
+  align-content: start;
+  gap: 9px calc(clamp(24px, 4.7vw, 76px) + 45px);
+  min-height: 289px;
   padding: 0;
 }
 
@@ -2546,7 +2569,7 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
 
 .ls-shortcut-card {
   width: 100%;
-  gap: 10px;
+  gap: 6px;
   color: var(--ls-text);
 }
 
@@ -2554,7 +2577,7 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid var(--ls-line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--ls-tile);
   color: var(--ls-text);
   box-shadow: none;
@@ -2570,9 +2593,10 @@ html[data-theme="light"] body.is-shortcuts-open .ls-blur {
 
 .ls-shortcut-name {
   color: var(--ls-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
+  line-height: 1.35;
 }
 
 .ls-shortcut-icon .ls-flat-icon {
@@ -2622,8 +2646,8 @@ html[data-theme="light"] .ls-flat-github {
 }
 
 .ls-shortcut-add .ls-flat-icon {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
 }
 
 .ls-shortcut-add:hover .ls-shortcut-icon,
@@ -2808,16 +2832,19 @@ html[data-theme="light"] #spShortcutBoard .ls-form-error {
   }
 
   .ls-shortcut-grid {
-    grid-template-columns: repeat(3, minmax(0, 86px));
+    grid-template-columns: repeat(3, minmax(0, 74px));
+    grid-auto-rows: 96.2px;
     justify-content: center;
-    gap: 20px clamp(16px, 6vw, 36px);
+    min-height: 0;
+    gap: 14px clamp(18px, 7vw, 48px);
   }
 }
 
 @media (max-width: 420px) {
   .ls-shortcut-grid {
-    grid-template-columns: repeat(3, minmax(0, 78px));
-    gap: 18px 16px;
+    grid-template-columns: repeat(3, minmax(0, 68px));
+    grid-auto-rows: 90.2px;
+    gap: 12px 20px;
   }
 }
 
