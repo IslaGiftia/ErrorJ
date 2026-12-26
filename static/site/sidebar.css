@@ -566,11 +566,6 @@ button.sb-presence:focus-visible {
   font-size: 1em;
 }
 
-.sb-presence-menu__custom input:focus-visible {
-  outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
-}
-
 .sb-presence-menu__ok {
   flex: 0 0 auto;
   padding: 5px 12px;

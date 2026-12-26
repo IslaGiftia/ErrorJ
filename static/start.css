@@ -98,11 +98,6 @@ html.ls-html ::-webkit-scrollbar-thumb {
   outline-offset: 2px !important;
 }
 
-:root[data-theme] body[data-page="start"] .ls-form-field input:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.72) !important;
-  outline-offset: 1px !important;
-}
-
 /* 搜索框整条已经有 focus-within 光晕，输入框自己不再画第二圈 */
 :root[data-theme] body[data-page="start"] #spQuery:focus,
 :root[data-theme] body[data-page="start"] #spQuery:focus-visible {
@@ -1894,8 +1889,7 @@ html[data-theme="light"] .ls-credit a:hover {
   color: #111;
 }
 
-:root[data-theme="light"] body[data-page="start"] :is(a, button):focus-visible,
-:root[data-theme="light"] body[data-page="start"] .ls-form-field input:focus-visible {
+:root[data-theme="light"] body[data-page="start"] :is(a, button):focus-visible {
   outline-color: rgba(27, 29, 34, 0.78) !important;
 }
 

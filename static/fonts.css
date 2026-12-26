@@ -82,14 +82,12 @@
 
 /*
  * 键盘焦点是全站通用行为，不再由每个页面各写一套。
- * 鼠标点击不触发 :focus-visible，因此不会扩大现有 hover / active 反馈。
+ * 输入类控件（input / select / textarea）不套这层全局 outline：它们本身或外层
+ * 包装已有贴边的 focus 样式，再叠 2px outline 会错位成粗框。
  */
 :root :is(
   a,
   button,
-  input,
-  select,
-  textarea,
   summary,
   [role="button"],
   [tabindex]:not([tabindex="-1"])
