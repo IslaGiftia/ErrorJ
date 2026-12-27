@@ -4980,6 +4980,22 @@ class StartPageTests(unittest.TestCase):
         ):
             self.assertIn(selector, css)
 
+    def test_start_page_light_search_and_history_match_reference(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        search = css[css.index('html[data-theme="light"] .ls-search {') :]
+        search = search[: search.index("}")]
+        self.assertIn("background: rgba(255, 255, 255, 0.22);", search)
+        focus = css[css.index('html[data-theme="light"] .ls-search:focus-within {') :]
+        focus = focus[: focus.index("}")]
+        self.assertIn("background: rgba(255, 252, 242, 0.88);", focus)
+        self.assertIn("color: rgba(255, 255, 255, 0.88);", css)
+        history = css[css.index('html[data-theme="light"] .ls-history {') :]
+        history = history[: history.index("}")]
+        self.assertIn("background: rgba(34, 34, 18, 0.34);", history)
+        self.assertIn(
+            "color: rgba(255, 252, 238, 0.92);", css
+        )
+
     def test_start_page_light_theme_and_footer_clearance(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         # 浅色主题不再用大面积白色蒙层盖住壁纸
