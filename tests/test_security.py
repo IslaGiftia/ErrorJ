@@ -1,6 +1,8 @@
 import base64
+import io
 import json
 import os
+import socket
 import sqlite3
 import tempfile
 import time
@@ -5014,6 +5016,86 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("bottom: clamp(40px, calc(4.4vh + 12px), 60px);", css)
         self.assertIn("bottom: 64px;", css)
 
+    def test_start_page_custom_shortcut_icon_library_and_edit_entry(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        vendor_path = app.STATIC_DIR / "vendor" / "tabler-icons.js"
+        license_path = app.STATIC_DIR / "vendor" / "tabler-icons.LICENSE"
+        self.assertTrue(vendor_path.is_file())
+        self.assertTrue(license_path.is_file())
+        vendor = vendor_path.read_text(encoding="utf-8")
+        self.assertIn("Tabler Icons", vendor[:200])
+        self.assertIn("MIT License", vendor[:200])
+        self.assertIn("window.ErrorStartIconLibrary = ", vendor)
+        icons = json.loads(
+            vendor.split("window.ErrorStartIconLibrary = ", 1)[1].strip().rstrip(";")
+        )
+        self.assertGreaterEqual(len(icons), 90)
+        self.assertEqual(len({item["id"] for item in icons}), len(icons))
+        self.assertIn("world", {item["id"] for item in icons})
+        self.assertTrue(all('stroke="currentColor"' in item["svg"] for item in icons))
+        self.assertTrue(all("<script" not in item["svg"].lower() for item in icons))
+        license_text = license_path.read_text(encoding="utf-8")
+        self.assertIn("MIT License", license_text)
+        self.assertIn("Paweł Kuna", license_text)
+
+        for element_id in (
+            "spLinkFormTitle",
+            "spIconPreview",
+            "spIconModeLabel",
+            "spIconModeHint",
+            "spIconUseFavicon",
+            "spIconOpenLibrary",
+            "spIconLibrary",
+            "spIconSearch",
+            "spIconLibraryGroups",
+            "spIconLibraryGrid",
+            "spShortcutContext",
+            "spShortcutEdit",
+        ):
+            self.assertIn('id="' + element_id + '"', page)
+        script_at = page.index('src="/static/vendor/tabler-icons.js"')
+        self.assertLess(script_at, page.index('src="/static/vendor/Sortable.min.js"'))
+        self.assertLess(script_at, page.index('src="/static/start.js"'))
+        self.assertNotIn("cdn.", page[script_at:])
+        self.assertIn('value="tabler-world"', page)
+        self.assertIn('FALLBACK_ICON = "tabler-world";', script)
+        self.assertIn('TABLER_ICON_PREFIX = "tabler-";', script)
+        self.assertIn("window.ErrorStartIconLibrary", script)
+        self.assertIn("/api/start/favicon?url=", script)
+        self.assertIn('cache: "no-store"', script)
+        self.assertIn("/static/site/error-chan-favicon.png", script)
+        self.assertIn("function renderIconLibrary", script)
+        self.assertIn("function renderIconPicker", script)
+        self.assertIn("function fetchFaviconForForm", script)
+        self.assertIn("function openShortcutForm(editId)", script)
+        self.assertIn("function openShortcutContext", script)
+        self.assertIn("event.composedPath()", script)
+        self.assertIn("data-shortcut-custom", script)
+        self.assertIn('remove.textContent = "×";', script)
+        legacy = script[script.index("var legacy = {") :]
+        legacy = legacy[: legacy.index("};") + 2]
+        for old_icon in (
+            "globe: FALLBACK_ICON",
+            'link: "link"',
+            'star: "star"',
+            'folder: "folder"',
+            'mail: "mail"',
+            'chat: "chat"',
+            'play: "play"',
+            'code: "code"',
+        ):
+            self.assertIn(old_icon, legacy)
+        self.assertIn(".ls-shortcut-favicon", css)
+        self.assertIn(".ls-icon-picker-preview", css)
+        self.assertIn(".ls-icon-library-grid", css)
+        self.assertIn(".ls-shortcut-context", css)
+        self.assertIn("grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));", css)
+        self.assertIn("#spLinkSave:disabled", css)
+        self.assertIn("is-shortcut-form-open", script)
+        self.assertIn("body.is-shortcut-form-open .ls-shortcut-board", css)
+
     def test_start_wallpaper_endpoint_and_parser(self):
         self.assertIn("/api/start/wallpaper", app.ALWAYS_PUBLIC_APIS)
         items = app.parse_bing_wallpaper(
@@ -5039,6 +5121,233 @@ class StartPageTests(unittest.TestCase):
         )
         self.assertEqual(items[0]["copyright"], "© Test / Bing")
         self.assertEqual(app.parse_bing_wallpaper({}), [])
+
+
+class StartFaviconTests(unittest.TestCase):
+    def setUp(self):
+        app.START_FAVICON_CACHE.clear()
+        with app.START_FAVICON_LOCKS_GUARD:
+            app.START_FAVICON_LOCKS.clear()
+
+    def tearDown(self):
+        app.START_FAVICON_CACHE.clear()
+        with app.START_FAVICON_LOCKS_GUARD:
+            app.START_FAVICON_LOCKS.clear()
+
+    def test_start_favicon_route_is_public_and_validates_target_url(self):
+        self.assertIn("/api/start/favicon", app.ALWAYS_PUBLIC_APIS)
+        for bad_url in (
+            "",
+            "file:///etc/passwd",
+            "ftp://example.com/icon.ico",
+            "javascript:alert(1)",
+            "http://user:password@example.com/",
+            "http://example.com:70000/",
+            "http://example.com/\nnext",
+        ):
+            with self.subTest(bad_url=bad_url):
+                with self.assertRaises(ValueError):
+                    app.resolve_start_favicon_url(bad_url)
+
+        for infos in (
+            [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))],
+            [
+                (
+                    socket.AF_INET6,
+                    socket.SOCK_STREAM,
+                    6,
+                    "",
+                    ("::ffff:127.0.0.1", 443, 0, 0),
+                )
+            ],
+            [
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", 443)),
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    6,
+                    "",
+                    ("93.184.216.34", 443),
+                ),
+            ],
+        ):
+            with self.subTest(infos=infos):
+                with patch.object(app.socket, "getaddrinfo", return_value=infos):
+                    with self.assertRaisesRegex(ValueError, "公网"):
+                        app.resolve_start_favicon_url("https://example.com/")
+
+        public_infos = [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("93.184.216.34", 443),
+            )
+        ]
+        with patch.object(
+            app.socket, "getaddrinfo", return_value=public_infos
+        ) as getaddrinfo:
+            normalized, addresses = app.resolve_start_favicon_url(
+                "HTTPS://Example.COM:443/a?b=1#fragment"
+            )
+        self.assertEqual(normalized, "https://example.com/a?b=1")
+        self.assertEqual(addresses, ["93.184.216.34"])
+        getaddrinfo.assert_called_once_with(
+            "example.com", 443, socket.AF_UNSPEC, socket.SOCK_STREAM
+        )
+
+    def test_start_favicon_page_and_manifest_candidate_parsing(self):
+        html = (
+            '<html><head><base href="/assets/">'
+            '<link rel="apple-touch-icon" href="/touch.png">'
+            '<link rel="icon" href="16.png" sizes="16x16">'
+            '<link rel="icon" href="32.png" sizes="32x32">'
+            '<link rel="icon" href="vector.svg" sizes="any">'
+            '<link rel="manifest" href="app.webmanifest">'
+            "</head></html>"
+        )
+        candidates, manifest = app.parse_start_favicon_page(
+            html, "https://example.com/page"
+        )
+        self.assertEqual(
+            candidates,
+            [
+                "https://example.com/assets/vector.svg",
+                "https://example.com/assets/32.png",
+                "https://example.com/assets/16.png",
+                "https://example.com/touch.png",
+            ],
+        )
+        self.assertEqual(manifest, "https://example.com/assets/app.webmanifest")
+        manifest_icons = app.parse_start_manifest_icons(
+            json.dumps(
+                {
+                    "icons": [
+                        {"src": "small.png", "sizes": "64x64"},
+                        "ignored",
+                        {"src": "large.png", "sizes": "192x192"},
+                    ]
+                }
+            ),
+            manifest,
+        )
+        self.assertEqual(
+            manifest_icons,
+            [
+                "https://example.com/assets/large.png",
+                "https://example.com/assets/small.png",
+            ],
+        )
+
+    def test_start_favicon_type_detection_only_trusts_image_magic(self):
+        samples = {
+            b"\x89PNG\r\n\x1a\nbody": "image/png",
+            b"\xff\xd8\xff\xe0body": "image/jpeg",
+            b"GIF89abody": "image/gif",
+            b"\x00\x00\x01\x00body": "image/x-icon",
+            b"RIFF\x10\x00\x00\x00WEBPbody": "image/webp",
+            b"\xef\xbb\xbf  <svg xmlns=\"http://www.w3.org/2000/svg\"></svg>": "image/svg+xml",
+        }
+        for body, expected in samples.items():
+            with self.subTest(expected=expected):
+                self.assertEqual(app.detect_start_favicon_mime(body), expected)
+        for body in (
+            b"",
+            b"<html><link rel=\"icon\" href=\"/favicon.ico\"></html>",
+            b"{\"icon\": \"image/png\"}",
+        ):
+            self.assertEqual(app.detect_start_favicon_mime(body), "")
+        data_url = app.start_favicon_data_url(b"\x89PNG\r\n\x1a\nbody")
+        self.assertTrue(data_url.startswith("data:image/png;base64,"))
+        oversized = b"\x89PNG\r\n\x1a\n" + b"0" * app.START_FAVICON_ICON_BYTES
+        self.assertEqual(app.start_favicon_data_url(oversized), "")
+
+    def test_start_favicon_cache_uses_origin_and_caches_failures(self):
+        with patch.object(
+            app,
+            "resolve_start_favicon_url",
+            return_value=("https://example.com/", ["93.184.216.34"]),
+        ), patch.object(
+            app, "download_start_favicon", return_value="data:image/png;base64,AA=="
+        ) as download:
+            self.assertEqual(
+                app.start_favicon_for_url("https://example.com/a"),
+                "data:image/png;base64,AA==",
+            )
+            self.assertEqual(
+                app.start_favicon_for_url("https://example.com/b"),
+                "data:image/png;base64,AA==",
+            )
+        download.assert_called_once_with("https://example.com/")
+        self.assertIn("https://example.com", app.START_FAVICON_CACHE)
+
+        with patch.object(
+            app,
+            "resolve_start_favicon_url",
+            return_value=("https://empty.example/", ["93.184.216.35"]),
+        ), patch.object(app, "download_start_favicon", return_value=""):
+            self.assertEqual(app.start_favicon_for_url("https://empty.example/"), "")
+        failed = app.START_FAVICON_CACHE["https://empty.example"]
+        self.assertEqual(failed["icon"], "")
+        self.assertLessEqual(
+            failed["expires"] - time.time(), app.START_FAVICON_FAIL_TTL + 1
+        )
+
+    def test_start_favicon_redirect_target_is_revalidated(self):
+        calls = []
+
+        def resolve(url):
+            calls.append(url)
+            if len(calls) == 1:
+                return "https://example.com/", ["93.184.216.34"]
+            raise ValueError("只支持公网 http/https 地址。")
+
+        class RedirectingOpener:
+            def open(self, request, timeout=None):
+                raise app.HTTPError(
+                    request.full_url,
+                    302,
+                    "Found",
+                    {"Location": "http://127.0.0.1/private"},
+                    io.BytesIO(b""),
+                )
+
+        with patch.object(
+            app, "resolve_start_favicon_url", side_effect=resolve
+        ), patch.object(
+            app.urllib.request, "build_opener", return_value=RedirectingOpener()
+        ):
+            with self.assertRaisesRegex(ValueError, "公网"):
+                app.fetch_start_favicon_resource(
+                    "https://example.com/", timeout=1, max_bytes=1024, accept="*/*"
+                )
+        self.assertEqual(calls, ["https://example.com/", "http://127.0.0.1/private"])
+
+    def test_start_favicon_handler_reports_required_json_fields(self):
+        handler = object.__new__(app.InventoryHandler)
+        sent = []
+        handler.send_json = lambda status, payload: sent.append((status, payload))
+        with patch.object(
+            app, "start_favicon_for_url", return_value="data:image/png;base64,AA=="
+        ):
+            handler.api_start_favicon({"url": ["https://example.com/"]})
+        self.assertEqual(
+            sent[-1],
+            (
+                200,
+                {"ok": True, "icon": "data:image/png;base64,AA=="},
+            ),
+        )
+        handler.api_start_favicon({"url": [""]})
+        self.assertEqual(sent[-1][0], 400)
+        self.assertFalse(sent[-1][1]["ok"])
+        with patch.object(
+            app, "start_favicon_for_url", side_effect=ValueError("只支持公网地址。")
+        ):
+            handler.api_start_favicon({"url": ["http://127.0.0.1/"]})
+        self.assertEqual(sent[-1][0], 400)
+        self.assertEqual(sent[-1][1]["icon"], "")
 
 
 if __name__ == "__main__":

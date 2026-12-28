@@ -58,21 +58,30 @@
 
     <section class="ls-shortcut-board" id="spShortcutBoard" aria-label="所有捷径" hidden>
       <form class="ls-form ls-shortcut-form" id="spLinkForm" hidden novalidate>
-        <p class="ls-form-title">添加自定义网站</p>
+        <p class="ls-form-title" id="spLinkFormTitle">添加自定义网站</p>
+        <div class="ls-icon-picker">
+          <div class="ls-icon-picker-head">
+            <span class="ls-icon-picker-label">图标</span>
+            <div class="ls-icon-picker-preview" id="spIconPreview" aria-live="polite"></div>
+            <div class="ls-icon-picker-status">
+              <strong id="spIconModeLabel">自动获取网站图标</strong>
+              <span id="spIconModeHint">填入网址后自动读取站点图标。</span>
+            </div>
+          </div>
+          <div class="ls-icon-picker-actions">
+            <button class="ls-mini-btn" id="spIconUseFavicon" type="button">使用网站图标</button>
+            <button class="ls-mini-btn" id="spIconOpenLibrary" type="button" aria-expanded="false" aria-controls="spIconLibrary">从图标库选择</button>
+          </div>
+          <div class="ls-icon-library" id="spIconLibrary" hidden>
+            <div class="ls-icon-library-toolbar">
+              <input id="spIconSearch" type="search" placeholder="搜索图标，例如：音乐、邮件、购物" aria-label="搜索图标" autocomplete="off">
+              <div class="ls-icon-library-groups" id="spIconLibraryGroups" role="group" aria-label="图标分类"></div>
+            </div>
+            <div class="ls-icon-library-grid" id="spIconLibraryGrid" role="listbox" aria-label="图标库"></div>
+          </div>
+          <input id="spLinkIcon" type="hidden" value="tabler-world">
+        </div>
         <div class="ls-form-row">
-          <label class="ls-form-field ls-form-field--icon">
-            <span>图标</span>
-            <select id="spLinkIcon" aria-label="图标">
-              <option value="globe">网页</option>
-              <option value="link">链接</option>
-              <option value="star">星标</option>
-              <option value="folder">文件夹</option>
-              <option value="mail">邮件</option>
-              <option value="chat">聊天</option>
-              <option value="play">播放</option>
-              <option value="code">代码</option>
-            </select>
-          </label>
           <label class="ls-form-field">
             <span>名称</span>
             <input id="spLinkName" maxlength="24" autocomplete="off" placeholder="例如：GitHub" aria-label="名称">
@@ -120,6 +129,9 @@
   </main>
 
   <div class="ls-toast" id="spToast" role="status" aria-live="polite" hidden></div>
+  <div class="ls-shortcut-context" id="spShortcutContext" role="menu" hidden>
+    <button class="ls-shortcut-context-item" id="spShortcutEdit" type="button" role="menuitem">编辑</button>
+  </div>
 
   <!-- 壁纸偏好：桌面端的卡片面板。 -->
   <div class="ls-overlay" id="spPanelBackdrop" hidden></div>
@@ -145,6 +157,7 @@
     </div>
   </section>
 
+  <script src="/static/vendor/tabler-icons.js"></script>
   <script src="/static/vendor/Sortable.min.js"></script>
   <script src="/static/start.js"></script>
 </body>

@@ -7,6 +7,7 @@ import hashlib
 from html import escape as html_escape, unescape as html_unescape
 from html.parser import HTMLParser
 import hmac
+import http.client
 import ipaddress
 import io
 import json
@@ -26,13 +27,14 @@ import sys
 import threading
 import time
 import unicodedata
+import urllib.request
 import uuid
 import zipfile
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
@@ -72,6 +74,16 @@ SEARCH_SUGGEST_CACHE = {}
 SEARCH_SUGGEST_LOCK = threading.Lock()
 SEARCH_SUGGEST_TTL = 300
 SEARCH_SUGGEST_CACHE_LIMIT = 256
+START_FAVICON_CACHE = {}
+START_FAVICON_CACHE_LOCK = threading.Lock()
+START_FAVICON_TTL = 24 * 60 * 60
+START_FAVICON_FAIL_TTL = 10 * 60
+START_FAVICON_CACHE_LIMIT = 512
+START_FAVICON_LOCKS = {}
+START_FAVICON_LOCKS_GUARD = threading.Lock()
+START_FAVICON_SEMAPHORE = threading.BoundedSemaphore(6)
+START_FAVICON_PAGE_BYTES = 512 * 1024
+START_FAVICON_ICON_BYTES = 200 * 1024
 MAP_PUBLIC = os.environ.get("INVENTORY_MAP_PUBLIC", "1").strip().lower() not in (
     "0",
     "false",
@@ -168,6 +180,7 @@ ALWAYS_PUBLIC_APIS = {
     "/api/site/upload-limits",
     "/api/start/wallpaper",
     "/api/start/suggest",
+    "/api/start/favicon",
     "/api/site/notifications/unread",
     "/api/auth/status",
     "/api/login",
@@ -1022,6 +1035,473 @@ def search_suggestions(query_text):
             "items": items,
         }
     return list(items)
+
+
+class StartFaviconParser(HTMLParser):
+    """收集页面声明的主图标候选；按图标类型和声明尺寸排序。"""
+
+    def __init__(self):
+        super().__init__()
+        self.icons = []
+        self.manifest = ""
+        self.base_href = ""
+
+    def handle_starttag(self, tag, attrs):
+        values = {key.lower(): value or "" for key, value in attrs}
+        if tag.lower() == "base":
+            if not self.base_href:
+                self.base_href = values.get("href", "").strip()
+            return
+        if tag.lower() != "link":
+            return
+        href = values.get("href", "").strip()
+        if not href:
+            return
+        rel_parts = set(values.get("rel", "").lower().split())
+        if "manifest" in rel_parts and not self.manifest:
+            self.manifest = href
+            return
+        if "icon" in rel_parts:
+            kind = 0
+        elif rel_parts.intersection({"apple-touch-icon", "apple-touch-icon-precomposed"}):
+            kind = 1
+        elif "mask-icon" in rel_parts:
+            kind = 2
+        else:
+            return
+        size = start_favicon_declared_size(values.get("sizes"), href)
+        self.icons.append((kind, -size, len(self.icons), href))
+
+
+def start_favicon_declared_size(sizes, href):
+    """把 sizes="32x32" / "any" 和 .svg 后缀折算为可比较的尺寸。"""
+    result = 0
+    for token in str(sizes or "").lower().split():
+        if token == "any":
+            result = max(result, 512)
+            continue
+        parts = token.split("x", 1)
+        if len(parts) != 2:
+            continue
+        try:
+            result = max(result, int(parts[0]), int(parts[1]))
+        except (TypeError, ValueError):
+            continue
+    try:
+        if urlsplit(urljoin("https://example.invalid/", str(href or ""))).path.lower().endswith(".svg"):
+            result = max(result, 1024)
+    except ValueError:
+        pass
+    return result
+
+
+def parse_start_favicon_page(payload, page_url):
+    """解析页面里的 <base>、图标链接和 manifest 地址。"""
+    parser = StartFaviconParser()
+    parser.feed(payload)
+    base_url = urljoin(page_url, parser.base_href) if parser.base_href else page_url
+    candidates = []
+    seen = set()
+    for _, _, _, href in sorted(parser.icons):
+        candidate = urljoin(base_url, href)
+        if candidate not in seen:
+            seen.add(candidate)
+            candidates.append(candidate)
+    manifest_url = urljoin(base_url, parser.manifest) if parser.manifest else ""
+    return candidates, manifest_url
+
+
+def parse_start_manifest_icons(payload, manifest_url):
+    """解析 Web App Manifest 中的 icons，优先较大的声明尺寸。"""
+    try:
+        manifest = json.loads(payload)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("icons"), list):
+        return []
+    scored = []
+    for index, icon in enumerate(manifest["icons"]):
+        if not isinstance(icon, dict):
+            continue
+        src = str(icon.get("src") or "").strip()
+        if not src:
+            continue
+        size = start_favicon_declared_size(icon.get("sizes"), src)
+        scored.append((-size, index, urljoin(manifest_url, src)))
+    scored.sort()
+    result = []
+    seen = set()
+    for _, _, candidate in scored:
+        if candidate not in seen:
+            seen.add(candidate)
+            result.append(candidate)
+    return result
+
+
+def detect_start_favicon_mime(data):
+    """只按魔数识别图片，避免把伪装成 image 类型的 HTML 转成 data URL。"""
+    if not isinstance(data, (bytes, bytearray)):
+        return ""
+    data = bytes(data)
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data.startswith((b"\x00\x00\x01\x00", b"\x00\x00\x02\x00")):
+        return "image/x-icon"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    sample = data[:2048].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if sample.startswith(b"<svg") or (
+        sample.startswith(b"<?xml") and b"<svg" in sample
+    ):
+        return "image/svg+xml"
+    return ""
+
+
+def start_favicon_data_url(data):
+    mime = detect_start_favicon_mime(data)
+    if not mime or len(data) > START_FAVICON_ICON_BYTES:
+        return ""
+    encoded = base64.b64encode(data).decode("ascii")
+    return "data:" + mime + ";base64," + encoded
+
+
+def resolve_start_favicon_url(value):
+    """校验公网 http/https 地址，返回规范化 URL 与固定使用的公网 IP 列表。"""
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("缺少网址。")
+    if len(text) > 2048 or any(ord(char) < 32 or ord(char) == 127 for char in text):
+        raise ValueError("网址过长或包含无效字符。")
+    try:
+        parsed = urlsplit(text)
+        scheme = parsed.scheme.lower()
+        if scheme not in ("http", "https"):
+            raise ValueError("只支持 http:// 或 https:// 开头的网址。")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("网址不能包含账号或密码。")
+        host = parsed.hostname or ""
+        if not host or "%" in host or any(char.isspace() for char in host):
+            raise ValueError("网址中的域名格式不正确。")
+        port = parsed.port
+    except ValueError as exc:
+        if str(exc).startswith(("只支持", "网址不能", "网址中")):
+            raise
+        raise ValueError("网址格式不正确。") from exc
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("网址端口超出范围。")
+    default_port = 443 if scheme == "https" else 80
+    effective_port = port or default_port
+    if ":" not in host:
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError as exc:
+            raise ValueError("网址中的域名格式不正确。") from exc
+    try:
+        infos = socket.getaddrinfo(
+            host, effective_port, socket.AF_UNSPEC, socket.SOCK_STREAM
+        )
+    except (socket.gaierror, OSError, UnicodeError, OverflowError) as exc:
+        raise ValueError("无法解析网址的域名。") from exc
+    addresses = []
+    for info in infos:
+        try:
+            address = str(info[4][0]).split("%", 1)[0]
+            ip = ipaddress.ip_address(address)
+            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+                ip = ip.ipv4_mapped
+        except (IndexError, TypeError, ValueError) as exc:
+            raise ValueError("网址解析到了无效地址。") from exc
+        if (
+            not ip.is_global
+            or ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        ):
+            raise ValueError("只支持公网 http/https 地址。")
+        address = str(ip)
+        if address not in addresses:
+            addresses.append(address)
+    if not addresses:
+        raise ValueError("无法解析网址的域名。")
+    host_for_url = "[" + host + "]" if ":" in host else host
+    netloc = host_for_url + ((":" + str(port)) if port is not None and port != default_port else "")
+    normalized = urlunsplit(
+        (scheme, netloc, parsed.path or "/", parsed.query, "")
+    )
+    return normalized, addresses
+
+
+def start_favicon_origin(url):
+    parsed = urlsplit(url)
+    return parsed.scheme + "://" + parsed.netloc
+
+
+def _start_favicon_connect(connection, addresses):
+    last_error = None
+    for address in addresses:
+        try:
+            return socket.create_connection(
+                (address, connection.port),
+                connection.timeout,
+                connection.source_address,
+            )
+        except OSError as exc:
+            last_error = exc
+    raise last_error or OSError("无法连接远程服务器。")
+
+
+class _StartFaviconHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, host, port=None, resolved_addresses=None, **kwargs):
+        self._resolved_addresses = tuple(resolved_addresses or ())
+        super().__init__(host, port, **kwargs)
+
+    def connect(self):
+        if not self._resolved_addresses:
+            raise OSError("没有经过校验的远程地址。")
+        self.sock = _start_favicon_connect(self, self._resolved_addresses)
+
+
+class _StartFaviconHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host, port=None, resolved_addresses=None, **kwargs):
+        self._resolved_addresses = tuple(resolved_addresses or ())
+        super().__init__(host, port, **kwargs)
+
+    def connect(self):
+        if not self._resolved_addresses:
+            raise OSError("没有经过校验的远程地址。")
+        last_error = None
+        for address in self._resolved_addresses:
+            raw_socket = None
+            try:
+                raw_socket = socket.create_connection(
+                    (address, self.port), self.timeout, self.source_address
+                )
+                self.sock = self._context.wrap_socket(
+                    raw_socket, server_hostname=self.host
+                )
+                return
+            except OSError as exc:
+                last_error = exc
+                if raw_socket is not None:
+                    try:
+                        raw_socket.close()
+                    except OSError:
+                        pass
+        raise last_error or OSError("无法连接远程服务器。")
+
+
+class _StartFaviconHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, addresses):
+        super().__init__()
+        self._addresses = tuple(addresses)
+
+    def http_open(self, req):
+        return self.do_open(
+            lambda host, **kwargs: _StartFaviconHTTPConnection(
+                host, resolved_addresses=self._addresses, **kwargs
+            ),
+            req,
+        )
+
+
+class _StartFaviconHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, addresses):
+        super().__init__()
+        self._addresses = tuple(addresses)
+
+    def https_open(self, req):
+        return self.do_open(
+            lambda host, **kwargs: _StartFaviconHTTPSConnection(
+                host, resolved_addresses=self._addresses, **kwargs
+            ),
+            req,
+            context=self._context,
+        )
+
+
+class _StartFaviconNoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def _stop_redirect(self, req, fp, code, msg, headers):
+        raise HTTPError(req.full_url, code, msg, headers, fp)
+
+    http_error_301 = _stop_redirect
+    http_error_302 = _stop_redirect
+    http_error_303 = _stop_redirect
+    http_error_307 = _stop_redirect
+    http_error_308 = _stop_redirect
+
+
+START_FAVICON_FETCH_ERRORS = (
+    HTTPError,
+    URLError,
+    TimeoutError,
+    OSError,
+    ValueError,
+    UnicodeError,
+    http.client.HTTPException,
+)
+
+
+def fetch_start_favicon_resource(url, timeout, max_bytes, accept):
+    """固定使用已校验的 IP 获取远程内容，并逐跳校验重定向。"""
+    current = str(url or "")
+    for redirect_count in range(5):
+        normalized, addresses = resolve_start_favicon_url(current)
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            _StartFaviconHTTPHandler(addresses),
+            _StartFaviconHTTPSHandler(addresses),
+            _StartFaviconNoRedirectHandler(),
+        )
+        request = Request(
+            normalized,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/124.0 Safari/537.36 ErrorJiangStartFavicon/1.0"
+                ),
+                "Accept": accept,
+                "Accept-Encoding": "identity",
+            },
+        )
+        try:
+            response = opener.open(request, timeout=timeout)
+        except HTTPError as exc:
+            location = ""
+            if exc.headers:
+                location = str(exc.headers.get("Location") or "").strip()
+            code = exc.code
+            try:
+                exc.close()
+            except OSError:
+                pass
+            if code in (301, 302, 303, 307, 308) and location:
+                if redirect_count >= 4:
+                    raise ValueError("网站图标地址重定向过多。")
+                current = urljoin(normalized, location)
+                continue
+            raise
+        with response:
+            data = response.read(max_bytes + 1)
+            final_url = response.geturl() or normalized
+            content_type = response.headers.get_content_type()
+        if len(data) > max_bytes:
+            raise ValueError("远程文件过大。")
+        return data, final_url, content_type
+    raise ValueError("网站图标地址重定向过多。")
+
+
+def start_favicon_candidates(page_url):
+    candidates = []
+    final_url = page_url
+    try:
+        body, final_url, _ = fetch_start_favicon_resource(
+            page_url,
+            timeout=4,
+            max_bytes=START_FAVICON_PAGE_BYTES,
+            accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+        )
+        links, manifest_url = parse_start_favicon_page(
+            body.decode("utf-8", errors="ignore"), final_url
+        )
+        candidates.extend(links)
+        if manifest_url:
+            try:
+                manifest_body, manifest_final, _ = fetch_start_favicon_resource(
+                    manifest_url,
+                    timeout=3,
+                    max_bytes=256 * 1024,
+                    accept="application/manifest+json,application/json;q=0.9,*/*;q=0.1",
+                )
+                candidates.extend(
+                    parse_start_manifest_icons(
+                        manifest_body.decode("utf-8", errors="ignore"),
+                        manifest_final or manifest_url,
+                    )
+                )
+            except START_FAVICON_FETCH_ERRORS:
+                pass
+    except START_FAVICON_FETCH_ERRORS:
+        pass
+    try:
+        fallback_origin = start_favicon_origin(final_url)
+        if fallback_origin:
+            candidates.append(fallback_origin + "/favicon.ico")
+    except ValueError:
+        pass
+    result = []
+    seen = set()
+    for candidate in candidates:
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        result.append(candidate)
+        if len(result) >= 10:
+            break
+    return result
+
+
+def download_start_favicon(page_url):
+    for candidate in start_favicon_candidates(page_url):
+        try:
+            body, _, _ = fetch_start_favicon_resource(
+                candidate,
+                timeout=3,
+                max_bytes=START_FAVICON_ICON_BYTES,
+                accept="image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.1",
+            )
+        except START_FAVICON_FETCH_ERRORS:
+            continue
+        data_url = start_favicon_data_url(body)
+        if data_url:
+            return data_url
+    return ""
+
+
+def start_favicon_lock(key):
+    with START_FAVICON_LOCKS_GUARD:
+        lock = START_FAVICON_LOCKS.get(key)
+        if lock is None:
+            if len(START_FAVICON_LOCKS) >= START_FAVICON_CACHE_LIMIT:
+                START_FAVICON_LOCKS.clear()
+            lock = threading.Lock()
+            START_FAVICON_LOCKS[key] = lock
+        return lock
+
+
+def start_favicon_for_url(url):
+    """获取站点 favicon 的 data URL；成功长缓存，失败短缓存并返回空串。"""
+    normalized, _ = resolve_start_favicon_url(url)
+    origin = start_favicon_origin(normalized)
+    now = time.time()
+    with START_FAVICON_CACHE_LOCK:
+        cached = START_FAVICON_CACHE.get(origin)
+        if cached and cached["expires"] > now:
+            return cached["icon"]
+    with start_favicon_lock(origin):
+        now = time.time()
+        with START_FAVICON_CACHE_LOCK:
+            cached = START_FAVICON_CACHE.get(origin)
+            if cached and cached["expires"] > now:
+                return cached["icon"]
+        with START_FAVICON_SEMAPHORE:
+            icon = download_start_favicon(normalized)
+        ttl = START_FAVICON_TTL if icon else START_FAVICON_FAIL_TTL
+        with START_FAVICON_CACHE_LOCK:
+            if len(START_FAVICON_CACHE) >= START_FAVICON_CACHE_LIMIT:
+                START_FAVICON_CACHE.clear()
+            START_FAVICON_CACHE[origin] = {
+                "expires": time.time() + ttl,
+                "icon": icon,
+            }
+    return icon
 
 
 def bing_wallpaper_items():
@@ -9600,6 +10080,18 @@ class InventoryHandler(BaseHTTPRequestHandler):
             },
         )
 
+    def api_start_favicon(self, params):
+        raw_url = str((params.get("url") or [""])[0]).strip()
+        if not raw_url:
+            self.send_json(400, {"ok": False, "icon": "", "error": "缺少网址。"})
+            return
+        try:
+            icon = start_favicon_for_url(raw_url)
+        except ValueError as exc:
+            self.send_json(400, {"ok": False, "icon": "", "error": str(exc)})
+            return
+        self.send_json(200, {"ok": bool(icon), "icon": icon})
+
     def api_site_user_status_save(self, payload):
         """本人设置自己的展示状态：在线 / 在线-<设备> / 隐身。
 
@@ -11217,6 +11709,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_start_wallpaper()
             elif path == "/api/start/suggest":
                 self.api_start_suggest(query)
+            elif path == "/api/start/favicon":
+                self.api_start_favicon(query)
             elif path == "/api/dashboard":
                 self.api_dashboard()
             elif path == "/api/categories":

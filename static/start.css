@@ -2133,6 +2133,20 @@ html[data-theme="light"] .ls-credit a:hover {
   object-fit: contain;
 }
 
+.ls-shortcut-icon .ls-shortcut-favicon {
+  width: 54%;
+  height: 54%;
+  border-radius: 10px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.16));
+}
+
+.ls-tile-emoji .ls-shortcut-favicon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
 .ls-tile {
   user-select: none;
   -webkit-user-select: none;
@@ -2157,6 +2171,310 @@ html[data-theme="light"] .ls-credit a:hover {
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.36);
   cursor: grabbing;
   transform: scale(1.08);
+}
+
+/* ---------- 自定义捷径图标编辑 ---------- */
+
+.ls-shortcut-form {
+  position: relative;
+  z-index: 45;
+  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+body.is-shortcut-form-open .ls-shortcut-board {
+  position: relative;
+  z-index: 45;
+}
+
+body.is-shortcut-form-open .ls-shortcut-grid {
+  display: none;
+}
+
+.ls-icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ls-icon-picker-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.ls-icon-picker-label {
+  flex: 0 0 auto;
+  color: var(--ls-muted);
+  font-size: 11px;
+}
+
+.ls-icon-picker-preview {
+  position: relative;
+  display: flex;
+  width: 50px;
+  height: 50px;
+  flex: 0 0 50px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ls-line);
+  border-radius: 15px;
+  background: var(--ls-tile);
+  color: var(--ls-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ls-icon-picker-preview .ls-flat-icon {
+  width: 56%;
+  height: 56%;
+}
+
+.ls-icon-picker-preview img {
+  width: 58%;
+  height: 58%;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.ls-icon-picker-preview.is-favicon {
+  background: color-mix(in srgb, var(--ls-tile) 72%, transparent);
+}
+
+.ls-icon-picker-preview.is-loading {
+  animation: ls-icon-picker-pulse 1.05s ease-in-out infinite;
+}
+
+@keyframes ls-icon-picker-pulse {
+  0%,
+  100% {
+    border-color: var(--ls-line);
+  }
+  50% {
+    border-color: var(--ls-line-strong);
+  }
+}
+
+.ls-icon-picker-status {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#spIconModeLabel {
+  color: var(--ls-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#spIconModeHint {
+  color: var(--ls-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ls-icon-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ls-icon-picker-actions .ls-mini-btn {
+  height: 30px;
+  padding: 0 11px;
+}
+
+.ls-icon-picker-actions .ls-mini-btn.is-active {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile-hover);
+  color: var(--ls-text);
+}
+
+.ls-icon-library {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--ls-line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.ls-icon-library-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#spIconSearch {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ls-line);
+  border-radius: 9px;
+  background: var(--ls-tile);
+  color: var(--ls-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+#spIconSearch::placeholder {
+  color: var(--ls-muted);
+}
+
+#spIconSearch:focus {
+  border-color: var(--ls-line-strong);
+  outline: none;
+}
+
+.ls-icon-library-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ls-icon-library-group {
+  height: 25px;
+  padding: 0 9px;
+  border: 1px solid var(--ls-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ls-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 0.16s var(--ls-ease),
+    border-color 0.16s var(--ls-ease),
+    color 0.16s var(--ls-ease);
+}
+
+.ls-icon-library-group:hover {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile);
+  color: var(--ls-text);
+}
+
+.ls-icon-library-group[aria-pressed="true"] {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile-hover);
+  color: var(--ls-text);
+}
+
+.ls-icon-library-grid {
+  display: grid;
+  max-height: min(264px, 36vh);
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+  overflow-y: auto;
+  padding: 2px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.ls-icon-library-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ls-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.16s var(--ls-ease),
+    border-color 0.16s var(--ls-ease),
+    color 0.16s var(--ls-ease);
+}
+
+.ls-icon-library-item:hover {
+  background: var(--ls-tile);
+  color: var(--ls-text);
+}
+
+.ls-icon-library-item[aria-selected="true"] {
+  border-color: var(--ls-line-strong);
+  background: var(--ls-tile);
+  color: var(--ls-text);
+}
+
+.ls-icon-library-item .ls-flat-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.ls-icon-library-item span {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-icon-library-empty {
+  grid-column: 1 / -1;
+  margin: 10px 0;
+  color: var(--ls-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+html[data-theme="light"] .ls-icon-library {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+#spLinkSave:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+/* ---------- 自定义捷径右键菜单 ---------- */
+
+.ls-shortcut-context {
+  position: fixed;
+  z-index: 95;
+  min-width: 84px;
+  padding: 5px;
+  border: 1px solid var(--ls-line-strong);
+  border-radius: 10px;
+  background: var(--ls-panel);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+.ls-shortcut-context-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ls-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ls-shortcut-context-item:hover,
+.ls-shortcut-context-item:focus-visible {
+  background: var(--ls-tile-hover);
+  outline: none;
 }
 
 .ls-form-title {
@@ -2854,6 +3172,27 @@ html[data-theme="light"] #spShortcutBoard .ls-form-error {
     column-gap: clamp(24px, 7vw, 48px);
     row-gap: 12px;
     min-height: calc(3 * var(--sc-tile) + 3 * var(--sc-extra) + 24px);
+  }
+
+  .ls-icon-picker-head {
+    gap: 10px;
+  }
+
+  .ls-icon-picker-preview {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+    border-radius: 14px;
+  }
+
+  .ls-icon-library-grid {
+    max-height: min(160px, 24vh);
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  }
+
+  body.is-shortcut-form-open .ls-dock,
+  body.is-shortcut-form-open .ls-footer {
+    display: none;
   }
 }
 

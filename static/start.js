@@ -17,7 +17,8 @@
   var CUSTOM_LIMIT = 8;
   var DOCK_LIMIT = 24;
   var SHORTCUT_SORT_DELAY = 150;
-  var FALLBACK_ICON = "globe";
+  var FALLBACK_ICON = "tabler-world";
+  var TABLER_ICON_PREFIX = "tabler-";
 
   var ENGINES = [
     { id: "baidu", name: "百度", mark: "百", url: "https://www.baidu.com/s?wd=" },
@@ -36,7 +37,6 @@
     music: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V4.8l11-2v13.4" fill="none" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.3" cy="18" r="3.2" fill="#fb7185"/><circle cx="17.3" cy="16.2" r="3.2" fill="#fb7185"/></svg>',
     image: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="3.2" fill="#60a5fa"/><circle cx="8.5" cy="9.5" r="1.7" fill="#eff6ff"/><path d="m4.8 17.5 4.8-4.9 3.3 3 2.5-2.2 4.1 4.3z" fill="#dbeafe"/></svg>',
     tv: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 2.8 10.6 5.7M16 2.8l-2.6 2.9" fill="none" stroke="#fb7299" stroke-width="2.2" stroke-linecap="round"/><rect x="3.2" y="5.8" width="17.6" height="13.2" rx="4" fill="#fb7299"/><rect x="7.3" y="10" width="2.2" height="3.7" rx="1.1" fill="#fff"/><rect x="14.5" y="10" width="2.2" height="3.7" rx="1.1" fill="#fff"/><path d="M10.5 15.1h3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
-    globe: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="#38bdf8"/><path d="M3.6 9.6h16.8M3.6 14.4h16.8M12 3.4c2.2 2.3 3.4 5.1 3.4 8.6s-1.2 6.3-3.4 8.6c-2.2-2.3-3.4-5.1-3.4-8.6S9.8 5.7 12 3.4Z" fill="none" stroke="#e0f2fe" stroke-width="1.3"/></svg>',
     link: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.6 14.4a4.2 4.2 0 0 0 5.9 0l2.3-2.3a4.2 4.2 0 1 0-5.9-5.9l-1.1 1.1M14.4 9.6a4.2 4.2 0 0 0-5.9 0l-2.3 2.3a4.2 4.2 0 1 0 5.9 5.9l1.1-1.1" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/></svg>',
     star: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" fill="#fbbf24"/></svg>',
     folder: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7.2A2.2 2.2 0 0 1 5.2 5h4.6l2 2h7A2.2 2.2 0 0 1 21 9.2v7.6a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 16.8z" fill="#f59e0b"/><path d="M3.4 9.3h17.2" stroke="#fde68a" stroke-width="1.3"/></svg>',
@@ -46,16 +46,17 @@
     code: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 7.8-4.2 4.2L9 16.2M15 7.8l4.2 4.2L15 16.2M13.2 5.6l-2.4 12.8" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     plus: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
   };
-  var CUSTOM_ICON_KEYS = [
-    "globe",
-    "link",
-    "star",
-    "folder",
-    "mail",
-    "chat",
-    "play",
-    "code"
-  ];
+  var ICON_LIBRARY = Array.isArray(window.ErrorStartIconLibrary)
+    ? window.ErrorStartIconLibrary.filter(function (item) {
+        return item && typeof item.id === "string" && typeof item.svg === "string";
+      })
+    : [];
+  var CUSTOM_ICON_KEYS = [];
+  ICON_LIBRARY.forEach(function (item) {
+    var key = TABLER_ICON_PREFIX + item.id;
+    CUSTOM_ICON_KEYS.push(key);
+    SHORTCUT_ICONS[key] = item.svg;
+  });
 
   var BUILTIN_SHORTCUTS = [
     {
@@ -178,11 +179,24 @@
   var overlay = document.getElementById("spPanelBackdrop");
   var shortcutGrid = document.getElementById("spShortcutGrid");
   var form = document.getElementById("spLinkForm");
+  var formTitle = document.getElementById("spLinkFormTitle");
   var iconInput = document.getElementById("spLinkIcon");
+  var iconPreview = document.getElementById("spIconPreview");
+  var iconModeLabel = document.getElementById("spIconModeLabel");
+  var iconModeHint = document.getElementById("spIconModeHint");
+  var iconUseFavicon = document.getElementById("spIconUseFavicon");
+  var iconOpenLibrary = document.getElementById("spIconOpenLibrary");
+  var iconLibrary = document.getElementById("spIconLibrary");
+  var iconSearch = document.getElementById("spIconSearch");
+  var iconLibraryGroups = document.getElementById("spIconLibraryGroups");
+  var iconLibraryGrid = document.getElementById("spIconLibraryGrid");
   var nameInput = document.getElementById("spLinkName");
   var urlInput = document.getElementById("spLinkUrl");
   var errorEl = document.getElementById("spLinkError");
   var cancelBtn = document.getElementById("spLinkCancel");
+  var saveBtn = document.getElementById("spLinkSave");
+  var shortcutContext = document.getElementById("spShortcutContext");
+  var shortcutEditButton = document.getElementById("spShortcutEdit");
   var wallpaperPanel = document.getElementById("spWallpaperPanel");
   var wallpaperClose = document.getElementById("spWallpaperClose");
   var wallpaperGrid = document.getElementById("spWallpaperGrid");
@@ -229,7 +243,19 @@
     quoteIndex: 0,
     menuTimer: null,
     historyTimer: null,
-    panelTimer: null
+    panelTimer: null,
+    editingShortcutId: null,
+    formIconMode: "favicon",
+    formLibraryIcon: FALLBACK_ICON,
+    formFavicon: "",
+    formFaviconUrl: "",
+    formFaviconLoading: false,
+    formIconSeq: 0,
+    formIconTimer: null,
+    iconLibraryOpen: false,
+    iconLibraryGroup: "全部",
+    iconLibraryQuery: "",
+    contextShortcutId: null
   };
 
   /* ---------- 本地存储 ---------- */
@@ -291,13 +317,21 @@
     var raw = String(value || "").trim();
     if (CUSTOM_ICON_KEYS.indexOf(raw) >= 0) return raw;
     var legacy = {
-      "🌐": "globe",
+      globe: FALLBACK_ICON,
+      "🌐": FALLBACK_ICON,
+      link: "link",
       "🔗": "link",
+      star: "star",
       "⭐": "star",
+      folder: "folder",
       "📁": "folder",
+      mail: "mail",
       "✉️": "mail",
+      chat: "chat",
       "💬": "chat",
+      play: "play",
       "▶️": "play",
+      code: "code",
       "💻": "code"
     };
     return legacy[raw] || FALLBACK_ICON;
@@ -317,13 +351,26 @@
     if (!link || !item) return null;
     var id = String(item.id || "").trim();
     if (!/^custom-[a-z0-9-]{1,48}$/.test(id)) return null;
+    var useFavicon = Boolean(item.useFavicon);
+    var favicon = "";
+    if (
+      useFavicon &&
+      typeof item.favicon === "string" &&
+      ((item.favicon.indexOf("data:image/") === 0 &&
+        item.favicon.length <= 300000) ||
+        item.favicon === "/static/site/error-chan-favicon.png")
+    ) {
+      favicon = item.favicon;
+    }
     return {
       id: id,
       custom: true,
       action: "link",
       name: link.name,
       url: link.url,
-      icon: link.icon
+      icon: link.icon,
+      useFavicon: useFavicon,
+      favicon: favicon
     };
   }
 
@@ -1470,8 +1517,22 @@
     var icon = document.createElement("span");
     icon.className = className;
     icon.setAttribute("aria-hidden", "true");
-    icon.innerHTML =
-      SHORTCUT_ICONS[shortcutDisplayIcon(shortcut)] || SHORTCUT_ICONS[FALLBACK_ICON];
+    var fallback = function () {
+      icon.innerHTML =
+        SHORTCUT_ICONS[shortcutDisplayIcon(shortcut)] || SHORTCUT_ICONS[FALLBACK_ICON];
+    };
+    if (shortcut.custom && shortcut.useFavicon && shortcut.favicon) {
+      var image = document.createElement("img");
+      image.className = "ls-shortcut-favicon";
+      image.src = shortcut.favicon;
+      image.alt = "";
+      image.draggable = false;
+      image.decoding = "async";
+      image.addEventListener("error", fallback);
+      icon.append(image);
+    } else {
+      fallback();
+    }
     return icon;
   }
 
@@ -1483,6 +1544,7 @@
     node.setAttribute("data-label", label);
     node.setAttribute("aria-label", label);
     node.title = label;
+    if (shortcut.custom) node.setAttribute("data-shortcut-custom", "1");
     if (shortcut.action === "link") {
       node.href = shortcut.url;
       node.draggable = false;
@@ -1594,24 +1656,269 @@
   var shortcutBoardTimer = null;
   var shortcutBoardClickGuardUntil = 0;
 
-  function openShortcutForm() {
+  function customShortcutById(id) {
+    for (var i = 0; i < state.customShortcuts.length; i += 1) {
+      if (state.customShortcuts[i].id === id) return state.customShortcuts[i];
+    }
+    return null;
+  }
+
+  function clearFormFaviconTimer() {
+    if (state.formIconTimer) {
+      clearTimeout(state.formIconTimer);
+      state.formIconTimer = null;
+    }
+  }
+
+  function iconLibraryLabel(key) {
+    var wanted = normalizeCustomIcon(key);
+    var legacyLabels = {
+      link: "链接",
+      star: "星标",
+      folder: "文件夹",
+      mail: "邮件",
+      chat: "聊天",
+      play: "播放",
+      code: "代码"
+    };
+    if (legacyLabels[wanted]) return legacyLabels[wanted];
+    var libraryId =
+      wanted.indexOf(TABLER_ICON_PREFIX) === 0
+        ? wanted.slice(TABLER_ICON_PREFIX.length)
+        : "";
+    for (var i = 0; i < ICON_LIBRARY.length; i += 1) {
+      if (ICON_LIBRARY[i].id === libraryId) return ICON_LIBRARY[i].label;
+    }
+    return "基础图标";
+  }
+
+  function renderIconLibrary() {
+    if (!iconLibraryGrid || !iconLibraryGroups) return;
+    var groups = ["全部"];
+    ICON_LIBRARY.forEach(function (item) {
+      if (groups.indexOf(item.group) < 0) groups.push(item.group);
+    });
+    iconLibraryGroups.textContent = "";
+    groups.forEach(function (group) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "ls-icon-library-group";
+      button.setAttribute("data-icon-group", group);
+      button.setAttribute("aria-pressed", state.iconLibraryGroup === group ? "true" : "false");
+      button.textContent = group;
+      iconLibraryGroups.append(button);
+    });
+    var query = String(state.iconLibraryQuery || "").trim().toLowerCase();
+    var selected = normalizeCustomIcon(state.formLibraryIcon);
+    var items = ICON_LIBRARY.filter(function (item) {
+      if (state.iconLibraryGroup !== "全部" && item.group !== state.iconLibraryGroup) return false;
+      if (!query) return true;
+      var haystack = (item.label + " " + item.id + " " + item.group).toLowerCase();
+      return haystack.indexOf(query) >= 0;
+    });
+    iconLibraryGrid.textContent = "";
+    if (!items.length) {
+      var empty = document.createElement("p");
+      empty.className = "ls-icon-library-empty";
+      empty.textContent = "没有找到匹配的图标。";
+      iconLibraryGrid.append(empty);
+      return;
+    }
+    items.forEach(function (item) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "ls-icon-library-item";
+      button.setAttribute("data-icon-id", item.id);
+      button.setAttribute("role", "option");
+      button.setAttribute(
+        "aria-selected",
+        TABLER_ICON_PREFIX + item.id === selected ? "true" : "false"
+      );
+      button.setAttribute("aria-label", item.label);
+      button.title = item.group + " · " + item.label;
+      button.innerHTML = item.svg;
+      var label = document.createElement("span");
+      label.textContent = item.label;
+      button.append(label);
+      iconLibraryGrid.append(button);
+    });
+  }
+
+  function renderIconPicker() {
+    if (!iconPreview) return;
+    var libraryKey = normalizeCustomIcon(state.formLibraryIcon);
+    var showFavicon =
+      state.formIconMode === "favicon" &&
+      Boolean(state.formFavicon) &&
+      state.formFaviconUrl === normalizeLink(urlInput.value);
+    iconPreview.classList.toggle("is-favicon", showFavicon);
+    iconPreview.classList.toggle(
+      "is-loading",
+      state.formIconMode === "favicon" && state.formFaviconLoading
+    );
+    iconPreview.textContent = "";
+    if (showFavicon) {
+      var image = document.createElement("img");
+      image.src = state.formFavicon;
+      image.alt = "";
+      image.draggable = false;
+      image.addEventListener("error", function () {
+        state.formFavicon = "";
+        renderIconPicker();
+      });
+      iconPreview.append(image);
+    } else {
+      iconPreview.innerHTML = SHORTCUT_ICONS[libraryKey] || SHORTCUT_ICONS[FALLBACK_ICON];
+    }
+    iconInput.value = libraryKey;
+    if (state.formIconMode === "favicon" && state.formFaviconLoading) {
+      iconModeLabel.textContent = "正在获取网站图标";
+      iconModeHint.textContent = "正在读取网址的站点图标…";
+    } else if (showFavicon) {
+      iconModeLabel.textContent = "网站图标";
+      iconModeHint.textContent = "已读取网站图标；也可以从图标库覆盖。";
+    } else if (state.formIconMode === "favicon") {
+      var currentUrl = normalizeLink(urlInput.value);
+      iconModeLabel.textContent = "自动获取网站图标";
+      iconModeHint.textContent =
+        currentUrl && state.formFaviconUrl === currentUrl
+          ? "未找到网站图标，当前使用基础图标；可从图标库选择。"
+          : "填入网址后自动读取站点图标。";
+    } else {
+      iconModeLabel.textContent = "图标库 · " + iconLibraryLabel(libraryKey);
+      iconModeHint.textContent = "已手动选择图标，优先于网站图标。";
+    }
+    iconUseFavicon.classList.toggle("is-active", state.formIconMode === "favicon");
+    iconUseFavicon.setAttribute(
+      "aria-pressed",
+      state.formIconMode === "favicon" ? "true" : "false"
+    );
+    iconOpenLibrary.classList.toggle(
+      "is-active",
+      state.iconLibraryOpen || state.formIconMode === "library"
+    );
+    iconOpenLibrary.setAttribute("aria-expanded", state.iconLibraryOpen ? "true" : "false");
+    if (iconLibrary) iconLibrary.hidden = !state.iconLibraryOpen;
+    if (state.iconLibraryOpen) renderIconLibrary();
+  }
+
+  function fetchFaviconForForm(rawUrl, showLoading) {
+    var url = normalizeLink(rawUrl);
+    clearFormFaviconTimer();
+    var seq = ++state.formIconSeq;
+    state.formFaviconUrl = url;
+    state.formFaviconLoading = Boolean(url);
+    if (!url) {
+      state.formFavicon = "";
+      state.formFaviconLoading = false;
+      if (showLoading) renderIconPicker();
+      return Promise.resolve("");
+    }
+    if (url.charAt(0) === "/") {
+      state.formFavicon = "/static/site/error-chan-favicon.png";
+      state.formFaviconLoading = false;
+      if (showLoading) renderIconPicker();
+      return Promise.resolve(state.formFavicon);
+    }
+    if (showLoading) renderIconPicker();
+    return fetch("/api/start/favicon?url=" + encodeURIComponent(url), {
+      headers: { Accept: "application/json" },
+      cache: "no-store"
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error("favicon");
+        return response.json();
+      })
+      .then(function (data) {
+        if (seq !== state.formIconSeq) return state.formFavicon;
+        state.formFaviconLoading = false;
+        state.formFavicon =
+          data && typeof data.icon === "string" && data.icon.indexOf("data:image/") === 0
+            ? data.icon
+            : "";
+        state.formFaviconUrl = url;
+        if (!form.hidden) renderIconPicker();
+        return state.formFavicon;
+      })
+      .catch(function () {
+        if (seq !== state.formIconSeq) return state.formFavicon;
+        state.formFaviconLoading = false;
+        state.formFavicon = "";
+        state.formFaviconUrl = url;
+        if (!form.hidden) renderIconPicker();
+        return "";
+      });
+  }
+
+  function scheduleFaviconLookup() {
+    if (state.formIconMode !== "favicon") return;
+    clearFormFaviconTimer();
+    var url = normalizeLink(urlInput.value);
+    if (url !== state.formFaviconUrl) {
+      state.formIconSeq += 1;
+      state.formFavicon = "";
+      state.formFaviconUrl = "";
+      state.formFaviconLoading = false;
+      renderIconPicker();
+    }
+    if (!url) return;
+    state.formIconTimer = window.setTimeout(function () {
+      state.formIconTimer = null;
+      if (state.formIconMode !== "favicon") return;
+      if (normalizeLink(urlInput.value) !== url) return;
+      if (state.formFavicon && state.formFaviconUrl === url) return;
+      fetchFaviconForForm(url, true);
+    }, 450);
+  }
+
+  function openShortcutForm(editId) {
     if (!form) return;
-    if (state.customShortcuts.length >= CUSTOM_LIMIT) {
+    hideShortcutContext();
+    var existing = editId ? customShortcutById(editId) : null;
+    if (!existing && state.customShortcuts.length >= CUSTOM_LIMIT) {
       showToast("最多可添加 " + CUSTOM_LIMIT + " 个自定义网站。");
       return;
     }
-    iconInput.value = FALLBACK_ICON;
-    nameInput.value = "";
-    urlInput.value = "";
+    clearFormFaviconTimer();
+    state.formIconSeq += 1;
+    state.editingShortcutId = existing ? existing.id : null;
+    state.formIconMode = existing && !existing.useFavicon ? "library" : "favicon";
+    state.formLibraryIcon = existing
+      ? normalizeCustomIcon(existing.icon)
+      : FALLBACK_ICON;
+    state.formFavicon =
+      existing && existing.useFavicon ? existing.favicon || "" : "";
+    state.formFaviconUrl = existing ? existing.url : "";
+    state.formFaviconLoading = false;
+    state.iconLibraryOpen = false;
+    state.iconLibraryGroup = "全部";
+    state.iconLibraryQuery = "";
+    if (iconSearch) iconSearch.value = "";
+    formTitle.textContent = existing ? "编辑自定义网站" : "添加自定义网站";
+    saveBtn.textContent = existing ? "保存修改" : "保存";
+    iconInput.value = state.formLibraryIcon;
+    nameInput.value = existing ? existing.name : "";
+    urlInput.value = existing ? existing.url : "";
     errorEl.hidden = true;
     errorEl.textContent = "";
     form.hidden = false;
+    body.classList.add("is-shortcut-form-open");
+    renderIconPicker();
+    if (existing && state.formIconMode === "favicon" && !state.formFavicon) {
+      fetchFaviconForForm(existing.url, true);
+    }
     nameInput.focus({ preventScroll: true });
   }
 
   function closeShortcutForm() {
     if (!form) return;
+    clearFormFaviconTimer();
+    state.formIconSeq += 1;
+    state.editingShortcutId = null;
+    state.iconLibraryOpen = false;
+    state.formFaviconLoading = false;
     form.hidden = true;
+    body.classList.remove("is-shortcut-form-open");
     errorEl.hidden = true;
     errorEl.textContent = "";
   }
@@ -1621,6 +1928,65 @@
     errorEl.hidden = false;
     if (field) field.focus({ preventScroll: true });
   }
+
+  iconUseFavicon.addEventListener("click", function () {
+    state.formIconMode = "favicon";
+    state.iconLibraryOpen = false;
+    var url = normalizeLink(urlInput.value);
+    if (!url) {
+      state.formFavicon = "";
+      state.formFaviconUrl = "";
+      state.formFaviconLoading = false;
+      renderIconPicker();
+      return;
+    }
+    if (state.formFavicon && state.formFaviconUrl === url) {
+      renderIconPicker();
+      return;
+    }
+    fetchFaviconForForm(url, true);
+  });
+
+  iconOpenLibrary.addEventListener("click", function () {
+    state.iconLibraryOpen = !state.iconLibraryOpen;
+    renderIconPicker();
+    if (state.iconLibraryOpen) {
+      iconSearch.value = state.iconLibraryQuery;
+      iconSearch.focus({ preventScroll: true });
+    }
+  });
+
+  iconSearch.addEventListener("input", function () {
+    state.iconLibraryQuery = iconSearch.value;
+    renderIconLibrary();
+  });
+
+  iconLibraryGroups.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-icon-group]");
+    if (!button) return;
+    state.iconLibraryGroup = button.getAttribute("data-icon-group");
+    renderIconLibrary();
+  });
+
+  iconLibraryGrid.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-icon-id]");
+    if (!button) return;
+    state.formLibraryIcon = normalizeCustomIcon(
+      TABLER_ICON_PREFIX + button.getAttribute("data-icon-id")
+    );
+    state.formIconMode = "library";
+    state.iconLibraryOpen = false;
+    renderIconPicker();
+  });
+
+  urlInput.addEventListener("input", scheduleFaviconLookup);
+
+  urlInput.addEventListener("blur", function () {
+    if (state.formIconMode !== "favicon") return;
+    if (state.formFavicon || state.formFaviconLoading || state.formIconTimer) return;
+    var url = normalizeLink(urlInput.value);
+    if (url) fetchFaviconForForm(url, true);
+  });
 
   function requestRemoveCustomShortcut(id, button) {
     if (button.getAttribute("data-confirm") !== "1") {
@@ -1645,6 +2011,7 @@
   }
 
   function removeCustomShortcut(id) {
+    if (state.editingShortcutId === id) closeShortcutForm();
     state.customShortcuts = state.customShortcuts.filter(function (item) {
       return item.id !== id;
     });
@@ -1665,6 +2032,7 @@
       var entry = document.createElement("div");
       entry.className = "ls-shortcut-entry";
       entry.setAttribute("data-shortcut-id", shortcut.id);
+      if (shortcut.custom) entry.setAttribute("data-shortcut-custom", "1");
       var control = shortcutControl(shortcut, false);
       control.removeAttribute("data-shortcut-id");
       entry.append(control);
@@ -1699,7 +2067,9 @@
     addName.className = "ls-shortcut-name";
     addName.textContent = "添加网站";
     add.append(addIcon, addName);
-    add.addEventListener("click", openShortcutForm);
+    add.addEventListener("click", function () {
+      openShortcutForm(null);
+    });
     shortcutGrid.append(add);
   }
 
@@ -1718,31 +2088,76 @@
       );
       return;
     }
-    if (state.customShortcuts.length >= CUSTOM_LIMIT) {
+    var existing = state.editingShortcutId
+      ? customShortcutById(state.editingShortcutId)
+      : null;
+    if (!existing && state.customShortcuts.length >= CUSTOM_LIMIT) {
       showFormError("自定义网站数量已达上限。", nameInput);
       return;
     }
-    var icon = normalizeCustomIcon(iconInput.value);
-    var id =
-      "custom-" +
-      Date.now().toString(36) +
-      "-" +
-      Math.floor(Math.random() * 46656).toString(36);
-    state.customShortcuts.push({
-      id: id,
-      custom: true,
-      action: "link",
-      name: name,
-      url: url,
-      icon: icon
-    });
-    state.shortcutOrder.push(id);
-    rebuildShortcuts();
-    saveShortcutState();
-    closeShortcutForm();
-    renderShortcutBoard();
-    renderDock();
-    showToast("已添加快捷方式。");
+    var finish = function () {
+      var icon = normalizeCustomIcon(state.formLibraryIcon);
+      var useFavicon = state.formIconMode === "favicon";
+      var favicon = "";
+      if (
+        useFavicon &&
+        state.formFavicon &&
+        (state.formFavicon.indexOf("data:image/") === 0 ||
+          state.formFavicon === "/static/site/error-chan-favicon.png")
+      ) {
+        favicon = state.formFavicon;
+      }
+      if (existing) {
+        existing.name = name;
+        existing.url = url;
+        existing.icon = icon;
+        existing.useFavicon = useFavicon;
+        existing.favicon = favicon;
+      } else {
+        var id =
+          "custom-" +
+          Date.now().toString(36) +
+          "-" +
+          Math.floor(Math.random() * 46656).toString(36);
+        state.customShortcuts.push({
+          id: id,
+          custom: true,
+          action: "link",
+          name: name,
+          url: url,
+          icon: icon,
+          useFavicon: useFavicon,
+          favicon: favicon
+        });
+        state.shortcutOrder.push(id);
+      }
+      rebuildShortcuts();
+      saveShortcutState();
+      closeShortcutForm();
+      renderShortcutBoard();
+      renderDock();
+      showToast(existing ? "已保存修改。" : "已添加快捷方式。");
+    };
+    if (state.formIconMode === "favicon") {
+      if (url.charAt(0) === "/") {
+        state.formFavicon = "/static/site/error-chan-favicon.png";
+        state.formFaviconUrl = url;
+        state.formFaviconLoading = false;
+        finish();
+        return;
+      }
+      if (!state.formFavicon || state.formFaviconUrl !== url) {
+        saveBtn.disabled = true;
+        fetchFaviconForForm(url, true).then(function () {
+          saveBtn.disabled = false;
+          if (form.hidden) return;
+          if (normalizeLink(urlInput.value) !== url) return;
+          finish();
+        });
+        return;
+      }
+    }
+    finish();
   });
 
   cancelBtn.addEventListener("click", closeShortcutForm);
@@ -1751,7 +2166,57 @@
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      closeShortcutForm();
+      if (state.iconLibraryOpen) {
+        state.iconLibraryOpen = false;
+        renderIconPicker();
+      } else {
+        closeShortcutForm();
+      }
+    }
+  });
+
+  /* ---------- 自定义捷径右键编辑 ---------- */
+
+  function hideShortcutContext() {
+    if (!shortcutContext) return;
+    shortcutContext.hidden = true;
+    state.contextShortcutId = null;
+  }
+
+  function openShortcutContext(id, x, y) {
+    if (!shortcutContext || !customShortcutById(id)) return;
+    hideShortcutContext();
+    state.contextShortcutId = id;
+    shortcutContext.hidden = false;
+    var width = shortcutContext.offsetWidth || 84;
+    var height = shortcutContext.offsetHeight || 40;
+    var left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
+    var top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+    shortcutContext.style.left = left + "px";
+    shortcutContext.style.top = top + "px";
+  }
+
+  shortcutEditButton.addEventListener("click", function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+    var id = state.contextShortcutId;
+    hideShortcutContext();
+    if (!id || !customShortcutById(id)) return;
+    if (!isShortcutBoardOpen()) openShortcutBoard();
+    openShortcutForm(id);
+  });
+
+  document.addEventListener("click", function (event) {
+    if (shortcutContext && !shortcutContext.hidden && !event.target.closest("#spShortcutContext")) {
+      hideShortcutContext();
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && shortcutContext && !shortcutContext.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      hideShortcutContext();
     }
   });
 
@@ -2008,21 +2473,43 @@
   document.addEventListener("click", function (event) {
     if (!isShortcutBoardOpen()) return;
     if (Date.now() < shortcutBoardClickGuardUntil) return;
-    if (
-      event.target.closest &&
-      event.target.closest(
-        ".ls-shortcut-card, .ls-shortcut-add, .ls-shortcut-delete, #spLinkForm, #spAllShortcuts"
-      )
-    ) {
-      return;
+    var boardSelector =
+      ".ls-shortcut-card, .ls-shortcut-add, .ls-shortcut-delete, #spLinkForm, #spAllShortcuts, #spShortcutContext";
+    var keepBoardOpen = false;
+    if (typeof event.composedPath === "function") {
+      // 分类按钮会在自己的 click 处理里重绘并脱离 DOM，冒泡到 document 时
+      // target 已不在表单里；用 composedPath 识别它原本属于表单。
+      keepBoardOpen = event.composedPath().some(function (node) {
+        return node && node.nodeType === 1 && node.matches(boardSelector);
+      });
     }
+    if (
+      !keepBoardOpen &&
+      event.target.closest &&
+      event.target.closest(boardSelector)
+    ) {
+      keepBoardOpen = true;
+    }
+    if (keepBoardOpen) return;
     closeShortcutBoard();
   });
 
   document.addEventListener("contextmenu", function (event) {
     event.preventDefault();
-    if (isShortcutBoardOpen() || activePanel) return;
+    if (activePanel) return;
     var target = event.target;
+    if (target && target.closest && target.closest("#spShortcutContext")) return;
+    var shortcutNode =
+      target && target.closest ? target.closest("[data-shortcut-id]") : null;
+    var customId = shortcutNode
+      ? shortcutNode.getAttribute("data-shortcut-id")
+      : "";
+    if (customId && customShortcutById(customId)) {
+      openShortcutContext(customId, event.clientX, event.clientY);
+      return;
+    }
+    hideShortcutContext();
+    if (isShortcutBoardOpen() || activePanel) return;
     if (
       target &&
       target.closest &&
