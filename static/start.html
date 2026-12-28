@@ -58,25 +58,15 @@
 
     <section class="ls-shortcut-board" id="spShortcutBoard" aria-label="所有捷径" hidden>
       <form class="ls-form ls-shortcut-form" id="spLinkForm" hidden novalidate>
-        <p class="ls-form-title" id="spLinkFormTitle">添加自定义网站</p>
         <div class="ls-icon-picker">
           <div class="ls-icon-picker-head">
-            <span class="ls-icon-picker-label">图标</span>
             <div class="ls-icon-picker-preview" id="spIconPreview" aria-live="polite"></div>
-            <div class="ls-icon-picker-status">
-              <strong id="spIconModeLabel">自动获取网站图标</strong>
-              <span id="spIconModeHint">填入网址后自动读取站点图标。</span>
+            <div class="ls-icon-picker-actions">
+              <button class="ls-mini-btn" id="spIconUseFavicon" type="button">使用网站图标</button>
+              <button class="ls-mini-btn" id="spIconOpenLibrary" type="button" aria-expanded="false" aria-controls="spIconLibrary">从图标库选择</button>
             </div>
-          </div>
-          <div class="ls-icon-picker-actions">
-            <button class="ls-mini-btn" id="spIconUseFavicon" type="button">使用网站图标</button>
-            <button class="ls-mini-btn" id="spIconOpenLibrary" type="button" aria-expanded="false" aria-controls="spIconLibrary">从图标库选择</button>
           </div>
           <div class="ls-icon-library" id="spIconLibrary" hidden>
-            <div class="ls-icon-library-toolbar">
-              <input id="spIconSearch" type="search" placeholder="搜索图标，例如：音乐、邮件、购物" aria-label="搜索图标" autocomplete="off">
-              <div class="ls-icon-library-groups" id="spIconLibraryGroups" role="group" aria-label="图标分类"></div>
-            </div>
             <div class="ls-icon-library-grid" id="spIconLibraryGrid" role="listbox" aria-label="图标库"></div>
           </div>
           <input id="spLinkIcon" type="hidden" value="tabler-world">

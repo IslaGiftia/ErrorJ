@@ -5031,9 +5031,34 @@ class StartPageTests(unittest.TestCase):
         icons = json.loads(
             vendor.split("window.ErrorStartIconLibrary = ", 1)[1].strip().rstrip(";")
         )
-        self.assertGreaterEqual(len(icons), 90)
+        self.assertEqual(len(icons), 20)
         self.assertEqual(len({item["id"] for item in icons}), len(icons))
-        self.assertIn("world", {item["id"] for item in icons})
+        self.assertEqual(
+            {item["id"] for item in icons},
+            {
+                "world",
+                "home",
+                "link",
+                "search",
+                "star",
+                "heart",
+                "bookmark",
+                "settings",
+                "user",
+                "users",
+                "bell",
+                "calendar",
+                "clock",
+                "mail",
+                "message",
+                "send",
+                "tag",
+                "external-link",
+                "compass",
+                "flag",
+            },
+        )
+        self.assertEqual({item["group"] for item in icons}, {"常用"})
         self.assertTrue(all('stroke="currentColor"' in item["svg"] for item in icons))
         self.assertTrue(all("<script" not in item["svg"].lower() for item in icons))
         license_text = license_path.read_text(encoding="utf-8")
@@ -5041,20 +5066,23 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("Paweł Kuna", license_text)
 
         for element_id in (
-            "spLinkFormTitle",
             "spIconPreview",
-            "spIconModeLabel",
-            "spIconModeHint",
             "spIconUseFavicon",
             "spIconOpenLibrary",
             "spIconLibrary",
-            "spIconSearch",
-            "spIconLibraryGroups",
             "spIconLibraryGrid",
             "spShortcutContext",
             "spShortcutEdit",
         ):
             self.assertIn('id="' + element_id + '"', page)
+        for removed_id in (
+            "spLinkFormTitle",
+            "spIconModeLabel",
+            "spIconModeHint",
+            "spIconSearch",
+            "spIconLibraryGroups",
+        ):
+            self.assertNotIn('id="' + removed_id + '"', page)
         script_at = page.index('src="/static/vendor/tabler-icons.js"')
         self.assertLess(script_at, page.index('src="/static/vendor/Sortable.min.js"'))
         self.assertLess(script_at, page.index('src="/static/start.js"'))
@@ -5069,6 +5097,9 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("function renderIconLibrary", script)
         self.assertIn("function renderIconPicker", script)
         self.assertIn("function fetchFaviconForForm", script)
+        self.assertIn("function retryMissingFavicons", script)
+        self.assertIn("retryMissingFavicons();", script)
+        self.assertIn("function positionShortcutForm", script)
         self.assertIn("function openShortcutForm(editId)", script)
         self.assertIn("function openShortcutContext", script)
         self.assertIn("event.composedPath()", script)
@@ -5091,10 +5122,36 @@ class StartPageTests(unittest.TestCase):
         self.assertIn(".ls-icon-picker-preview", css)
         self.assertIn(".ls-icon-library-grid", css)
         self.assertIn(".ls-shortcut-context", css)
-        self.assertIn("grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));", css)
+        self.assertIn("grid-template-columns: repeat(10, minmax(0, 1fr));", css)
+        self.assertIn("grid-template-columns: repeat(5, minmax(0, 1fr));", css)
         self.assertIn("#spLinkSave:disabled", css)
         self.assertIn("is-shortcut-form-open", script)
         self.assertIn("body.is-shortcut-form-open .ls-shortcut-board", css)
+        self.assertIn("top: var(--ls-form-center, 50%);", css)
+        self.assertIn("max-height: var(--ls-form-max-height", css)
+        self.assertNotIn("body.is-shortcut-form-open .ls-dock", css)
+        self.assertNotIn("body.is-shortcut-form-open .ls-footer", css)
+        for removed in (
+            "formTitle",
+            "iconModeLabel",
+            "iconModeHint",
+            "iconSearch",
+            "iconLibraryGroups",
+            "iconLibraryGroup",
+            "iconLibraryQuery",
+        ):
+            self.assertNotIn(removed, script)
+        for removed_css in (
+            ".ls-icon-picker-status",
+            ".ls-icon-picker-label",
+            ".ls-icon-library-toolbar",
+            ".ls-icon-library-groups",
+            ".ls-icon-library-empty",
+            "#spIconSearch",
+            "#spIconModeLabel",
+            "#spIconModeHint",
+        ):
+            self.assertNotIn(removed_css, css)
 
     def test_start_wallpaper_endpoint_and_parser(self):
         self.assertIn("/api/start/wallpaper", app.ALWAYS_PUBLIC_APIS)
@@ -5323,6 +5380,119 @@ class StartFaviconTests(unittest.TestCase):
                     "https://example.com/", timeout=1, max_bytes=1024, accept="*/*"
                 )
         self.assertEqual(calls, ["https://example.com/", "http://127.0.0.1/private"])
+
+    def test_start_favicon_uses_parent_domain_hosts_without_breaking_suffixes(self):
+        self.assertEqual(
+            app.start_favicon_fallback_hosts("t.bilibili.com"),
+            ["bilibili.com", "www.bilibili.com"],
+        )
+        self.assertEqual(
+            app.start_favicon_fallback_hosts("www.example.co.uk"),
+            ["example.co.uk"],
+        )
+        self.assertEqual(
+            app.start_favicon_fallback_hosts("example.com"),
+            ["www.example.com"],
+        )
+        self.assertEqual(app.start_favicon_fallback_hosts("39.104.166.76"), [])
+        self.assertEqual(app.start_favicon_fallback_hosts("2001:db8::1"), [])
+
+        with patch.object(
+            app,
+            "fetch_start_favicon_resource",
+            side_effect=app.URLError("blocked"),
+        ):
+            candidates = app.start_favicon_candidates(
+                "https://t.bilibili.com/?spm_id_from=333.1007.0.0"
+            )
+        self.assertEqual(
+            candidates,
+            [
+                "https://t.bilibili.com/favicon.ico",
+                "https://bilibili.com/favicon.ico",
+                "https://www.bilibili.com/favicon.ico",
+            ],
+        )
+
+    def test_start_favicon_tls_failure_retries_http_but_other_errors_do_not(self):
+        opened = []
+
+        class FakeHeaders:
+            def get_content_type(self):
+                return "text/html"
+
+        class FakeResponse:
+            headers = FakeHeaders()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, limit):
+                return b"page"
+
+            def geturl(self):
+                return "http://example.com/page"
+
+        class CertFailOpener:
+            def open(self, request, timeout=None):
+                opened.append(request.full_url)
+                raise app.URLError(
+                    app.ssl.SSLCertVerificationError(
+                        "certificate verify failed"
+                    )
+                )
+
+        class SuccessOpener:
+            def open(self, request, timeout=None):
+                opened.append(request.full_url)
+                return FakeResponse()
+
+        class TimeoutOpener:
+            def open(self, request, timeout=None):
+                opened.append(request.full_url)
+                raise app.URLError("timed out")
+
+        with patch.object(
+            app,
+            "resolve_start_favicon_url",
+            side_effect=lambda url: (url, ["93.184.216.34"]),
+        ), patch.object(
+            app.urllib.request,
+            "build_opener",
+            side_effect=[CertFailOpener(), SuccessOpener()],
+        ):
+            data, final_url, content_type = app.fetch_start_favicon_resource(
+                "https://example.com/page",
+                timeout=1,
+                max_bytes=1024,
+                accept="*/*",
+            )
+        self.assertEqual(data, b"page")
+        self.assertEqual(final_url, "http://example.com/page")
+        self.assertEqual(content_type, "text/html")
+        self.assertEqual(
+            opened, ["https://example.com/page", "http://example.com/page"]
+        )
+
+        opened.clear()
+        with patch.object(
+            app,
+            "resolve_start_favicon_url",
+            side_effect=lambda url: (url, ["93.184.216.34"]),
+        ), patch.object(
+            app.urllib.request, "build_opener", return_value=TimeoutOpener()
+        ):
+            with self.assertRaises(app.URLError):
+                app.fetch_start_favicon_resource(
+                    "https://example.com/page",
+                    timeout=1,
+                    max_bytes=1024,
+                    accept="*/*",
+                )
+        self.assertEqual(opened, ["https://example.com/page"])
 
     def test_start_favicon_handler_reports_required_json_fields(self):
         handler = object.__new__(app.InventoryHandler)

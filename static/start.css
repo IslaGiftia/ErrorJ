@@ -2178,16 +2178,24 @@ html[data-theme="light"] .ls-credit a:hover {
 .ls-shortcut-form {
   position: relative;
   z-index: 45;
-  max-height: calc(100vh - 260px);
-  max-height: calc(100dvh - 260px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
 body.is-shortcut-form-open .ls-shortcut-board {
-  position: relative;
+  position: fixed;
+  top: var(--ls-form-center, 50%);
+  left: 50%;
   z-index: 45;
+  width: min(840px, calc(100vw - 24px));
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+body.is-shortcut-form-open #spShortcutBoard .ls-form {
+  margin: 0;
+  max-height: var(--ls-form-max-height, calc(100dvh - 260px));
 }
 
 body.is-shortcut-form-open .ls-shortcut-grid {
@@ -2204,14 +2212,9 @@ body.is-shortcut-form-open .ls-shortcut-grid {
 .ls-icon-picker-head {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-
-.ls-icon-picker-label {
-  flex: 0 0 auto;
-  color: var(--ls-muted);
-  font-size: 11px;
 }
 
 .ls-icon-picker-preview {
@@ -2259,26 +2262,6 @@ body.is-shortcut-form-open .ls-shortcut-grid {
   }
 }
 
-.ls-icon-picker-status {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-#spIconModeLabel {
-  color: var(--ls-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-#spIconModeHint {
-  color: var(--ls-muted);
-  font-size: 11px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
 .ls-icon-picker-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2306,76 +2289,11 @@ body.is-shortcut-form-open .ls-shortcut-grid {
   background: rgba(0, 0, 0, 0.16);
 }
 
-.ls-icon-library-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-#spIconSearch {
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--ls-line);
-  border-radius: 9px;
-  background: var(--ls-tile);
-  color: var(--ls-text);
-  font: inherit;
-  font-size: 12px;
-}
-
-#spIconSearch::placeholder {
-  color: var(--ls-muted);
-}
-
-#spIconSearch:focus {
-  border-color: var(--ls-line-strong);
-  outline: none;
-}
-
-.ls-icon-library-groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ls-icon-library-group {
-  height: 25px;
-  padding: 0 9px;
-  border: 1px solid var(--ls-line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ls-muted);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition:
-    background 0.16s var(--ls-ease),
-    border-color 0.16s var(--ls-ease),
-    color 0.16s var(--ls-ease);
-}
-
-.ls-icon-library-group:hover {
-  border-color: var(--ls-line-strong);
-  background: var(--ls-tile);
-  color: var(--ls-text);
-}
-
-.ls-icon-library-group[aria-pressed="true"] {
-  border-color: var(--ls-line-strong);
-  background: var(--ls-tile-hover);
-  color: var(--ls-text);
-}
-
 .ls-icon-library-grid {
   display: grid;
-  max-height: min(264px, 36vh);
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 6px;
-  overflow-y: auto;
   padding: 2px;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .ls-icon-library-item {
@@ -2420,14 +2338,6 @@ body.is-shortcut-form-open .ls-shortcut-grid {
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ls-icon-library-empty {
-  grid-column: 1 / -1;
-  margin: 10px 0;
-  color: var(--ls-muted);
-  font-size: 11px;
-  text-align: center;
 }
 
 html[data-theme="light"] .ls-icon-library {
@@ -3175,7 +3085,7 @@ html[data-theme="light"] #spShortcutBoard .ls-form-error {
   }
 
   .ls-icon-picker-head {
-    gap: 10px;
+    gap: 8px;
   }
 
   .ls-icon-picker-preview {
@@ -3186,13 +3096,11 @@ html[data-theme="light"] #spShortcutBoard .ls-form-error {
   }
 
   .ls-icon-library-grid {
-    max-height: min(160px, 24vh);
-    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  body.is-shortcut-form-open .ls-dock,
-  body.is-shortcut-form-open .ls-footer {
-    display: none;
+  .ls-icon-library-item {
+    padding: 7px 2px 6px;
   }
 }
 

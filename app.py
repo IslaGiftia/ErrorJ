@@ -84,6 +84,55 @@ START_FAVICON_LOCKS_GUARD = threading.Lock()
 START_FAVICON_SEMAPHORE = threading.BoundedSemaphore(6)
 START_FAVICON_PAGE_BYTES = 512 * 1024
 START_FAVICON_ICON_BYTES = 200 * 1024
+START_FAVICON_SECOND_LEVEL_SUFFIXES = frozenset(
+    {
+        "com.cn",
+        "net.cn",
+        "org.cn",
+        "gov.cn",
+        "edu.cn",
+        "ac.cn",
+        "com.hk",
+        "com.tw",
+        "com.mo",
+        "co.uk",
+        "org.uk",
+        "ac.uk",
+        "gov.uk",
+        "co.jp",
+        "ne.jp",
+        "or.jp",
+        "ac.jp",
+        "go.jp",
+        "com.au",
+        "net.au",
+        "org.au",
+        "edu.au",
+        "gov.au",
+        "co.nz",
+        "com.sg",
+        "com.my",
+        "co.kr",
+        "or.kr",
+        "com.br",
+        "com.mx",
+        "co.in",
+        "com.tr",
+        "com.vn",
+        "co.th",
+        "co.id",
+        "com.ph",
+        "com.pk",
+        "com.sa",
+        "co.za",
+        "com.ar",
+        "com.co",
+        "com.pe",
+        "com.ua",
+        "com.pl",
+        "co.il",
+    }
+)
 MAP_PUBLIC = os.environ.get("INVENTORY_MAP_PUBLIC", "1").strip().lower() not in (
     "0",
     "false",
@@ -1348,10 +1397,48 @@ START_FAVICON_FETCH_ERRORS = (
 )
 
 
+def _start_favicon_tls_failure(exc):
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return True
+    reason = getattr(exc, "reason", exc)
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return True
+    return isinstance(reason, ssl.SSLError) and (
+        "CERTIFICATE_VERIFY_FAILED" in str(reason).upper()
+    )
+
+
+def start_favicon_fallback_hosts(host):
+    """返回同站主域名和 www 域名，供页面被拦截时回退到站点 favicon。"""
+    text = str(host or "").strip().lower().rstrip(".")
+    if not text or ":" in text:
+        return []
+    try:
+        ipaddress.ip_address(text)
+        return []
+    except ValueError:
+        pass
+    parts = [part for part in text.split(".") if part]
+    if len(parts) < 2:
+        return []
+    suffix = ".".join(parts[-2:])
+    if len(parts) >= 3 and suffix in START_FAVICON_SECOND_LEVEL_SUFFIXES:
+        root = ".".join(parts[-3:])
+    else:
+        root = suffix
+    result = []
+    for candidate in (root, "www." + root):
+        if candidate != text and candidate not in result:
+            result.append(candidate)
+    return result
+
+
 def fetch_start_favicon_resource(url, timeout, max_bytes, accept):
-    """固定使用已校验的 IP 获取远程内容，并逐跳校验重定向。"""
+    """固定使用已校验的 IP 获取远程内容；仅证书校验失败时回退到 HTTP。"""
     current = str(url or "")
-    for redirect_count in range(5):
+    redirect_count = 0
+    tls_fallback = False
+    while True:
         normalized, addresses = resolve_start_favicon_url(current)
         opener = urllib.request.build_opener(
             urllib.request.ProxyHandler({}),
@@ -1385,7 +1472,18 @@ def fetch_start_favicon_resource(url, timeout, max_bytes, accept):
             if code in (301, 302, 303, 307, 308) and location:
                 if redirect_count >= 4:
                     raise ValueError("网站图标地址重定向过多。")
+                redirect_count += 1
                 current = urljoin(normalized, location)
+                continue
+            raise
+        except (URLError, ssl.SSLError) as exc:
+            if (
+                not tls_fallback
+                and urlsplit(normalized).scheme == "https"
+                and _start_favicon_tls_failure(exc)
+            ):
+                current = "http://" + normalized[len("https://") :]
+                tls_fallback = True
                 continue
             raise
         with response:
@@ -1395,7 +1493,6 @@ def fetch_start_favicon_resource(url, timeout, max_bytes, accept):
         if len(data) > max_bytes:
             raise ValueError("远程文件过大。")
         return data, final_url, content_type
-    raise ValueError("网站图标地址重定向过多。")
 
 
 def start_favicon_candidates(page_url):
@@ -1434,6 +1531,11 @@ def start_favicon_candidates(page_url):
         fallback_origin = start_favicon_origin(final_url)
         if fallback_origin:
             candidates.append(fallback_origin + "/favicon.ico")
+            parsed_fallback = urlsplit(fallback_origin)
+            for fallback_host in start_favicon_fallback_hosts(parsed_fallback.hostname):
+                candidates.append(
+                    parsed_fallback.scheme + "://" + fallback_host + "/favicon.ico"
+                )
     except ValueError:
         pass
     result = []
