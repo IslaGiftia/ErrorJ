@@ -122,6 +122,27 @@ class ReferenceProjectTests(unittest.TestCase):
         self.assertGreater(len(rows), 5)
         self.assertTrue(any(row[1] == "https://github.com/IslaGiftia/ErrorJ" for row in rows))
 
+    def test_december_release_reference_record_is_synced_to_existing_database(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(app, "DB_PATH", Path(temp_dir) / "inventory.db"):
+                app.init_db()
+                app.execute(
+                    "DELETE FROM reference_projects WHERE title = ?",
+                    ("Error酱 2026-12-29 发布记录",),
+                )
+                app.execute(
+                    "DELETE FROM app_meta WHERE key = ?",
+                    ("reference_projects_release_20261229",),
+                )
+                app.init_db()
+                row = app.query_one(
+                    "SELECT description FROM reference_projects WHERE title = ?",
+                    ("Error酱 2026-12-29 发布记录",),
+                )
+                self.assertIsNotNone(row)
+                self.assertIn("iQOO 12 Pro", row["description"])
+                self.assertIn("网页预览卡片", row["description"])
+
 
 class AAExpensePermissionTests(unittest.TestCase):
     def test_aa_permission_is_grantable_but_not_a_member_default(self):

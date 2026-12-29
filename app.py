@@ -4102,6 +4102,42 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
                            (key, value) VALUES ('reference_projects_release_20261213', ?)""",
                     (now_text(),),
                 )
+        reference_release_20261229_synced = conn.execute(
+            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261229'"
+        ).fetchone()
+        if not reference_release_20261229_synced:
+            # 2026-12-29 统一发布：把这次的功能摘要作为独立参考项目记录同步进库。
+            target_title = "Error酱 2026-12-29 发布记录"
+            target = next(
+                (row for row in reference_seed_rows() if row[0] == target_title),
+                None,
+            )
+            if target:
+                title, url, description, sort_order = target
+                existing = conn.execute(
+                    "SELECT id FROM reference_projects WHERE title = ?",
+                    (title,),
+                ).fetchone()
+                stamp = now_text()
+                if existing:
+                    conn.execute(
+                        """UPDATE reference_projects
+                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
+                           WHERE id = ?""",
+                        (url, description, sort_order, stamp, existing["id"]),
+                    )
+                else:
+                    conn.execute(
+                        """INSERT INTO reference_projects
+                               (title, url, description, sort_order, created_at, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (title, url, description, sort_order, stamp, stamp),
+                    )
+                conn.execute(
+                    """INSERT INTO app_meta
+                           (key, value) VALUES ('reference_projects_release_20261229', ?)""",
+                    (stamp,),
+                )
         seed_data(conn)
         conn.commit()
     finally:
