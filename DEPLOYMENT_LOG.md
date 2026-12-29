@@ -9273,3 +9273,49 @@ seed：SHA256 = c28dfa42d9b5cf39b4f8718069710a3f7eab370cd98c4bb277e6080cefbac826
         -> /data/errorjiang-backup/20261229-2148-8d91438
              含参考项目同步前的同一套文件
 ```
+
+## 191. 2026-12-29 22:24 起始页每日一图换一张、页脚命中区与微信链接兜底
+
+来源：同一发布日期的跟进修复，不新增开发日志条目。
+
+完成内容：
+
+- 起始页「每日一图」信息卡新增「换一张」，在 Bing 最近 8 张壁纸中循环；按当天日期与图片 URL 保存在本机，刷新保留、跨自然日复位，历史图片显示实际日期，最新图仍显示「今日」。
+- 关闭每日一图时隐藏「换一张」；选择固定内置壁纸、本地图片或重新开启每日一图时清除当天选择并回到最新图。
+- 桌面端为页脚关闭叉号左侧补 10px 透明命中区，覆盖备案条与叉号之间 4px 空隙，外观与叉号位置不变。
+- 动态外链遇到微信验证码页时改用 Microlink 兜底标题、摘要、作者（公众号名）、封面和图标；直接抓取仍优先，非微信页面不触发，兜底失败继续返回域名简化卡；封面与图标仍走现有公网校验与本地托管。
+- 参考项目「Error酱 2026-12-29 发布记录」追加本轮摘要（不新增条目）；README 同步更新。
+
+部署步骤：
+
+```text
+提交：335fa83  feat: add daily wallpaper rotation and WeChat preview fallback
+seed：SHA256 = 1a9815f09ee693346c977023cb65cd847e157a303e920bc94f9d3967f81dd7c3
+备份：/data/errorjiang-backup/20261229-2224-335fa83
+      （发布前 inventory.db / WAL / SHM 与 changelog-seed.json）
+流程：stop errorjiang -> 备份 -> git pull --ff-only -> 335fa83
+      -> init_db()（更新参考项目 id 34）
+      -> 安装 seed -> 导入 2026-12-29 --force（重建 1 条）
+      -> start errorjiang
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 均为 335fa83（文档提交另记）
+静态文件  -> app.py、README.md、start.css、start.js、references.html 与 Git 提交内容 SHA256 一致；线上 start.css / start.js 与本地一致
+更新日志  -> 2026-12-29 21:34:14（id 862），kind=log，仅此一条；828 字
+            标题「起始页、正文链接与设备型号体验升级」，已含换一张、4px 空隙、Microlink
+参考项目  -> 同一记录 id 34 已更新，描述含换一张与 Microlink，未新增条目
+微信链接  -> 生产机复测目标文章：标题正确，公众号「intlsy 的狗窝」，
+            封面 JPEG 8873 bytes，图标 PNG 3247 bytes，degraded=false
+起始页    -> 线上 1280×900 无头浏览器：每日一图默认开启，点击「换一张」切到下一张，
+            标签变为「每日一图 · 12月27日」，开关保持开启；从备案条移到 4px 空隙时
+            叉号仍常显，elementFromPoint 命中关闭按钮，点击后页脚隐藏
+本地回归  -> 桌面端无头浏览器覆盖刷新后保留当天选择、跨日与无效 URL 复位、8 张循环、
+            关闭每日一图隐藏按钮、固定/自定义壁纸清除当天选择
+测试      -> 623 项 unittest 通过
+回滚      -> /data/errorjiang-backup/20261229-2224-335fa83
+```
