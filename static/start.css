@@ -897,6 +897,19 @@ body.is-searching .ls-quote {
   color: #fff;
 }
 
+/* 桌面端：向左补一块透明命中区，覆盖备案条与叉号之间的 4px 空隙；
+   叉号视觉位置不变，触屏仍走下方常显布局。 */
+@media (hover: hover) and (pointer: fine) {
+  .ls-footer-close::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    left: -10px;
+    width: 10px;
+  }
+}
+
 html[data-footer-hidden="1"] .ls-footer {
   opacity: 0;
   visibility: hidden;
@@ -2765,7 +2778,8 @@ html[data-theme="light"] .ls-icon-library {
   font-size: 11.5px;
 }
 
-.ls-wallpaper-feature-actions a {
+.ls-wallpaper-feature-actions a,
+.ls-wallpaper-feature-actions button {
   display: inline-flex;
   align-items: center;
   padding: 5px 12px;
@@ -2773,10 +2787,13 @@ html[data-theme="light"] .ls-icon-library {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.09);
   color: #fff;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.ls-wallpaper-feature-actions a:hover {
+.ls-wallpaper-feature-actions a:hover,
+.ls-wallpaper-feature-actions button:hover {
   background: rgba(255, 255, 255, 0.16);
 }
 
@@ -3025,13 +3042,15 @@ html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions {
   color: rgba(27, 29, 34, 0.5);
 }
 
-html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions a {
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions a,
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions button {
   border-color: rgba(0, 0, 0, 0.1);
   background: rgba(0, 0, 0, 0.05);
   color: #1b1d22;
 }
 
-html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions a:hover {
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions a:hover,
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions button:hover {
   background: rgba(0, 0, 0, 0.1);
 }
 

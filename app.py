@@ -96,6 +96,9 @@ MOMENT_LINK_SEMAPHORE = threading.BoundedSemaphore(4)
 MOMENT_LINK_PAGE_BYTES = 6 * 1024 * 1024
 MOMENT_LINK_IMAGE_BYTES = 2 * 1024 * 1024
 MOMENT_LINK_ICON_BYTES = 300 * 1024
+MOMENT_LINK_MICROLINK_API = "https://api.microlink.io/"
+MOMENT_LINK_MICROLINK_BYTES = 256 * 1024
+MOMENT_LINK_MICROLINK_TIMEOUT = 12
 MOMENT_LINK_IMAGE_MIMES = frozenset(
     {
         "image/png",
@@ -1933,25 +1936,83 @@ def _moment_link_public_fetch_error(error):
     return "公网" in text or "只支持" in text
 
 
-def fetch_moment_link_snapshot(url):
-    """抓取一次网页并转成卡片快照；网络失败时返回可发布的简化卡片。"""
+def _moment_link_is_wechat_verification(url, final_url, html_text):
+    """识别微信验证页；只在被微信拦截时启用第三方元数据兜底。"""
+    hosts = {moment_link_domain(url), moment_link_domain(final_url or url)}
+    if "mp.weixin.qq.com" not in hosts:
+        return False
+    final_text = str(final_url or "").lower()
+    if "wappoc_appmsgcaptcha" in final_text or "appmsgcaptcha" in final_text:
+        return True
+    text = str(html_text or "")
+    if "环境异常" not in text:
+        return False
+    if "完成验证" not in text and "去验证" not in text:
+        return False
+    lowered = text.lower()
+    return (
+        "og:title" not in lowered
+        and "<title" not in lowered
+        and "var nickname" not in text
+    )
+
+
+def _moment_link_microlink_asset_url(value, page_url):
+    if isinstance(value, dict):
+        value = value.get("url")
+    if not isinstance(value, str):
+        return ""
+    candidate = value.strip()
+    if not candidate:
+        return ""
+    candidate = urljoin(page_url, candidate)
+    return candidate if candidate.startswith(("http://", "https://")) else ""
+
+
+def _moment_link_microlink_snapshot(url):
+    """微信验证码场景下从 Microlink 读取元数据；资源仍走站内下载校验。"""
     domain = moment_link_domain(url)
+    api_url = MOMENT_LINK_MICROLINK_API + "?" + urlencode({"url": url})
     try:
-        body, final_url, content_type = fetch_start_favicon_resource(
-            url,
-            timeout=10,
-            max_bytes=MOMENT_LINK_PAGE_BYTES,
-            accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+        body, _final_url, _content_type = fetch_start_favicon_resource(
+            api_url,
+            timeout=MOMENT_LINK_MICROLINK_TIMEOUT,
+            max_bytes=MOMENT_LINK_MICROLINK_BYTES,
+            accept="application/json",
         )
-    except START_FAVICON_FETCH_ERRORS as exc:
-        if _moment_link_public_fetch_error(exc):
-            raise
-        return _moment_link_fetch_fallback(url, "网页暂时无法访问")
-    html_text = decode_moment_link_html(body, content_type)
+    except START_FAVICON_FETCH_ERRORS:
+        return None
     try:
-        metadata = extract_moment_link_metadata(html_text, final_url or url)
-    except Exception:
-        return _moment_link_fetch_fallback(url, "网页内容解析失败")
+        payload = json.loads(body.decode("utf-8", errors="replace"))
+    except (UnicodeError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("status") != "success":
+        return None
+    result = payload.get("data")
+    if not isinstance(result, dict):
+        return None
+    title = _moment_link_clean_text(result.get("title"), 300)
+    if not title or title == domain:
+        return None
+    description = _moment_link_clean_text(result.get("description"), 500)
+    site_name = _moment_link_clean_text(result.get("author"), 80)
+    if not site_name:
+        site_name = _moment_link_clean_text(result.get("publisher"), 80)
+    image = _moment_link_microlink_asset_url(result.get("image"), url)
+    logo = _moment_link_microlink_asset_url(result.get("logo"), url)
+    metadata = {
+        "title": title,
+        "description": description,
+        "site_name": site_name or domain,
+        "domain": domain,
+        "image_candidates": [image] if image else [],
+        "icon_candidates": [logo] if logo else [],
+    }
+    return _moment_link_build_snapshot(url, metadata)
+
+
+def _moment_link_build_snapshot(url, metadata):
+    domain = moment_link_domain(url)
     needs_image = bool(metadata["image_candidates"])
     needs_icon = bool(metadata["icon_candidates"])
     image_bytes = b""
@@ -2005,6 +2066,34 @@ def fetch_moment_link_snapshot(url):
         "degraded": not has_title,
         "error": "" if has_title else "没有读取到网页标题",
     }
+
+
+def fetch_moment_link_snapshot(url):
+    """抓取一次网页并转成卡片快照；网络失败时返回可发布的简化卡片。"""
+    try:
+        body, final_url, content_type = fetch_start_favicon_resource(
+            url,
+            timeout=10,
+            max_bytes=MOMENT_LINK_PAGE_BYTES,
+            accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+        )
+    except START_FAVICON_FETCH_ERRORS as exc:
+        if _moment_link_public_fetch_error(exc):
+            raise
+        return _moment_link_fetch_fallback(url, "网页暂时无法访问")
+    html_text = decode_moment_link_html(body, content_type)
+    if _moment_link_is_wechat_verification(url, final_url or url, html_text):
+        try:
+            fallback = _moment_link_microlink_snapshot(url)
+        except Exception:
+            fallback = None
+        if fallback:
+            return fallback
+    try:
+        metadata = extract_moment_link_metadata(html_text, final_url or url)
+    except Exception:
+        return _moment_link_fetch_fallback(url, "网页内容解析失败")
+    return _moment_link_build_snapshot(url, metadata)
 
 
 def normalize_moment_link_url(value):
@@ -4136,6 +4225,37 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
                 conn.execute(
                     """INSERT INTO app_meta
                            (key, value) VALUES ('reference_projects_release_20261229', ?)""",
+                    (stamp,),
+                )
+        reference_release_20261229_followup_synced = conn.execute(
+            "SELECT value FROM app_meta WHERE key = "
+            "'reference_projects_release_20261229_followup'"
+        ).fetchone()
+        if not reference_release_20261229_followup_synced:
+            # 同一发布记录的补充说明：只更新已有条目，不新增参考项目。
+            target_title = "Error酱 2026-12-29 发布记录"
+            target = next(
+                (row for row in reference_seed_rows() if row[0] == target_title),
+                None,
+            )
+            existing = conn.execute(
+                "SELECT id FROM reference_projects WHERE title = ?",
+                (target_title,),
+            ).fetchone()
+            if target and existing:
+                title, url, description, sort_order = target
+                stamp = now_text()
+                conn.execute(
+                    """UPDATE reference_projects
+                       SET url = ?, description = ?, sort_order = ?, updated_at = ?
+                       WHERE id = ?""",
+                    (url, description, sort_order, stamp, existing["id"]),
+                )
+                conn.execute(
+                    """INSERT INTO app_meta
+                           (key, value) VALUES (
+                               'reference_projects_release_20261229_followup', ?
+                           )""",
                     (stamp,),
                 )
         seed_data(conn)

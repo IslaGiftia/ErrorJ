@@ -13,6 +13,7 @@
   var WALLPAPER_KEY = "errorStartWallpaper";
   var CUSTOM_WALLPAPER_KEY = "errorStartCustomWallpaper";
   var DAILY_WALLPAPER_KEY = "errorStartDailyWallpaper";
+  var DAILY_WALLPAPER_PICK_KEY = "errorStartDailyWallpaperPick";
   var ADMIN_SHORTCUT_MIGRATION_KEY = "errorStartAdminShortcutMigrationV1";
   var HISTORY_LIMIT = 8;
   var SUGGEST_LIMIT = 8;
@@ -220,6 +221,7 @@
     wallpaperMode: "builtin",
     wallpaperDaily: false,
     wallpaperDateKey: "",
+    dailyOffset: 0,
     customWallpaper: "",
     quoteIndex: 0,
     menuTimer: null,
@@ -1252,10 +1254,72 @@
     return !readText(WALLPAPER_KEY).trim();
   }
 
+  function dailyWallpaperDateLabel(date) {
+    var value = String(date || "").trim();
+    if (!/^\d{8}$/.test(value)) return "每日一图";
+    var year = parseInt(value.slice(0, 4), 10);
+    var month = parseInt(value.slice(4, 6), 10);
+    var day = parseInt(value.slice(6, 8), 10);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return "每日一图";
+    return (
+      "每日一图 · " +
+      (year === new Date().getFullYear() ? "" : year + "年") +
+      month +
+      "月" +
+      day +
+      "日"
+    );
+  }
+
+  function clearDailyWallpaperPick() {
+    try {
+      localStorage.removeItem(DAILY_WALLPAPER_PICK_KEY);
+    } catch (err) {}
+  }
+
+  function saveDailyWallpaperPick(url) {
+    writeJSON(DAILY_WALLPAPER_PICK_KEY, {
+      date: wallpaperTodayKey(),
+      url: url
+    });
+  }
+
+  function readDailyWallpaperPickIndex() {
+    var pick = readJSON(DAILY_WALLPAPER_PICK_KEY, null);
+    if (
+      !pick ||
+      typeof pick !== "object" ||
+      pick.date !== wallpaperTodayKey() ||
+      typeof pick.url !== "string"
+    ) {
+      clearDailyWallpaperPick();
+      return 0;
+    }
+    // 首次加载时壁纸列表还没回来，先保留当天选择，等列表加载后再解析。
+    if (!state.wallpapers.length) return 0;
+    for (var index = 0; index < state.wallpapers.length; index++) {
+      if (state.wallpapers[index].url === pick.url) return index;
+    }
+    clearDailyWallpaperPick();
+    return 0;
+  }
+
+  function changeDailyWallpaper() {
+    if (!state.wallpaperDaily || state.wallpapers.length < 2) return;
+    var next = (state.dailyOffset + 1) % state.wallpapers.length;
+    state.dailyOffset = next;
+    if (next === 0) clearDailyWallpaperPick();
+    else saveDailyWallpaperPick(state.wallpapers[next].url);
+    applyWallpaper(true);
+    renderWallpaperPanel();
+  }
+
   function activeWallpaperItem() {
     if (state.wallpaperDaily) {
-      var today = state.wallpapers[0];
-      if (!today) return null;
+      if (!state.wallpapers.length) return null;
+      var dailyIndex = state.dailyOffset;
+      if (!(dailyIndex >= 0 && dailyIndex < state.wallpapers.length)) dailyIndex = 0;
+      var today = state.wallpapers[dailyIndex];
       return {
         url: today.url,
         credit: today.copyright ? "壁纸：" + today.copyright : "壁纸：Bing 每日一图",
@@ -1263,7 +1327,8 @@
         copyright: today.copyright || "",
         date: today.date || "",
         custom: false,
-        daily: true
+        daily: true,
+        latest: dailyIndex === 0
       };
     }
     if (state.wallpaperMode === "custom" && state.customWallpaper) {
@@ -1327,6 +1392,10 @@
   }
 
   function selectWallpaperMode() {
+    if (state.wallpaperDaily) {
+      state.dailyOffset = readDailyWallpaperPickIndex();
+      return;
+    }
     var raw = readText(WALLPAPER_KEY).trim();
     if (raw === "custom" && state.customWallpaper) {
       state.wallpaperMode = "custom";
@@ -1386,6 +1455,8 @@
     if (!Number.isFinite(index) || index < 0 || index >= state.wallpapers.length) return;
     state.wallpaperDaily = false;
     writeText(DAILY_WALLPAPER_KEY, "0");
+    clearDailyWallpaperPick();
+    state.dailyOffset = 0;
     state.wallpaperMode = "builtin";
     state.wallpaperIndex = index;
     writeText(WALLPAPER_KEY, String(index));
@@ -1397,6 +1468,8 @@
     if (!state.customWallpaper) return;
     state.wallpaperDaily = false;
     writeText(DAILY_WALLPAPER_KEY, "0");
+    clearDailyWallpaperPick();
+    state.dailyOffset = 0;
     state.wallpaperMode = "custom";
     writeText(WALLPAPER_KEY, "custom");
     applyWallpaper(true);
@@ -1453,6 +1526,8 @@
         state.customWallpaper = dataUrl;
         state.wallpaperDaily = false;
         writeText(DAILY_WALLPAPER_KEY, "0");
+        clearDailyWallpaperPick();
+        state.dailyOffset = 0;
         state.wallpaperMode = "custom";
         state.wallpaperIndex = 0;
         writeText(WALLPAPER_KEY, "custom");
@@ -1501,7 +1576,9 @@
     label.textContent = current.custom
       ? "当前壁纸"
       : current.daily
-        ? "今日"
+        ? current.latest
+          ? "今日"
+          : dailyWallpaperDateLabel(current.date)
         : "当前壁纸";
     var feature = document.createElement("div");
     feature.className = "ls-wallpaper-feature";
@@ -1540,7 +1617,16 @@
       download.target = "_blank";
       download.rel = "noopener noreferrer";
       download.textContent = "下载原图";
-      actions.append(source, download);
+      actions.append(source);
+      if (current.daily && state.wallpapers.length > 1) {
+        var change = document.createElement("button");
+        change.type = "button";
+        change.className = "ls-wallpaper-change";
+        change.setAttribute("data-wallpaper-change", "1");
+        change.textContent = "换一张";
+        actions.append(change);
+      }
+      actions.append(download);
       copy.append(actions);
     }
     feature.append(thumb, copy);
@@ -1658,6 +1744,8 @@
       }
       state.wallpaperDaily = wallpaperDaily.checked;
       writeText(DAILY_WALLPAPER_KEY, state.wallpaperDaily ? "1" : "0");
+      clearDailyWallpaperPick();
+      state.dailyOffset = 0;
       if (state.wallpaperDaily) {
         state.wallpaperDateKey = wallpaperTodayKey();
       } else {
@@ -1673,6 +1761,8 @@
     var today = wallpaperTodayKey();
     if (today === state.wallpaperDateKey) return;
     state.wallpaperDateKey = today;
+    clearDailyWallpaperPick();
+    state.dailyOffset = 0;
     loadWallpapers();
   }
 
@@ -1690,6 +1780,12 @@
     var button = event.target.closest("[data-wallpaper-index]");
     if (!button) return;
     chooseBuiltinWallpaper(parseInt(button.getAttribute("data-wallpaper-index"), 10));
+  });
+
+  wallpaperCurrent.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-wallpaper-change]");
+    if (!button) return;
+    changeDailyWallpaper();
   });
 
   wallpaperFile.addEventListener("change", function () {

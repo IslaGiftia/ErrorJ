@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import os
+import re
 import socket
 import sqlite3
 import tempfile
@@ -142,6 +143,37 @@ class ReferenceProjectTests(unittest.TestCase):
                 self.assertIsNotNone(row)
                 self.assertIn("iQOO 12 Pro", row["description"])
                 self.assertIn("网页预览卡片", row["description"])
+
+    def test_december_release_followup_only_updates_the_existing_record(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(app, "DB_PATH", Path(temp_dir) / "inventory.db"):
+                app.init_db()
+                before = app.query_one(
+                    "SELECT id FROM reference_projects WHERE title = ?",
+                    ("Error酱 2026-12-29 发布记录",),
+                )
+                self.assertIsNotNone(before)
+                app.execute(
+                    "UPDATE reference_projects SET description = ? WHERE id = ?",
+                    ("上一版简介", before["id"]),
+                )
+                app.execute(
+                    "DELETE FROM app_meta WHERE key = ?",
+                    ("reference_projects_release_20261229_followup",),
+                )
+                app.init_db()
+                after = app.query_one(
+                    "SELECT id, description FROM reference_projects WHERE title = ?",
+                    ("Error酱 2026-12-29 发布记录",),
+                )
+                self.assertEqual(after["id"], before["id"])
+                self.assertIn("换一张", after["description"])
+                self.assertIn("Microlink", after["description"])
+                count = app.query_one(
+                    "SELECT COUNT(*) AS n FROM reference_projects WHERE title = ?",
+                    ("Error酱 2026-12-29 发布记录",),
+                )
+                self.assertEqual(count["n"], 1)
 
 
 class AAExpensePermissionTests(unittest.TestCase):
@@ -5247,6 +5279,42 @@ class StartPageTests(unittest.TestCase):
         self.assertIn(".ls-wallpaper-switch", css)
         self.assertIn(".ls-wallpaper-feature", css)
         self.assertNotIn("点赞", script)
+
+    def test_start_daily_wallpaper_switch_and_footer_hover_bridge(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        for marker in (
+            'DAILY_WALLPAPER_PICK_KEY = "errorStartDailyWallpaperPick"',
+            "function dailyWallpaperDateLabel",
+            "function clearDailyWallpaperPick",
+            "function saveDailyWallpaperPick",
+            "function readDailyWallpaperPickIndex",
+            "function changeDailyWallpaper",
+            'change.setAttribute("data-wallpaper-change", "1")',
+            'change.textContent = "换一张"',
+            "if (current.daily && state.wallpapers.length > 1)",
+            "每日一图 ·",
+            "var next = (state.dailyOffset + 1) % state.wallpapers.length;",
+            "wallpaperCurrent.addEventListener(\"click\"",
+        ):
+            self.assertIn(marker, script)
+        self.assertNotIn('id="spWallpaperNext"', page)
+        self.assertIn("@media (hover: hover) and (pointer: fine)", css)
+        bridge = re.search(
+            r"@media \(hover: hover\) and \(pointer: fine\) \{\s*"
+            r"\.ls-footer-close::before \{([^}]*)\}",
+            css,
+            re.S,
+        )
+        self.assertIsNotNone(bridge)
+        self.assertIn("left: -10px", bridge.group(1))
+        self.assertIn("width: 10px", bridge.group(1))
+        self.assertIn(".ls-wallpaper-feature-actions button", css)
+        self.assertIn(
+            'html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions button',
+            css,
+        )
 
     def test_start_page_account_scoped_shortcuts_and_local_history(self):
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")

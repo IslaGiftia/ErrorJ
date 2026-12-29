@@ -1,8 +1,10 @@
+import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 import app
 
@@ -185,6 +187,152 @@ class MomentLinkPreviewTests(unittest.TestCase):
         self.assertEqual(snapshot["site_name"], "example.com")
         self.assertFalse(snapshot["image_bytes"])
         self.assertFalse(snapshot["icon_bytes"])
+
+    def test_wechat_verification_page_uses_microlink_fallback(self):
+        target = "https://mp.weixin.qq.com/s/test"
+        verification = (
+            "<html><body>当前环境异常，完成验证后即可继续访问</body></html>"
+        ).encode("utf-8")
+        microlink = json.dumps(
+            {
+                "status": "success",
+                "data": {
+                    "title": "我的 2026 年终总结",
+                    "description": "时间过得真快啊",
+                    "author": "intlsy\u00a0的狗窝",
+                    "publisher": "Weixin Official Accounts Platform",
+                    "image": {"url": "https://mmbiz.qpic.cn/cover.jpg"},
+                    "logo": {"url": "https://res.wx.qq.com/logo.png"},
+                },
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        calls = []
+
+        def fake_fetch(url, timeout, max_bytes, accept):
+            calls.append(url)
+            if url.startswith(app.MOMENT_LINK_MICROLINK_API):
+                return microlink, url, "application/json"
+            if url == target:
+                return (
+                    verification,
+                    "https://mp.weixin.qq.com/mp/wappoc_appmsgcaptcha?poc_token=abc",
+                    "text/html",
+                )
+            if url == "https://mmbiz.qpic.cn/cover.jpg":
+                return PNG_BYTES, url, "image/png"
+            if url == "https://res.wx.qq.com/logo.png":
+                return PNG_BYTES, url, "image/png"
+            raise AssertionError("unexpected fetch: " + url)
+
+        with patch.object(
+            app, "fetch_start_favicon_resource", side_effect=fake_fetch
+        ):
+            snapshot = app.fetch_moment_link_snapshot(target)
+        self.assertFalse(snapshot["degraded"])
+        self.assertEqual(snapshot["title"], "我的 2026 年终总结")
+        self.assertEqual(snapshot["description"], "时间过得真快啊")
+        self.assertEqual(snapshot["site_name"], "intlsy 的狗窝")
+        self.assertNotIn("\u00a0", snapshot["site_name"])
+        self.assertEqual(snapshot["domain"], "mp.weixin.qq.com")
+        self.assertEqual(snapshot["image_bytes"], PNG_BYTES)
+        self.assertEqual(snapshot["image_mime"], "image/png")
+        self.assertEqual(snapshot["icon_bytes"], PNG_BYTES)
+        self.assertEqual(snapshot["icon_mime"], "image/png")
+        self.assertEqual(
+            calls[:2],
+            [
+                target,
+                app.MOMENT_LINK_MICROLINK_API + "?" + urlencode({"url": target}),
+            ],
+        )
+        self.assertEqual(
+            set(calls[2:]),
+            {"https://mmbiz.qpic.cn/cover.jpg", "https://res.wx.qq.com/logo.png"},
+        )
+
+    def test_successful_direct_fetch_never_calls_microlink(self):
+        target = "https://mp.weixin.qq.com/s/test"
+        page = (
+            '<meta property="og:title" content="我的 2026 年终总结">'
+            '<meta property="og:description" content="时间过得真快啊">'
+            '<meta property="og:image" content="https://mmbiz.qpic.cn/cover.jpg">'
+            '<script>var nickname = "intlsy 的狗窝";</script>'
+        ).encode("utf-8")
+        calls = []
+
+        def fake_fetch(url, timeout, max_bytes, accept):
+            calls.append(url)
+            if url.startswith(app.MOMENT_LINK_MICROLINK_API):
+                raise AssertionError("microlink should not be called")
+            if url == target:
+                return page, target, "text/html"
+            if url.endswith("cover.jpg") or "/favicon.ico" in url:
+                return PNG_BYTES, url, "image/png"
+            raise AssertionError("unexpected fetch: " + url)
+
+        with patch.object(
+            app, "fetch_start_favicon_resource", side_effect=fake_fetch
+        ):
+            snapshot = app.fetch_moment_link_snapshot(target)
+        self.assertFalse(snapshot["degraded"])
+        self.assertEqual(snapshot["title"], "我的 2026 年终总结")
+        self.assertEqual(snapshot["site_name"], "intlsy 的狗窝")
+        self.assertFalse(
+            any(call.startswith(app.MOMENT_LINK_MICROLINK_API) for call in calls)
+        )
+
+    def test_non_wechat_page_never_calls_microlink(self):
+        target = "https://example.com/a"
+        calls = []
+
+        def fake_fetch(url, timeout, max_bytes, accept):
+            calls.append(url)
+            if url.startswith(app.MOMENT_LINK_MICROLINK_API):
+                raise AssertionError("microlink should not be called")
+            if url == target:
+                return b"<html><body>no title</body></html>", target, "text/html"
+            return PNG_BYTES, url, "image/png"
+
+        with patch.object(
+            app, "fetch_start_favicon_resource", side_effect=fake_fetch
+        ):
+            snapshot = app.fetch_moment_link_snapshot(target)
+        self.assertTrue(snapshot["degraded"])
+        self.assertEqual(snapshot["title"], "example.com")
+        self.assertFalse(
+            any(call.startswith(app.MOMENT_LINK_MICROLINK_API) for call in calls)
+        )
+
+    def test_wechat_verification_stays_degraded_when_microlink_fails(self):
+        target = "https://mp.weixin.qq.com/s/test"
+        calls = []
+
+        def fake_fetch(url, timeout, max_bytes, accept):
+            calls.append(url)
+            if url.startswith(app.MOMENT_LINK_MICROLINK_API):
+                raise app.URLError("microlink unavailable")
+            if url == target:
+                return (
+                    "<html><body>环境异常，完成验证</body></html>".encode("utf-8"),
+                    "https://mp.weixin.qq.com/mp/wappoc_appmsgcaptcha?poc_token=abc",
+                    "text/html",
+                )
+            raise app.URLError("offline")
+
+        with patch.object(
+            app, "fetch_start_favicon_resource", side_effect=fake_fetch
+        ):
+            snapshot = app.fetch_moment_link_snapshot(target)
+        self.assertTrue(snapshot["degraded"])
+        self.assertEqual(snapshot["url"], target)
+        self.assertEqual(snapshot["title"], "mp.weixin.qq.com")
+        self.assertEqual(snapshot["site_name"], "mp.weixin.qq.com")
+        self.assertEqual(snapshot["image_bytes"], b"")
+        self.assertEqual(snapshot["icon_bytes"], b"")
+        self.assertTrue(
+            any(call.startswith(app.MOMENT_LINK_MICROLINK_API) for call in calls)
+        )
 
     def test_private_redirect_is_not_turned_into_a_card(self):
         with patch.object(
