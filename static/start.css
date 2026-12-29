@@ -820,7 +820,9 @@ body.is-searching .ls-quote {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  pointer-events: none;
+  /* 悬停时右侧展开出来的可见底框也要参与命中，否则鼠标离开叉号进入底框
+     就会丢失 footer:hover，叉号随之隐藏。 */
+  pointer-events: auto;
   transition:
     right 0.26s var(--ls-ease),
     background 0.2s var(--ls-ease),
@@ -1751,15 +1753,14 @@ html[data-theme="light"] .ls-history-item:focus-visible {
   background: rgba(0, 0, 0, 0.06);
 }
 
+html[data-theme="light"] .ls-quote,
 html[data-theme="light"] .ls-quote:hover {
-  border-color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.66);
-  box-shadow: 0 12px 30px rgba(31, 35, 48, 0.12);
-}
-
-html[data-theme="light"] .ls-quote {
-  /* 浅色搜索便签自己带浅玻璃底，不再依赖全屏白色蒙层提供对比度。 */
-  background: rgba(255, 255, 255, 0.52);
+  /* 浅色模式便签保持透明，不显示白底框。 */
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(0) saturate(1);
+  backdrop-filter: blur(0) saturate(1);
 }
 
 html[data-theme="light"] .ls-quote-text {

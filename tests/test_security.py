@@ -5085,9 +5085,17 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("--ls-scrim-1: rgba(0, 0, 0, 0.38);", css)
         self.assertIn("background: #121212;", css)
         self.assertNotIn("filter: brightness(1.04) saturate(0.94);", css)
-        # 浅色搜索便签改用局部浅玻璃底，避免移除全屏白色蒙层后文字对比不足。
-        self.assertIn('html[data-theme="light"] .ls-quote {', css)
-        self.assertIn("background: rgba(255, 255, 255, 0.52);", css)
+        # 浅色搜索便签保持透明，不再显示白底框。
+        self.assertIn('html[data-theme="light"] .ls-quote,', css)
+        self.assertIn('html[data-theme="light"] .ls-quote:hover {', css)
+        light_quote = css[css.index('html[data-theme="light"] .ls-quote,') :]
+        light_quote = light_quote[: light_quote.index("}")]
+        self.assertIn("background: transparent;", light_quote)
+        self.assertIn("border-color: transparent;", light_quote)
+        self.assertIn("box-shadow: none;", light_quote)
+        self.assertIn("backdrop-filter: blur(0) saturate(1);", light_quote)
+        self.assertNotIn("background: rgba(255, 255, 255, 0.52);", css)
+        self.assertNotIn("background: rgba(255, 255, 255, 0.66);", css)
         light_time = css[css.index('html[data-theme="light"] .ls-time') :]
         light_time = light_time[: light_time.index("}")]
         self.assertIn("color: #fff", light_time)
@@ -5264,6 +5272,10 @@ class StartPageTests(unittest.TestCase):
         footer = footer[: footer.index("}")]
         self.assertNotIn("background: rgba(0, 0, 0, 0.06);", footer)
         self.assertIn(".ls-footer::before {", css)
+        footer_backdrop = css[css.index(".ls-footer::before {") :]
+        footer_backdrop = footer_backdrop[: footer_backdrop.index("}")]
+        self.assertIn("pointer-events: auto;", footer_backdrop)
+        self.assertNotIn("pointer-events: none;", footer_backdrop)
         self.assertIn(".ls-footer:hover::before,", css)
         self.assertIn("right: -28px;", css)
         self.assertIn("left: calc(100% + 4px);", css)
