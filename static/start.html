@@ -129,9 +129,16 @@
     <header class="ls-panel-head">
       <div>
         <h1 id="spWallpaperTitle">壁纸偏好</h1>
-        <p class="ls-panel-desc">选择内置壁纸，或上传本地图片作为壁纸。</p>
+        <p class="ls-panel-desc">选择每日一图、内置壁纸，或上传本地图片作为壁纸。</p>
       </div>
-      <button class="ls-panel-close" id="spWallpaperClose" type="button" aria-label="关闭">×</button>
+      <div class="ls-wallpaper-head-tools">
+        <label class="ls-wallpaper-daily">
+          <span>每日一图</span>
+          <input id="spWallpaperDaily" type="checkbox" role="switch" aria-label="每日一图">
+          <span class="ls-wallpaper-switch" aria-hidden="true"></span>
+        </label>
+        <button class="ls-panel-close" id="spWallpaperClose" type="button" aria-label="关闭">×</button>
+      </div>
     </header>
     <div class="ls-panel-body ls-wallpaper-body">
       <section class="ls-wallpaper-section">
@@ -142,6 +149,7 @@
       <section class="ls-wallpaper-section">
         <h2>默认</h2>
         <div class="ls-wallpaper-grid" id="spWallpaperGrid"></div>
+        <div class="ls-wallpaper-current" id="spWallpaperCurrent" hidden></div>
         <p class="ls-wallpaper-credit" id="spWallpaperCredit">背景加载中</p>
       </section>
     </div>

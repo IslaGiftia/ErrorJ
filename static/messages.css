@@ -625,6 +625,20 @@ body #messageComposerPanel #msgContent:focus-visible {
   word-break: break-word;
 }
 
+.mg-app .inline-link,
+.mg-app .inline-link:visited {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mg-app .inline-link:hover,
+.mg-app .inline-link:focus-visible,
+.mg-app .inline-link:active {
+  color: var(--mg-accent);
+  text-decoration: none;
+}
+
 /* 附件区：图片九宫格在上，非图片文件条在下 */
 .mg-attachments {
   display: flex;

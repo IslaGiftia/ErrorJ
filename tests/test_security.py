@@ -4872,21 +4872,25 @@ class StartPageTests(unittest.TestCase):
         self.assertNotIn('id="spTheme"', page)
         self.assertIn("errorStartTheme", page)
         self.assertNotIn("errorSiteTheme", page)
-        for name in (
-            "Error酱",
+        builtins = script[script.index("var BUILTIN_SHORTCUTS = [") :]
+        builtins = builtins[: builtins.index("  ];")]
+        for name in ("errorjiang", "theme", "wallpaper", "Error酱", "壁纸"):
+            self.assertIn(name, builtins)
+        for removed in (
+            "github",
+            "cloudmusic",
+            "bilibili",
             "GitHub",
-            "深色主题",
-            "浅色主题",
             "云音乐",
-            "壁纸",
             "Bilibili",
         ):
-            self.assertIn(name, script)
-        self.assertIn("https://github.com/IslaGiftia/ErrorJ", script)
-        self.assertIn("https://www.bilibili.com/", script)
+            self.assertNotIn(removed, builtins)
+        self.assertNotIn("https://github.com/IslaGiftia/ErrorJ", script)
+        self.assertNotIn("https://www.bilibili.com/", script)
         self.assertIn("BUILTIN_SHORTCUTS", script)
         self.assertIn("SHORTCUT_ICONS", script)
         self.assertIn("Sortable.create", script)
+        self.assertNotIn("Sortable.create(grid", script)
         self.assertIn("FileReader", script)
         self.assertIn("canvas.toDataURL", script)
         self.assertIn("contextmenu", script)
@@ -5000,12 +5004,25 @@ class StartPageTests(unittest.TestCase):
 
     def test_start_page_light_theme_and_footer_clearance(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
-        # 浅色主题不再用大面积白色蒙层盖住壁纸
-        self.assertNotIn("--ls-scrim-1: rgba(255, 255, 255, 0.46);", css)
-        self.assertNotIn("--ls-scrim-2: rgba(255, 255, 255, 0.2);", css)
-        self.assertNotIn("--ls-scrim-3: rgba(255, 255, 255, 0.58);", css)
-        self.assertIn("--ls-scrim-1: rgba(15, 23, 42, 0.16);", css)
+        # 壁纸底色、兜底渐变、压暗层、模糊层和面板遮罩不随主题变化。
+        light_theme = css[css.index('[data-theme="light"] {') :]
+        light_theme = light_theme[: light_theme.index("}")]
+        for variable in ("--ls-scrim-1", "--ls-scrim-2", "--ls-scrim-3"):
+            self.assertNotIn(variable, light_theme)
+        for selector in (
+            'html[data-theme="light"].ls-html',
+            'html[data-theme="light"] body[data-page="start"]',
+            'html[data-theme="light"] .ls-wallpaper-fallback',
+            'html[data-theme="light"] .ls-blur',
+            'html[data-theme="light"] .ls-overlay',
+        ):
+            self.assertNotIn(selector, css)
+        self.assertIn("--ls-scrim-1: rgba(0, 0, 0, 0.38);", css)
+        self.assertIn("background: #121212;", css)
         self.assertNotIn("filter: brightness(1.04) saturate(0.94);", css)
+        # 浅色搜索便签改用局部浅玻璃底，避免移除全屏白色蒙层后文字对比不足。
+        self.assertIn('html[data-theme="light"] .ls-quote {', css)
+        self.assertIn("background: rgba(255, 255, 255, 0.52);", css)
         light_time = css[css.index('html[data-theme="light"] .ls-time') :]
         light_time = light_time[: light_time.index("}")]
         self.assertIn("color: #fff", light_time)
@@ -5152,6 +5169,85 @@ class StartPageTests(unittest.TestCase):
             "#spIconModeHint",
         ):
             self.assertNotIn(removed_css, css)
+
+    def test_start_page_white_grid_labels_and_light_wallpaper_panel(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        self.assertIn(
+            ".ls-shortcut-grid .ls-shortcut-name {\n  color: #fff;\n}", css
+        )
+        self.assertIn(
+            'html[data-theme="light"] .ls-wallpaper-panel {\n'
+            "  border-color: rgba(255, 255, 255, 0.72);\n"
+            "  background: rgba(255, 255, 255, 0.58);\n"
+            "  color: #1b1d22;",
+            css,
+        )
+        self.assertIn(
+            'html[data-theme="light"] .ls-wallpaper-panel .ls-panel-head h1 {\n'
+            "  color: #1b1d22;\n}",
+            css,
+        )
+        self.assertIn(
+            'html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-lead {\n'
+            "  color: #1b1d22;\n}",
+            css,
+        )
+
+    def test_start_page_footer_has_no_x_placeholder_and_expands_on_hover(self):
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        footer = css[css.index(".ls-footer {") :]
+        footer = footer[: footer.index("}")]
+        self.assertNotIn("background: rgba(0, 0, 0, 0.06);", footer)
+        self.assertIn(".ls-footer::before {", css)
+        self.assertIn(".ls-footer:hover::before,", css)
+        self.assertIn("right: -28px;", css)
+        self.assertIn("left: calc(100% + 4px);", css)
+        self.assertIn("@media (hover: none)", css)
+        self.assertIn("position: static;", css)
+        self.assertIn("html[data-theme=\"light\"] .ls-footer::before {", css)
+
+    def test_start_page_daily_wallpaper_toggle_and_information_card(self):
+        page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        self.assertIn('id="spWallpaperDaily"', page)
+        self.assertIn('type="checkbox" role="switch"', page)
+        self.assertIn('id="spWallpaperCurrent"', page)
+        self.assertIn('getElementById("spWallpaperDaily")', script)
+        self.assertIn("DAILY_WALLPAPER_KEY", script)
+        self.assertIn("function readDailyWallpaperPreference", script)
+        self.assertIn("function checkWallpaperDayChange", script)
+        self.assertIn("function renderWallpaperCurrent", script)
+        self.assertIn("图片来源：必应", script)
+        self.assertIn("下载原图", script)
+        self.assertIn("readDailyWallpaperPreference", script)
+        self.assertIn("state.wallpaperDaily = false;", script)
+        self.assertIn(".ls-wallpaper-daily", css)
+        self.assertIn(".ls-wallpaper-switch", css)
+        self.assertIn(".ls-wallpaper-feature", css)
+        self.assertNotIn("点赞", script)
+
+    def test_start_page_account_scoped_shortcuts_and_local_history(self):
+        script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+        for marker in (
+            "/api/start/shortcuts",
+            "function loadIdentityData",
+            "function loadServerShortcutState",
+            "function readGuestShortcutPayload",
+            "function historyStorageKey",
+            "scopeForAccess",
+            "ADMIN_SHORTCUT_MIGRATION_KEY",
+            "已将本机快捷方式复制到管理员账号。",
+            "快捷方式保存失败，已恢复服务器上的数据。",
+            "正在加载你的快捷方式，请稍候。",
+            "historyStorageKey()",
+        ):
+            self.assertIn(marker, script)
+        self.assertNotIn("writeJSON(HISTORY_KEY, state.history);", script)
+        self.assertNotIn("readJSON(HISTORY_KEY, []));", script)
+        self.assertNotIn("loadShortcutState();", script)
+        self.assertNotIn("function loadShortcutState()", script)
+        self.assertIn("window.setInterval(checkWallpaperDayChange, 60000);", script)
 
     def test_start_wallpaper_endpoint_and_parser(self):
         self.assertIn("/api/start/wallpaper", app.ALWAYS_PUBLIC_APIS)
@@ -5497,7 +5593,9 @@ class StartFaviconTests(unittest.TestCase):
     def test_start_favicon_handler_reports_required_json_fields(self):
         handler = object.__new__(app.InventoryHandler)
         sent = []
-        handler.send_json = lambda status, payload: sent.append((status, payload))
+        handler.send_json = lambda status, payload, **kwargs: sent.append(
+            (status, payload)
+        )
         with patch.object(
             app, "start_favicon_for_url", return_value="data:image/png;base64,AA=="
         ):
@@ -5518,6 +5616,202 @@ class StartFaviconTests(unittest.TestCase):
             handler.api_start_favicon({"url": ["http://127.0.0.1/"]})
         self.assertEqual(sent[-1][0], 400)
         self.assertEqual(sent[-1][1]["icon"], "")
+
+
+class StartShortcutStorageTests(unittest.TestCase):
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self._patch = patch.object(
+            app, "DB_PATH", Path(self._temp.name) / "inventory.db"
+        )
+        self._patch.start()
+        app.init_db()
+
+    def tearDown(self):
+        self._patch.stop()
+        self._temp.cleanup()
+
+    def payload(self, shortcut_id, name, url="https://example.com/"):
+        return {
+            "order": ["errorjiang", shortcut_id, "theme"],
+            "custom": [
+                {
+                    "id": shortcut_id,
+                    "name": name,
+                    "url": url,
+                    "icon": "tabler-star",
+                    "useFavicon": False,
+                    "favicon": "",
+                }
+            ],
+        }
+
+    def test_shortcut_profiles_are_isolated_by_account(self):
+        app.save_start_shortcut_profile(7, self.payload("custom-user7", "账号七"))
+        app.save_start_shortcut_profile(8, self.payload("custom-user8", "账号八"))
+        app.save_start_shortcut_profile(0, self.payload("custom-owner", "站长"))
+
+        self.assertEqual(
+            [item["name"] for item in app.start_shortcut_profile(7)["custom"]],
+            ["账号七"],
+        )
+        self.assertEqual(
+            [item["name"] for item in app.start_shortcut_profile(8)["custom"]],
+            ["账号八"],
+        )
+        self.assertEqual(
+            [item["name"] for item in app.start_shortcut_profile(0)["custom"]],
+            ["站长"],
+        )
+        self.assertEqual(app.start_shortcut_profile(99)["custom"], [])
+        self.assertEqual(
+            app.start_shortcut_profile(7)["order"],
+            ["errorjiang", "custom-user7", "theme"],
+        )
+
+    def test_shortcut_sanitizer_enforces_limits_and_safe_urls(self):
+        custom = []
+        for index in range(10):
+            custom.append(
+                {
+                    "id": f"custom-item-{index}",
+                    "name": "N" * 40,
+                    "url": f"example.com/{index}",
+                    "icon": "tabler-star",
+                    "useFavicon": True,
+                    "favicon": "data:image/png;base64,AA==",
+                }
+            )
+        clean = app.sanitize_start_shortcut_payload(
+            {
+                "order": [
+                    "theme-dark",
+                    "custom-item-0",
+                    "custom-item-0",
+                    "bad id",
+                    "theme",
+                ],
+                "custom": custom
+                + [
+                    {
+                        "id": "custom-item-0",
+                        "name": "重复",
+                        "url": "https://example.com/",
+                    }
+                ],
+            }
+        )
+        self.assertEqual(len(clean["custom"]), app.START_SHORTCUT_LIMIT)
+        self.assertEqual(clean["order"], ["theme", "custom-item-0"])
+        self.assertEqual(clean["custom"][0]["name"], "N" * 24)
+        self.assertEqual(clean["custom"][0]["url"], "https://example.com/0")
+        self.assertEqual(clean["custom"][0]["favicon"], "data:image/png;base64,AA==")
+
+        self.assertEqual(
+            app.sanitize_start_shortcut_payload(
+                {
+                    "custom": [
+                        {
+                            "id": "custom-bad-url",
+                            "name": "危险",
+                            "url": "javascript:alert(1)",
+                        }
+                    ]
+                }
+            )["custom"],
+            [],
+        )
+        self.assertEqual(
+            app.sanitize_start_shortcut(
+                {
+                    "id": "custom-internal",
+                    "name": "站内",
+                    "url": "/bookmarks",
+                    "icon": "globe",
+                    "useFavicon": True,
+                    "favicon": "/static/site/error-chan-favicon.png",
+                }
+            ),
+            {
+                "id": "custom-internal",
+                "custom": True,
+                "action": "link",
+                "name": "站内",
+                "url": "/bookmarks",
+                "icon": "tabler-world",
+                "useFavicon": True,
+                "favicon": "/static/site/error-chan-favicon.png",
+            },
+        )
+
+    def test_shortcut_handlers_use_only_the_current_identity(self):
+        self.assertEqual(app.required_permission("/api/start/shortcuts", "GET"), "")
+        self.assertEqual(app.required_permission("/api/start/shortcuts", "POST"), "")
+        sent = []
+        handler = object.__new__(app.InventoryHandler)
+        handler.send_json = lambda status, payload: sent.append((status, payload))
+
+        handler.session_identity = lambda: None
+        handler.api_start_shortcuts_get()
+        self.assertEqual(sent[-1][0], 401)
+        handler.api_start_shortcuts_save(self.payload("custom-guest", "游客"))
+        self.assertEqual(sent[-1][0], 401)
+
+        handler.session_identity = lambda: {
+            "kind": "member",
+            "user_id": 7,
+            "username": "tester",
+            "nickname": "Tester",
+            "role": "member",
+        }
+        handler.api_start_shortcuts_save(self.payload("custom-member", "普通账号"))
+        self.assertEqual(sent[-1][0], 200)
+        self.assertEqual(
+            sent[-1][1]["custom"][0]["name"],
+            "普通账号",
+        )
+        handler.api_start_shortcuts_get()
+        self.assertEqual(sent[-1][1]["order"][1], "custom-member")
+
+        handler.session_identity = lambda: {
+            "kind": "owner",
+            "user_id": 0,
+            "username": "管理员",
+            "role": "owner",
+        }
+        handler.api_start_shortcuts_get()
+        self.assertEqual(sent[-1][0], 200)
+        self.assertEqual(sent[-1][1]["custom"], [])
+        handler.api_start_shortcuts_save(self.payload("custom-owner", "管理员"))
+        handler.api_start_shortcuts_get()
+        self.assertEqual(sent[-1][1]["custom"][0]["name"], "管理员")
+        handler.session_identity = lambda: {
+            "kind": "member",
+            "user_id": 7,
+            "username": "tester",
+            "nickname": "Tester",
+            "role": "member",
+        }
+        handler.api_start_shortcuts_get()
+        self.assertEqual(sent[-1][1]["custom"][0]["name"], "普通账号")
+
+    def test_auth_status_exposes_current_account_id(self):
+        sent = []
+        handler = object.__new__(app.InventoryHandler)
+        handler.send_json = lambda status, payload, **kwargs: sent.append(
+            (status, payload)
+        )
+        handler.session_identity = lambda: {
+            "kind": "member",
+            "user_id": 7,
+            "username": "tester",
+            "nickname": "Tester",
+            "role": "member",
+        }
+        handler.api_auth_status()
+        self.assertEqual(sent[-1][0], 200)
+        self.assertEqual(sent[-1][1]["user_id"], 7)
+        self.assertEqual(sent[-1][1]["role"], "member")
 
 
 if __name__ == "__main__":

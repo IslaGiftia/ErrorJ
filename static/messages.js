@@ -1194,8 +1194,7 @@
     var head = el("div", "mg-item-head");
     head.appendChild(el("span", "mg-nick", message.nickname || "匿名"));
     head.appendChild(timeNode("mg-time", message.created_at));
-    // 设备信息（自动识别成「来自 Windows / macOS / Linux / 鸿蒙 / Android / iOS / ChromeOS」，
-    // 认不出记「来自 Web」；有 site:device_name 权限的账号也可以自定义名称）
+    // 设备信息（移动端显示型号营销名，桌面端显示浏览器名；显隐由发布者开关控制）
     if (message.device_info) {
       head.appendChild(el("span", "mg-device", message.device_info));
     }
@@ -1212,7 +1211,13 @@
     }
     item.appendChild(head);
     if (message.content) {
-      item.appendChild(el("p", "mg-text", message.content));
+      var text = el("p", "mg-text");
+      if (window.ErrorLinkify) {
+        window.ErrorLinkify.render(text, message.content);
+      } else {
+        text.textContent = message.content;
+      }
+      item.appendChild(text);
     }
     var files = message.files || [];
     if (files.length) {

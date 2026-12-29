@@ -55,6 +55,9 @@ STATIC_DIR = BASE_DIR / "static"
 KNOWLEDGE_DIR = BASE_DIR / "knowledge"
 DATA_DIR = BASE_DIR / "data"
 PROMPTS_SEED_PATH = BASE_DIR / "config" / "prompts-seed.json"
+DEVICE_MODEL_MAP_PATH = BASE_DIR / "config" / "device-models.json.gz"
+DEVICE_MODEL_MAP = None
+DEVICE_MODEL_MAP_LOCK = threading.Lock()
 DB_PATH = DATA_DIR / "inventory.db"
 HOST = os.environ.get("INVENTORY_HOST", "0.0.0.0")
 PORT = int(os.environ.get("INVENTORY_PORT", "8000"))
@@ -84,6 +87,57 @@ START_FAVICON_LOCKS_GUARD = threading.Lock()
 START_FAVICON_SEMAPHORE = threading.BoundedSemaphore(6)
 START_FAVICON_PAGE_BYTES = 512 * 1024
 START_FAVICON_ICON_BYTES = 200 * 1024
+MOMENT_LINK_CACHE = {}
+MOMENT_LINK_CACHE_LOCK = threading.Lock()
+MOMENT_LINK_CACHE_LIMIT = 24
+MOMENT_LINK_CACHE_TTL = 15 * 60
+MOMENT_LINK_FAIL_TTL = 60
+MOMENT_LINK_SEMAPHORE = threading.BoundedSemaphore(4)
+MOMENT_LINK_PAGE_BYTES = 6 * 1024 * 1024
+MOMENT_LINK_IMAGE_BYTES = 2 * 1024 * 1024
+MOMENT_LINK_ICON_BYTES = 300 * 1024
+MOMENT_LINK_IMAGE_MIMES = frozenset(
+    {
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/x-icon",
+        "image/bmp",
+    }
+)
+START_SHORTCUT_LIMIT = 8
+START_SHORTCUT_NAME_LIMIT = 24
+START_SHORTCUT_ORDER_LIMIT = 64
+START_SHORTCUT_FAVICON_LIMIT = 300000
+START_SHORTCUT_INTERNAL_FAVICON = "/static/site/error-chan-favicon.png"
+START_SHORTCUT_TABLER_ICONS = frozenset(
+    {
+        "world",
+        "home",
+        "link",
+        "search",
+        "star",
+        "heart",
+        "bookmark",
+        "settings",
+        "user",
+        "users",
+        "bell",
+        "calendar",
+        "clock",
+        "mail",
+        "message",
+        "send",
+        "tag",
+        "external-link",
+        "compass",
+        "flag",
+    }
+)
+START_SHORTCUT_LEGACY_ICONS = frozenset(
+    {"link", "star", "folder", "mail", "chat", "play", "code"}
+)
 START_FAVICON_SECOND_LEVEL_SUFFIXES = frozenset(
     {
         "com.cn",
@@ -207,6 +261,7 @@ GUEST_API_RULES = {
 }
 GUEST_DATA_RULES = (
     ("moment_images/", "guest:page:moments"),
+    ("link_previews/", "guest:page:moments"),
     ("music_covers/", "guest:page:music"),
     ("book_covers/", "guest:page:books"),
     ("recommend_images/", "guest:page:recommendations"),
@@ -258,6 +313,7 @@ SITE_MEMBER_APIS = {
 }
 SITE_MEMBER_DATA_PREFIXES = (
     "moment_images/",
+    "link_previews/",
     "site_photos/",
     "music_covers/",
     "book_covers/",
@@ -1606,6 +1662,598 @@ def start_favicon_for_url(url):
     return icon
 
 
+class MomentLinkHTMLParser(HTMLParser):
+    """读取网页标题、Open Graph 元数据和图标声明。"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.metas = []
+        self.icons = []
+        self.base_href = ""
+        self.title_parts = []
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        values = {}
+        for name, value in attrs:
+            key = str(name or "").lower()
+            if key and key not in values:
+                values[key] = str(value or "")
+        if tag == "meta":
+            key = (
+                values.get("property")
+                or values.get("name")
+                or values.get("itemprop")
+                or ""
+            ).strip()
+            content = values.get("content", "").strip()
+            if key and content:
+                self.metas.append((key.lower(), content))
+        elif tag == "link":
+            rel = " ".join((values.get("rel") or "").lower().split())
+            href = (values.get("href") or "").strip()
+            if href:
+                self.icons.append((rel, href))
+        elif tag == "base":
+            if not self.base_href and values.get("href"):
+                self.base_href = values.get("href", "").strip()
+        elif tag == "title":
+            self._in_title = True
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title_parts.append(data)
+
+
+def _moment_link_clean_text(value, limit):
+    text = html_unescape(str(value or ""))
+    text = "".join(
+        " " if ord(char) < 32 or ord(char) == 127 else char for char in text
+    )
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:limit].strip()
+
+
+def _moment_link_meta_text(parser, keys, limit):
+    wanted = {key.lower() for key in keys}
+    for key, value in parser.metas:
+        if key in wanted:
+            text = _moment_link_clean_text(value, limit)
+            if text:
+                return text
+    return ""
+
+
+def moment_link_domain(url):
+    try:
+        host = (urlsplit(url).hostname or "").strip().lower().rstrip(".")
+    except ValueError:
+        host = ""
+    if host.startswith("www."):
+        host = host[4:]
+    return host
+
+
+def _moment_link_first_match(html_text, patterns):
+    for pattern in patterns:
+        match = re.search(pattern, html_text, re.I | re.S)
+        if not match:
+            continue
+        value = html_unescape(match.group(1))
+        value = value.replace("\\u0026", "&").replace("\\x26", "&")
+        value = _moment_link_clean_text(value, 300)
+        if value:
+            return value
+    return ""
+
+
+def extract_moment_link_metadata(html_text, page_url):
+    """从页面 HTML 中提取外链卡片需要的元数据与候选资源地址。"""
+    parser = MomentLinkHTMLParser()
+    try:
+        parser.feed(str(html_text or ""))
+        parser.close()
+    except Exception:
+        pass
+    base_url = urljoin(page_url, parser.base_href) if parser.base_href else page_url
+    page_host = (urlsplit(page_url).hostname or "").lower()
+    domain = moment_link_domain(page_url)
+    title = _moment_link_meta_text(
+        parser, ("og:title", "twitter:title"), 300
+    ) or _moment_link_clean_text("".join(parser.title_parts), 300)
+    description = _moment_link_meta_text(
+        parser,
+        ("og:description", "twitter:description", "description"),
+        500,
+    )
+    site_name = _moment_link_meta_text(
+        parser, ("og:site_name", "application-name"), 80
+    )
+
+    image_candidates = []
+    for key, value in parser.metas:
+        if key in (
+            "og:image",
+            "og:image:url",
+            "og:image:secure_url",
+            "twitter:image",
+            "twitter:image:src",
+        ):
+            candidate = urljoin(base_url, value)
+            if candidate and candidate not in image_candidates:
+                image_candidates.append(candidate)
+    for rel, href in parser.icons:
+        if "image_src" in rel.split():
+            candidate = urljoin(base_url, href)
+            if candidate and candidate not in image_candidates:
+                image_candidates.append(candidate)
+
+    icon_candidates = []
+    if page_host == "mp.weixin.qq.com":
+        nickname = _moment_link_first_match(
+            str(html_text or ""),
+            (
+                r"var\s+nickname\s*=\s*htmlDecode\(\s*['\"](.*?)['\"]\s*\)",
+                r"var\s+nickname\s*=\s*['\"](.*?)['\"]",
+                r"nickname\s*:\s*['\"](.*?)['\"]",
+            ),
+        )
+        if nickname:
+            site_name = nickname[:80]
+        avatar = _moment_link_first_match(
+            str(html_text or ""),
+            (
+                r"round_head_img\s*:\s*['\"](.*?)['\"]",
+                r"var\s+round_head_img\s*=\s*['\"](.*?)['\"]",
+            ),
+        )
+        if avatar:
+            avatar = urljoin(base_url, avatar)
+            if avatar.startswith("http://") and avatar[7:].split("/", 1)[0].endswith(
+                "qpic.cn"
+            ):
+                avatar = "https://" + avatar[7:]
+            icon_candidates.append(avatar)
+    for rel, href in parser.icons:
+        rel_parts = set(rel.split())
+        if rel_parts.intersection(
+            {"icon", "shortcut", "apple-touch-icon", "apple-touch-icon-precomposed"}
+        ):
+            candidate = urljoin(base_url, href)
+            if candidate and candidate not in icon_candidates:
+                icon_candidates.append(candidate)
+    try:
+        origin = start_favicon_origin(page_url)
+        if origin:
+            favicon = origin + "/favicon.ico"
+            if favicon not in icon_candidates:
+                icon_candidates.append(favicon)
+            for fallback_host in start_favicon_fallback_hosts(
+                (urlsplit(page_url).hostname or "")
+            ):
+                candidate = (
+                    urlsplit(origin).scheme + "://" + fallback_host + "/favicon.ico"
+                )
+                if candidate not in icon_candidates:
+                    icon_candidates.append(candidate)
+    except ValueError:
+        pass
+    return {
+        "title": title or site_name or domain,
+        "description": description,
+        "site_name": site_name or domain,
+        "domain": domain,
+        "image_candidates": image_candidates[:3],
+        "icon_candidates": icon_candidates[:5],
+    }
+
+
+def decode_moment_link_html(data, content_type=""):
+    if data.startswith(b"\xef\xbb\xbf"):
+        return data.decode("utf-8-sig", errors="replace")
+    charset = ""
+    match = re.search(
+        br"charset\s*=\s*[\"']?\s*([A-Za-z0-9._-]+)",
+        data[:65536],
+        re.I,
+    )
+    if match:
+        charset = match.group(1).decode("ascii", errors="ignore")
+    elif "charset=" in str(content_type or "").lower():
+        charset = str(content_type).split("charset=", 1)[-1].split(";", 1)[0].strip()
+    if charset:
+        try:
+            return data.decode(charset)
+        except (LookupError, UnicodeDecodeError):
+            pass
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    try:
+        return data.decode("gb18030")
+    except UnicodeDecodeError:
+        return data.decode("utf-8", errors="replace")
+
+
+def moment_link_image_mime(data):
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        return ""
+    data = bytes(data)
+    mime = detect_start_favicon_mime(data)
+    if not mime and data.startswith(b"BM"):
+        mime = "image/bmp"
+    return mime if mime in MOMENT_LINK_IMAGE_MIMES else ""
+
+
+def download_moment_link_asset(candidates, max_bytes, timeout):
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            data, _final_url, _content_type = fetch_start_favicon_resource(
+                candidate,
+                timeout=timeout,
+                max_bytes=max_bytes,
+                accept="image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.1",
+            )
+        except START_FAVICON_FETCH_ERRORS:
+            continue
+        mime = moment_link_image_mime(data)
+        if mime:
+            return data, mime
+    return b"", ""
+
+
+def _moment_link_fetch_fallback(url, error=""):
+    domain = moment_link_domain(url)
+    return {
+        "url": url,
+        "title": domain,
+        "description": "",
+        "site_name": domain,
+        "domain": domain,
+        "image_bytes": b"",
+        "image_mime": "",
+        "icon_bytes": b"",
+        "icon_mime": "",
+        "fetched_at": now_text(),
+        "degraded": True,
+        "error": str(error or "")[:200],
+    }
+
+
+def _moment_link_public_fetch_error(error):
+    text = str(error or "")
+    return "公网" in text or "只支持" in text
+
+
+def fetch_moment_link_snapshot(url):
+    """抓取一次网页并转成卡片快照；网络失败时返回可发布的简化卡片。"""
+    domain = moment_link_domain(url)
+    try:
+        body, final_url, content_type = fetch_start_favicon_resource(
+            url,
+            timeout=10,
+            max_bytes=MOMENT_LINK_PAGE_BYTES,
+            accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+        )
+    except START_FAVICON_FETCH_ERRORS as exc:
+        if _moment_link_public_fetch_error(exc):
+            raise
+        return _moment_link_fetch_fallback(url, "网页暂时无法访问")
+    html_text = decode_moment_link_html(body, content_type)
+    try:
+        metadata = extract_moment_link_metadata(html_text, final_url or url)
+    except Exception:
+        return _moment_link_fetch_fallback(url, "网页内容解析失败")
+    needs_image = bool(metadata["image_candidates"])
+    needs_icon = bool(metadata["icon_candidates"])
+    image_bytes = b""
+    image_mime = ""
+    icon_bytes = b""
+    icon_mime = ""
+    if needs_image or needs_icon:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            image_future = (
+                pool.submit(
+                    download_moment_link_asset,
+                    metadata["image_candidates"],
+                    MOMENT_LINK_IMAGE_BYTES,
+                    5,
+                )
+                if needs_image
+                else None
+            )
+            icon_future = (
+                pool.submit(
+                    download_moment_link_asset,
+                    metadata["icon_candidates"],
+                    MOMENT_LINK_ICON_BYTES,
+                    4,
+                )
+                if needs_icon
+                else None
+            )
+            if image_future is not None:
+                try:
+                    image_bytes, image_mime = image_future.result()
+                except Exception:
+                    image_bytes, image_mime = b"", ""
+            if icon_future is not None:
+                try:
+                    icon_bytes, icon_mime = icon_future.result()
+                except Exception:
+                    icon_bytes, icon_mime = b"", ""
+    has_title = bool(metadata.get("title") and metadata["title"] != domain)
+    return {
+        "url": url,
+        "title": metadata["title"] or domain,
+        "description": metadata["description"],
+        "site_name": metadata["site_name"] or domain,
+        "domain": metadata["domain"] or domain,
+        "image_bytes": image_bytes,
+        "image_mime": image_mime,
+        "icon_bytes": icon_bytes,
+        "icon_mime": icon_mime,
+        "fetched_at": now_text(),
+        "degraded": not has_title,
+        "error": "" if has_title else "没有读取到网页标题",
+    }
+
+
+def normalize_moment_link_url(value):
+    text = str(value or "").strip()
+    if re.match(r"^www\.", text, re.I) and "://" not in text:
+        text = "https://" + text
+    normalized, _addresses = resolve_start_favicon_url(text)
+    return normalized
+
+
+def moment_link_snapshot_for_url(value, use_cache=True):
+    normalized = normalize_moment_link_url(value)
+    now = time.time()
+    if use_cache:
+        with MOMENT_LINK_CACHE_LOCK:
+            cached = MOMENT_LINK_CACHE.get(normalized)
+            if cached and cached.get("expires", 0) > now:
+                return cached["snapshot"]
+    with MOMENT_LINK_SEMAPHORE:
+        if use_cache:
+            with MOMENT_LINK_CACHE_LOCK:
+                cached = MOMENT_LINK_CACHE.get(normalized)
+                if cached and cached.get("expires", 0) > now:
+                    return cached["snapshot"]
+        try:
+            snapshot = fetch_moment_link_snapshot(normalized)
+        except Exception:
+            raise
+        ttl = MOMENT_LINK_FAIL_TTL if snapshot.get("degraded") else MOMENT_LINK_CACHE_TTL
+        with MOMENT_LINK_CACHE_LOCK:
+            if len(MOMENT_LINK_CACHE) >= MOMENT_LINK_CACHE_LIMIT:
+                MOMENT_LINK_CACHE.pop(next(iter(MOMENT_LINK_CACHE)), None)
+            MOMENT_LINK_CACHE[normalized] = {
+                "expires": time.time() + ttl,
+                "snapshot": snapshot,
+            }
+    return snapshot
+
+
+def moment_link_snapshot_data_url(snapshot, field, mime_field):
+    data = snapshot.get(field) or b""
+    mime = str(snapshot.get(mime_field) or "")
+    if not data or not mime or mime not in MOMENT_LINK_IMAGE_MIMES:
+        return ""
+    return "data:" + mime + ";base64," + base64.b64encode(data).decode("ascii")
+
+
+def moment_link_preview_payload(snapshot):
+    return {
+        "url": snapshot.get("url") or "",
+        "title": snapshot.get("title") or "",
+        "description": snapshot.get("description") or "",
+        "site_name": snapshot.get("site_name") or "",
+        "domain": snapshot.get("domain") or "",
+        "image_url": moment_link_snapshot_data_url(
+            snapshot, "image_bytes", "image_mime"
+        ),
+        "site_icon_url": moment_link_snapshot_data_url(
+            snapshot, "icon_bytes", "icon_mime"
+        ),
+        "fetched_at": snapshot.get("fetched_at") or "",
+        "degraded": bool(snapshot.get("degraded")),
+    }
+
+
+def moment_link_extension(mime):
+    return {
+        "image/png": ".png",
+        "image/jpeg": ".jpg",
+        "image/gif": ".gif",
+        "image/webp": ".webp",
+        "image/x-icon": ".ico",
+        "image/bmp": ".bmp",
+    }.get(str(mime or ""), ".bin")
+
+
+def stored_moment_link_payload(row):
+    if not row:
+        return None
+    image_path = str(row.get("image_path") or "")
+    icon_path = str(row.get("icon_path") or "")
+    return {
+        "url": str(row.get("url") or ""),
+        "title": str(row.get("title") or ""),
+        "description": str(row.get("description") or ""),
+        "site_name": str(row.get("site_name") or ""),
+        "domain": str(row.get("domain") or ""),
+        "image_url": ("/site-files/" + image_path) if image_path else "",
+        "site_icon_url": ("/site-files/" + icon_path) if icon_path else "",
+        "fetched_at": str(row.get("fetched_at") or ""),
+    }
+
+
+START_SHORTCUT_DOMAIN_RE = re.compile(
+    r"^((localhost|(\d{1,3}\.){3}\d{1,3})|([a-z0-9-]+\.)+[a-z]{2,})"
+    r"(:\d{1,5})?(/[^\s]*)?(\?[^\s]*)?$",
+    re.I,
+)
+
+
+def normalize_start_shortcut_url(value):
+    """允许站内路径或普通 http/https 链接，拒绝脚本协议和带账号密码的网址。"""
+    text = str(value or "").strip()
+    if not text or len(text) > 2048 or any(ord(char) < 32 for char in text):
+        return ""
+    if text.startswith("/") and not text.startswith("//"):
+        return text
+    if re.match(r"^https?://\S+$", text, re.I):
+        candidate = text
+    elif START_SHORTCUT_DOMAIN_RE.fullmatch(text):
+        candidate = "https://" + text
+    else:
+        return ""
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return ""
+    if (
+        parsed.scheme.lower() not in ("http", "https")
+        or not parsed.netloc
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return ""
+    return candidate
+
+
+def normalize_start_shortcut_icon(value):
+    text = str(value or "").strip()
+    if text.startswith("tabler-") and text[7:] in START_SHORTCUT_TABLER_ICONS:
+        return text
+    if text in START_SHORTCUT_LEGACY_ICONS:
+        return text
+    legacy = {
+        "globe": "tabler-world",
+        "🌐": "tabler-world",
+        "🔗": "link",
+        "⭐": "star",
+        "📁": "folder",
+        "✉️": "mail",
+        "💬": "chat",
+        "▶️": "play",
+        "💻": "code",
+    }
+    return legacy.get(text, "tabler-world")
+
+
+def sanitize_start_shortcut(item):
+    if not isinstance(item, dict):
+        return None
+    shortcut_id = str(item.get("id") or "").strip()
+    if not re.fullmatch(r"custom-[a-z0-9-]{1,48}", shortcut_id):
+        return None
+    name = str(item.get("name") or "").strip()[:START_SHORTCUT_NAME_LIMIT]
+    url = normalize_start_shortcut_url(item.get("url"))
+    if not name or not url:
+        return None
+    use_favicon = bool(item.get("useFavicon"))
+    favicon = str(item.get("favicon") or "") if use_favicon else ""
+    if favicon != START_SHORTCUT_INTERNAL_FAVICON and not (
+        favicon.startswith("data:image/")
+        and len(favicon) <= START_SHORTCUT_FAVICON_LIMIT
+    ):
+        favicon = ""
+    return {
+        "id": shortcut_id,
+        "custom": True,
+        "action": "link",
+        "name": name,
+        "url": url,
+        "icon": normalize_start_shortcut_icon(item.get("icon")),
+        "useFavicon": use_favicon,
+        "favicon": favicon,
+    }
+
+
+def sanitize_start_shortcut_order(values):
+    if not isinstance(values, list):
+        return []
+    result = []
+    seen = set()
+    for raw in values[:START_SHORTCUT_ORDER_LIMIT]:
+        if not isinstance(raw, str):
+            continue
+        value = raw.strip()
+        if not re.fullmatch(r"[a-z0-9-]{1,64}", value):
+            continue
+        if value in ("theme-dark", "theme-light"):
+            value = "theme"
+        if value in seen:
+            continue
+        seen.add(value)
+        result.append(value)
+    return result
+
+
+def sanitize_start_shortcut_payload(payload):
+    data = payload if isinstance(payload, dict) else {}
+    raw_custom = data.get("custom")
+    if not isinstance(raw_custom, list):
+        raw_custom = []
+    custom = []
+    seen = set()
+    for raw in raw_custom[:START_SHORTCUT_ORDER_LIMIT]:
+        shortcut = sanitize_start_shortcut(raw)
+        if not shortcut or shortcut["id"] in seen:
+            continue
+        seen.add(shortcut["id"])
+        custom.append(shortcut)
+        if len(custom) >= START_SHORTCUT_LIMIT:
+            break
+    return {
+        "order": sanitize_start_shortcut_order(data.get("order")),
+        "custom": custom,
+    }
+
+
+def start_shortcut_profile(user_id):
+    row = query_one(
+        "SELECT payload FROM start_shortcut_profiles WHERE user_id = ?",
+        (int(user_id or 0),),
+    )
+    if not row:
+        return {"order": [], "custom": []}
+    try:
+        payload = json.loads(str(row.get("payload") or "{}"))
+    except (TypeError, ValueError):
+        payload = {}
+    return sanitize_start_shortcut_payload(payload)
+
+
+def save_start_shortcut_profile(user_id, payload):
+    clean = sanitize_start_shortcut_payload(payload)
+    execute(
+        """INSERT INTO start_shortcut_profiles (user_id, payload, updated_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+               payload = excluded.payload,
+               updated_at = excluded.updated_at""",
+        (
+            int(user_id or 0),
+            json.dumps(clean, ensure_ascii=False, separators=(",", ":")),
+            now_text(),
+        ),
+    )
+    return clean
+
+
 def bing_wallpaper_items():
     """每日 Bing 壁纸列表；成功后缓存 6 小时，失败时保留旧数据并退避重试。"""
     now = time.time()
@@ -2402,6 +3050,14 @@ def init_db():
                 updated_at TEXT NOT NULL DEFAULT ''
             );
 
+            -- 起始页自定义捷径：仅登录账号使用；user_id = 0 表示站长，
+            -- 普通账号和管理员按自己的 user_id 各存一份，游客只写浏览器本地。
+            CREATE TABLE IF NOT EXISTS start_shortcut_profiles (
+                user_id INTEGER PRIMARY KEY,
+                payload TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL DEFAULT ''
+            );
+
             CREATE TABLE IF NOT EXISTS message_views (
                 user_id INTEGER PRIMARY KEY,
                 last_seen_id INTEGER NOT NULL DEFAULT 0,
@@ -2461,6 +3117,18 @@ def init_db():
                 resource_type TEXT NOT NULL,
                 resource_id INTEGER NOT NULL,
                 created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS moment_links (
+                moment_id INTEGER PRIMARY KEY REFERENCES moments(id) ON DELETE CASCADE,
+                url TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                site_name TEXT NOT NULL DEFAULT '',
+                domain TEXT NOT NULL DEFAULT '',
+                image_path TEXT NOT NULL DEFAULT '',
+                icon_path TEXT NOT NULL DEFAULT '',
+                fetched_at TEXT NOT NULL DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS user_notifications (
@@ -7677,6 +8345,9 @@ def required_permission(path, method):
     if path == "/api/site/user-status" and method == "POST":
         # 设置自己的展示状态：任何登录账号都可以（处理器里再判身份，游客 401）
         return ""
+    if path == "/api/start/shortcuts" and method in ("GET", "POST"):
+        # 起始页自定义捷径：每个登录账号读写自己的服务器数据，游客由前端本地保存。
+        return ""
     # 公开站点模块：游客能否访问由游客角色权限控制；登录账号一律可以浏览
     if path in SITE_MEMBER_PAGES:
         return ""
@@ -8030,6 +8701,60 @@ def normalize_device_model(value):
     return text[:80]
 
 
+def normalize_device_marketing_name(value):
+    text = str(value or "")
+    text = "".join(
+        " " if ord(char) < 32 or ord(char) == 127 else char for char in text
+    )
+    return re.sub(r"\s+", " ", text).strip()[:80]
+
+
+def read_device_model_map():
+    """读取本地型号快照；文件缺失或损坏时直接走原始代码回退。"""
+    try:
+        with gzip.open(DEVICE_MODEL_MAP_PATH, "rt", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError, TypeError):
+        return {}
+    entries = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(entries, dict):
+        return {}
+    mapping = {}
+    for code, value in entries.items():
+        normalized = normalize_device_model(code)
+        name = normalize_device_marketing_name(value)
+        if normalized and name:
+            mapping[normalized.upper()] = name
+    return mapping
+
+
+def device_model_map():
+    global DEVICE_MODEL_MAP
+    if DEVICE_MODEL_MAP is None:
+        with DEVICE_MODEL_MAP_LOCK:
+            if DEVICE_MODEL_MAP is None:
+                DEVICE_MODEL_MAP = read_device_model_map()
+    return DEVICE_MODEL_MAP
+
+
+def device_marketing_name(model):
+    text = normalize_device_model(model)
+    if not text:
+        return ""
+    return device_model_map().get(text.upper(), "")
+
+
+def display_device_info(device_info, device_model):
+    """读取时把唯一命中的型号代码换成营销名称，其他情况保留原展示值。"""
+    stored = str(device_info or "").strip()
+    if not stored:
+        return ""
+    marketing_name = device_marketing_name(device_model)
+    if marketing_name:
+        return "来自 " + marketing_name
+    return stored
+
+
 def device_model_from_user_agent(user_agent):
     text = str(user_agent or "")
     harmony = re.search(r"HarmonyOS;\s*([^;)]+)", text, re.I)
@@ -8073,7 +8798,8 @@ def device_profile(user_agent, client_model=""):
 
 
 def device_info_label(user_agent, client_model=""):
-    return device_profile(user_agent, client_model)["device_info"]
+    profile = device_profile(user_agent, client_model)
+    return display_device_info(profile["device_info"], profile["device_model"])
 
 
 def write_activity(
@@ -9964,6 +10690,21 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     for row in file_rows
                 ):
                     return False
+        if relative.startswith("link_previews/"):
+            if not (identity and identity.get("kind") in ("owner", "admin")):
+                display_start = moment_display_range_start()
+                link_rows = query(
+                    """SELECT m.hidden, m.kind, m.created_at
+                       FROM moment_links l
+                       JOIN moments m ON m.id = l.moment_id
+                       WHERE l.image_path = ? OR l.icon_path = ?""",
+                    (relative, relative),
+                )
+                if any(
+                    row.get("hidden") or moment_is_time_hidden(row, display_start)
+                    for row in link_rows
+                ):
+                    return False
         for prefix, permissions in DATA_PERMISSION_RULES:
             if relative.startswith(prefix):
                 if identity is None:
@@ -10194,6 +10935,22 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return
         self.send_json(200, {"ok": bool(icon), "icon": icon})
 
+    def api_start_shortcuts_get(self):
+        identity = self.session_identity()
+        if identity is None:
+            api_error(self, 401, "请登录后操作")
+            return
+        profile = start_shortcut_profile(identity.get("user_id"))
+        self.send_json(200, {"ok": True, **profile})
+
+    def api_start_shortcuts_save(self, payload):
+        identity = self.session_identity()
+        if identity is None:
+            api_error(self, 401, "请登录后操作")
+            return
+        saved = save_start_shortcut_profile(identity.get("user_id"), payload)
+        self.send_json(200, {"ok": True, **saved})
+
     def api_site_user_status_save(self, payload):
         """本人设置自己的展示状态：在线 / 在线-<设备> / 隐身。
 
@@ -10291,6 +11048,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 "enabled": enabled,
                 "authenticated": identity is not None,
                 "role": identity.get("role") if identity else "guest",
+                "user_id": identity.get("user_id") if identity else None,
                 "username": identity.get("username") if identity else "",
                 "nickname": identity.get("nickname") if identity else "",
                 "owner": bool(identity and identity.get("kind") == "owner"),
@@ -11813,6 +12571,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_start_suggest(query)
             elif path == "/api/start/favicon":
                 self.api_start_favicon(query)
+            elif path == "/api/start/shortcuts":
+                self.api_start_shortcuts_get()
             elif path == "/api/dashboard":
                 self.api_dashboard()
             elif path == "/api/categories":
@@ -12083,6 +12843,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_site_like_toggle(payload)
             elif path == "/api/site/notifications/seen":
                 self.api_site_notifications_seen(payload)
+            elif path == "/api/moments/link-preview":
+                self.api_moment_link_preview(payload)
             elif path == "/api/moments":
                 self.api_moment_create(payload)
             elif path == "/api/moments/settings":
@@ -12113,6 +12875,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_admin_upload_limits_save(payload)
             elif path == "/api/admin/guest-message-settings":
                 self.api_admin_guest_message_settings_save(payload)
+            elif path == "/api/start/shortcuts":
+                self.api_start_shortcuts_save(payload)
             elif path == "/api/site/user-status":
                 self.api_site_user_status_save(payload)
             elif path == "/api/admin/notify/test":
@@ -14594,7 +15358,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 normalize_region(row.get("ip_region")) if row.get("show_region") else ""
             )
             # 设备信息是公开展示字段：老数据没有就返回空串，前端不渲染
-            row["device_info"] = str(row.get("device_info") or "")
+            row["device_info"] = display_device_info(
+                row.get("device_info"), row.get("device_model")
+            )
             row["pending_review"] = row.get("status") == "pending"
             row["rejected"] = row.get("status") == "rejected"
             if not is_admin:
@@ -14964,6 +15730,64 @@ class InventoryHandler(BaseHTTPRequestHandler):
             )
         return grouped
 
+    def moment_links_map(self, moment_ids):
+        if not moment_ids:
+            return {}
+        placeholders = ",".join("?" for _ in moment_ids)
+        rows = query(
+            f"""SELECT moment_id, url, title, description, site_name, domain,
+                       image_path, icon_path, fetched_at
+                FROM moment_links
+                WHERE moment_id IN ({placeholders})""",
+            tuple(moment_ids),
+        )
+        return {
+            int(row["moment_id"]): stored_moment_link_payload(row) for row in rows
+        }
+
+    def save_moment_link_snapshot(self, snapshot):
+        """把预览抓到的图片和图标转存到本站，返回可写入数据库的快照。"""
+        saved = []
+        image_path = ""
+        icon_path = ""
+        try:
+            image_bytes = snapshot.get("image_bytes") or b""
+            image_mime = str(snapshot.get("image_mime") or "")
+            if image_bytes:
+                relative = self.save_data_file(
+                    image_bytes,
+                    "preview" + moment_link_extension(image_mime),
+                    "link_previews",
+                    max_bytes=MOMENT_LINK_IMAGE_BYTES,
+                )
+                saved.append(relative)
+                image_path = relative
+            icon_bytes = snapshot.get("icon_bytes") or b""
+            icon_mime = str(snapshot.get("icon_mime") or "")
+            if icon_bytes:
+                relative = self.save_data_file(
+                    icon_bytes,
+                    "icon" + moment_link_extension(icon_mime),
+                    "link_previews",
+                    max_bytes=MOMENT_LINK_ICON_BYTES,
+                )
+                saved.append(relative)
+                icon_path = relative
+        except ValueError as exc:
+            for relative in saved:
+                remove_data_file(relative)
+            raise ValueError("链接缩略图保存失败：" + str(exc)) from exc
+        return {
+            "url": str(snapshot.get("url") or ""),
+            "title": str(snapshot.get("title") or ""),
+            "description": str(snapshot.get("description") or ""),
+            "site_name": str(snapshot.get("site_name") or ""),
+            "domain": str(snapshot.get("domain") or ""),
+            "image_path": image_path,
+            "icon_path": icon_path,
+            "fetched_at": str(snapshot.get("fetched_at") or now_text()),
+        }
+
     def moment_comments_map(self, moment_ids, viewer_id, can_manage, viewer_signed_in):
         """按动态分组返回评论，并标出每一条能不能删。"""
         if not moment_ids:
@@ -15062,7 +15886,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
             )
         rows = query(
             f"""SELECT id, content, tags, pinned, hidden, ip, ip_region, show_region,
-                       kind, device_info, created_at
+                       kind, device_info, device_model, created_at
                 FROM moments
                 {visibility}
                 ORDER BY pinned DESC, created_at DESC, id DESC"""
@@ -15080,6 +15904,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
             )
         files = self.moment_files_map([row["id"] for row in rows])
         moment_ids = [int(row["id"]) for row in rows]
+        moment_links = self.moment_links_map(moment_ids)
         share_ids = {}
         if moment_ids:
             placeholders = ",".join("?" for _ in moment_ids)
@@ -15129,6 +15954,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     row["ip_region"] = region
         for row in rows:
             row["files"] = files.get(row["id"], [])
+            row["link"] = moment_links.get(int(row["id"]))
             share = share_ids.get(int(row["id"]))
             share_info = (
                 shared_resource_info(share[0], share[1], include_hidden=can_manage)
@@ -15162,11 +15988,37 @@ class InventoryHandler(BaseHTTPRequestHandler):
             row["region"] = (
                 normalize_region(row.get("ip_region")) if row.get("show_region") else ""
             )
-            row["device_info"] = str(row.get("device_info") or "")
+            row["device_info"] = display_device_info(
+                row.get("device_info"), row.get("device_model")
+            )
+            row.pop("device_model", None)
             row.pop("ip", None)
             row.pop("ip_region", None)
             row.pop("show_region", None)
         self.send_json(200, rows)
+
+    def api_moment_link_preview(self, payload):
+        """管理员粘贴链接时即时抓取元数据；不落盘，发布时才保存快照。"""
+        if not self.is_admin():
+            api_error(self, 403, "只有管理员可以添加动态外链。")
+            return
+        data = payload or {}
+        raw_url = data.get("url", data.get("link_url", ""))
+        if not isinstance(raw_url, str):
+            api_error(self, 400, "网址格式不正确。")
+            return
+        try:
+            snapshot = moment_link_snapshot_for_url(raw_url, use_cache=False)
+        except ValueError as exc:
+            api_error(self, 400, str(exc))
+            return
+        response = moment_link_preview_payload(snapshot)
+        response["ok"] = True
+        if response.get("degraded"):
+            response["message"] = "没能完整读取网页内容，将显示简化卡片。"
+        else:
+            response["message"] = ""
+        self.send_json(200, response)
 
     def api_moment_settings(self):
         """管理员读取动态展示时间范围。"""
@@ -15382,7 +16234,20 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if prepared is None:
             api_error(self, 400, error)
             return
-        if not content and not prepared:
+        raw_link_url = payload.get("link_url")
+        if raw_link_url is not None and not isinstance(raw_link_url, str):
+            api_error(self, 400, "网址格式不正确。")
+            return
+        link_snapshot = None
+        if raw_link_url and raw_link_url.strip():
+            try:
+                link_snapshot = moment_link_snapshot_for_url(
+                    raw_link_url, use_cache=True
+                )
+            except ValueError as exc:
+                api_error(self, 400, str(exc))
+                return
+        if not content and not prepared and not link_snapshot:
             api_error(self, 400, "写点什么，或者配张图吧。")
             return
         created_at = now_text()
@@ -15391,6 +16256,8 @@ class InventoryHandler(BaseHTTPRequestHandler):
         ip_region = lookup_ip_region(client_ip) if show_region else ""
         device = self.device_profile_for(payload)
         saved = []
+        link_files = []
+        link_row = None
         storage_limit = upload_limit("moment_image")["max_file_bytes"]
         try:
             for name, raw in prepared:
@@ -15398,8 +16265,20 @@ class InventoryHandler(BaseHTTPRequestHandler):
                     raw, name, "moment_images", max_bytes=storage_limit
                 )
                 saved.append((name, relative, len(raw)))
+            if link_snapshot:
+                link_row = self.save_moment_link_snapshot(link_snapshot)
+                link_files = [
+                    path
+                    for path in (
+                        link_row.get("image_path"),
+                        link_row.get("icon_path"),
+                    )
+                    if path
+                ]
         except ValueError as exc:
             for _name, relative, _size in saved:
+                remove_data_file(relative)
+            for relative in link_files:
                 remove_data_file(relative)
             api_error(self, 400, str(exc))
             return
@@ -15432,6 +16311,24 @@ class InventoryHandler(BaseHTTPRequestHandler):
                        VALUES (?, ?, ?, ?, ?, ?)""",
                     (moment_id, name, relative, size, mimetypes.guess_type(name)[0], created_at),
                 )
+            if link_row:
+                conn.execute(
+                    """INSERT INTO moment_links
+                       (moment_id, url, title, description, site_name, domain,
+                        image_path, icon_path, fetched_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        moment_id,
+                        link_row.get("url") or "",
+                        link_row.get("title") or "",
+                        link_row.get("description") or "",
+                        link_row.get("site_name") or "",
+                        link_row.get("domain") or "",
+                        link_row.get("image_path") or "",
+                        link_row.get("icon_path") or "",
+                        link_row.get("fetched_at") or created_at,
+                    ),
+                )
             return moment_id
 
         try:
@@ -15439,10 +16336,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
         except Exception:
             for _name, relative, _size in saved:
                 remove_data_file(relative)
+            for relative in link_files:
+                remove_data_file(relative)
             raise
+        log_summary = content[:60] if content else (
+            ("链接：" + str(link_row.get("title") or ""))[:60]
+            if link_row
+            else "（仅配图）"
+        )
         self.log_activity(
             "moment_create",
-            f"发布动态：{(content[:60] if content else '（仅配图）')}",
+            f"发布动态：{log_summary}",
             target_type="moment",
             target_id=row_id,
             ip=client_ip,
@@ -15452,7 +16356,7 @@ class InventoryHandler(BaseHTTPRequestHandler):
         notify_async(
             "moment",
             "Error酱：管理员发布了新动态",
-            f"{(content[:100] if content else '（仅配图）')}",
+            f"{(content[:100] if content else log_summary[:100])}",
             f"/moments?moment={row_id}",
         )
         self.send_json(200, {"id": row_id, "images": len(saved)})
@@ -15465,6 +16369,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return
         if self.command == "DELETE":
             rows = query("SELECT file_path FROM moment_files WHERE moment_id = ?", (moment_id,))
+            link_row = query_one(
+                "SELECT image_path, icon_path FROM moment_links WHERE moment_id = ?",
+                (moment_id,),
+            )
+            execute("DELETE FROM moment_links WHERE moment_id = ?", (moment_id,))
             execute("DELETE FROM moments WHERE id = ?", (moment_id,))
             execute(
                 "DELETE FROM content_likes WHERE target_type = 'moment' AND target_id = ?",
@@ -15472,6 +16381,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
             )
             for row in rows:
                 remove_data_file(row.get("file_path"))
+            if link_row:
+                remove_data_file(link_row.get("image_path"))
+                remove_data_file(link_row.get("icon_path"))
             self.log_activity(
                 "moment_delete",
                 f"删除动态 #{moment_id}",
@@ -15510,7 +16422,43 @@ class InventoryHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             api_error(self, 400, str(exc))
             return
-        if not content:
+
+        current_link = query_one(
+            """SELECT url, title, description, site_name, domain,
+                      image_path, icon_path, fetched_at
+               FROM moment_links WHERE moment_id = ?""",
+            (moment_id,),
+        )
+        link_action = "keep"
+        new_link_snapshot = None
+        new_link_row = None
+        if "link_url" in payload:
+            raw_link_url = payload.get("link_url")
+            if raw_link_url is not None and not isinstance(raw_link_url, str):
+                api_error(self, 400, "网址格式不正确。")
+                return
+            raw_link_url = (raw_link_url or "").strip()
+            if not raw_link_url:
+                link_action = "remove"
+            elif current_link and raw_link_url == str(current_link.get("url") or ""):
+                link_action = "keep"
+            else:
+                if str(current.get("kind") or "post") == "log":
+                    api_error(self, 400, "更新日志不能添加外链卡片。")
+                    return
+                try:
+                    new_link_snapshot = moment_link_snapshot_for_url(
+                        raw_link_url, use_cache=True
+                    )
+                except ValueError as exc:
+                    api_error(self, 400, str(exc))
+                    return
+                link_action = "replace"
+
+        has_link_after = bool(current_link) and link_action != "remove"
+        if link_action == "replace":
+            has_link_after = True
+        if not content and not has_link_after:
             # 「有内容」不只是文字：带配图，或者「分享到动态」生成的卡片
             # （歌曲 / 笔记 / 电子书等，正文本来就允许为空）同样算有内容，
             # 这样这些动态才能正常置顶 / 编辑，不会被「说说内容不能为空」挡住。
@@ -15522,34 +16470,98 @@ class InventoryHandler(BaseHTTPRequestHandler):
             if not has_extra:
                 api_error(self, 400, "说说内容不能为空。")
                 return
+
+        new_link_files = []
+        if link_action == "replace" and new_link_snapshot:
+            try:
+                new_link_row = self.save_moment_link_snapshot(new_link_snapshot)
+            except ValueError as exc:
+                api_error(self, 400, str(exc))
+                return
+            new_link_files = [
+                path
+                for path in (
+                    new_link_row.get("image_path"),
+                    new_link_row.get("icon_path"),
+                )
+                if path
+            ]
+
         pinned = 1 if payload.get("pinned", current.get("pinned")) else 0
-        # 只发置顶之类的请求不会带设备字段，原值保持不变。
-        if "show_device" in payload or "device_info" in payload:
-            device = self.device_profile_for(payload)
-            execute(
-                """UPDATE moments
-                   SET content = ?, tags = ?, pinned = ?, device_info = ?,
-                       device_model = ?, browser_name = ?, client_platform = ?
-                   WHERE id = ?""",
-                (
-                    content,
-                    tags,
-                    pinned,
-                    device["device_info"],
-                    device["device_model"],
-                    device["browser_name"],
-                    device["client_platform"],
-                    moment_id,
-                ),
-            )
+        with_device = "show_device" in payload or "device_info" in payload
+        device = self.device_profile_for(payload) if with_device else None
+
+        def write(conn):
+            # 只发置顶之类的请求不会带设备字段，原值保持不变。
+            if device is not None:
+                conn.execute(
+                    """UPDATE moments
+                       SET content = ?, tags = ?, pinned = ?, device_info = ?,
+                           device_model = ?, browser_name = ?, client_platform = ?
+                       WHERE id = ?""",
+                    (
+                        content,
+                        tags,
+                        pinned,
+                        device["device_info"],
+                        device["device_model"],
+                        device["browser_name"],
+                        device["client_platform"],
+                        moment_id,
+                    ),
+                )
+            else:
+                conn.execute(
+                    "UPDATE moments SET content = ?, tags = ?, pinned = ? WHERE id = ?",
+                    (content, tags, pinned, moment_id),
+                )
+            # link_url 没有出现在请求里，或和现有链接相同，就不动卡片快照。
+            if link_action == "remove":
+                conn.execute("DELETE FROM moment_links WHERE moment_id = ?", (moment_id,))
+            elif link_action == "replace" and new_link_row:
+                conn.execute("DELETE FROM moment_links WHERE moment_id = ?", (moment_id,))
+                conn.execute(
+                    """INSERT INTO moment_links
+                       (moment_id, url, title, description, site_name, domain,
+                        image_path, icon_path, fetched_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        moment_id,
+                        new_link_row.get("url") or "",
+                        new_link_row.get("title") or "",
+                        new_link_row.get("description") or "",
+                        new_link_row.get("site_name") or "",
+                        new_link_row.get("domain") or "",
+                        new_link_row.get("image_path") or "",
+                        new_link_row.get("icon_path") or "",
+                        new_link_row.get("fetched_at") or now_text(),
+                    ),
+                )
+
+        try:
+            transaction(write)
+        except Exception:
+            for relative in new_link_files:
+                remove_data_file(relative)
+            raise
+        if current_link and link_action in ("remove", "replace"):
+            for path in (
+                current_link.get("image_path"),
+                current_link.get("icon_path"),
+            ):
+                if path and path not in new_link_files:
+                    remove_data_file(path)
+        if content:
+            log_summary = content[:60]
+        elif link_action == "replace" and new_link_row:
+            log_summary = "外链：" + str(new_link_row.get("title") or "")[:54]
+        elif has_link_after:
+            log_summary = "外链卡片"
         else:
-            execute(
-                "UPDATE moments SET content = ?, tags = ?, pinned = ? WHERE id = ?",
-                (content, tags, pinned, moment_id),
-            )
+            log_summary = "（仅配图）"
         self.log_activity(
             "moment_update",
-            f"编辑动态：{(content[:60] if content else '（仅配图）')}"
+            f"编辑动态：{log_summary}"
             + ("（置顶）" if pinned else ""),
             target_type="moment",
             target_id=moment_id,

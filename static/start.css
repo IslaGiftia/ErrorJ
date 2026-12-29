@@ -48,9 +48,10 @@
   --ls-panel: rgba(250, 250, 252, 0.86);
   --ls-tile: rgba(255, 255, 255, 0.58);
   --ls-tile-hover: rgba(255, 255, 255, 0.78);
-  --ls-scrim-1: rgba(15, 23, 42, 0.16);
-  --ls-scrim-2: rgba(15, 23, 42, 0.03);
-  --ls-scrim-3: rgba(15, 23, 42, 0.28);
+  /*
+   * 壁纸相关层（页面底色、兜底渐变、压暗层、模糊层、面板遮罩）不在这里覆盖：
+   * 深色/浅色主题只改变控件玻璃配色，不能让壁纸看起来多一层白色蒙版。
+   */
 }
 
 html[data-footer-hidden="1"] {
@@ -796,19 +797,39 @@ body.is-searching .ls-quote {
   flex-wrap: wrap;
   gap: 6px;
   max-width: calc(100vw - 24px);
-  padding: 4px 10px 4px 14px;
+  padding: 4px 12px 4px 14px;
   border-radius: 11px;
-  background: rgba(0, 0, 0, 0.06);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   color: rgba(255, 255, 255, 0.58);
   font-size: 12px;
   line-height: 1.3;
   transform: translateX(-50%);
+  isolation: isolate;
   transition:
     opacity 0.3s var(--ls-ease),
     visibility 0s 0s,
     transform 0.34s var(--ls-spring);
+}
+
+.ls-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  transition:
+    right 0.26s var(--ls-ease),
+    background 0.2s var(--ls-ease),
+    box-shadow 0.2s var(--ls-ease);
+}
+
+.ls-footer:hover::before,
+.ls-footer:focus-within::before {
+  right: -28px;
 }
 
 .ls-footer a {
@@ -837,6 +858,9 @@ body.is-searching .ls-quote {
 }
 
 .ls-footer-close {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
   display: inline-flex;
   width: 15px;
   height: 15px;
@@ -854,6 +878,7 @@ body.is-searching .ls-quote {
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
+  transform: translateY(-50%);
   transition:
     opacity 0.18s var(--ls-ease),
     background 0.18s var(--ls-ease),
@@ -1328,6 +1353,22 @@ body.is-searching .ls-footer {
 
 /* 触屏没有 hover：备案号叉号和换句按钮直接给出来 */
 @media (hover: none) {
+  .ls-footer {
+    padding-right: 10px;
+  }
+
+  .ls-footer::before,
+  .ls-footer:hover::before,
+  .ls-footer:focus-within::before {
+    right: 0;
+  }
+
+  .ls-footer-close {
+    position: static;
+    flex: 0 0 15px;
+    transform: none;
+  }
+
   .ls-footer-close,
   .ls-quote-next {
     opacity: 0.8;
@@ -1556,27 +1597,6 @@ html[data-theme="light"] .ls-toast {
 
 /* ---------- 浅色主题：白色玻璃 + 深色文字 ---------- */
 
-html[data-theme="light"].ls-html,
-html[data-theme="light"] body[data-page="start"] {
-  background: #eef1f5;
-}
-
-html[data-theme="light"] .ls-wallpaper-fallback {
-  background:
-    radial-gradient(1100px 700px at 18% 8%, #ffffff 0%, transparent 60%),
-    radial-gradient(1000px 720px at 82% 18%, #e9eef8 0%, transparent 62%),
-    radial-gradient(1300px 820px at 50% 110%, #dfe6ee 0%, transparent 66%),
-    linear-gradient(160deg, #f7f9fc 0%, #eef2f7 55%, #e8edf4 100%);
-}
-
-html[data-theme="light"] .ls-blur {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-html[data-theme="light"] .ls-overlay {
-  background: rgba(255, 255, 255, 0.18);
-}
-
 html[data-theme="light"] .ls-time {
   color: #fff;
   text-shadow:
@@ -1720,8 +1740,13 @@ html[data-theme="light"] .ls-history-item:focus-visible {
 
 html[data-theme="light"] .ls-quote:hover {
   border-color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.46);
+  background: rgba(255, 255, 255, 0.66);
   box-shadow: 0 12px 30px rgba(31, 35, 48, 0.12);
+}
+
+html[data-theme="light"] .ls-quote {
+  /* 浅色搜索便签自己带浅玻璃底，不再依赖全屏白色蒙层提供对比度。 */
+  background: rgba(255, 255, 255, 0.52);
 }
 
 html[data-theme="light"] .ls-quote-text {
@@ -1767,8 +1792,11 @@ html[data-theme="light"] .ls-tile::before {
 }
 
 html[data-theme="light"] .ls-footer {
-  background: rgba(255, 255, 255, 0.38);
   color: rgba(22, 24, 29, 0.62);
+}
+
+html[data-theme="light"] .ls-footer::before {
+  background: rgba(255, 255, 255, 0.38);
   box-shadow: 0 4px 16px rgba(31, 35, 48, 0.08);
 }
 
@@ -2582,6 +2610,176 @@ html[data-theme="light"] .ls-icon-library {
   text-align: center;
 }
 
+.ls-wallpaper-panel .ls-panel-head {
+  align-items: center;
+  gap: 12px;
+}
+
+.ls-wallpaper-head-tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.ls-wallpaper-daily {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ls-wallpaper-daily input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ls-wallpaper-switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  flex: 0 0 34px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  transition:
+    background 0.2s var(--ls-ease),
+    border-color 0.2s var(--ls-ease);
+}
+
+.ls-wallpaper-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  transition: transform 0.24s var(--ls-spring);
+}
+
+.ls-wallpaper-daily input:checked + .ls-wallpaper-switch {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: #7b68ee;
+}
+
+.ls-wallpaper-daily input:checked + .ls-wallpaper-switch::after {
+  transform: translateX(14px);
+}
+
+.ls-wallpaper-daily input:focus-visible + .ls-wallpaper-switch {
+  outline: 2px solid rgba(255, 255, 255, 0.82);
+  outline-offset: 2px;
+}
+
+.ls-wallpaper-daily input:disabled + .ls-wallpaper-switch {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ls-wallpaper-current {
+  margin-top: 20px;
+}
+
+.ls-wallpaper-current-label {
+  margin: 0 0 12px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ls-wallpaper-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.ls-wallpaper-feature-thumb {
+  width: 220px;
+  aspect-ratio: 3 / 2;
+  flex: 0 0 220px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2a2a2e;
+}
+
+.ls-wallpaper-feature-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ls-wallpaper-feature-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-top: 2px;
+}
+
+.ls-wallpaper-feature-copy h3 {
+  margin: 0 0 8px;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.ls-wallpaper-feature-place {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ls-wallpaper-feature-author {
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.ls-wallpaper-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 11.5px;
+}
+
+.ls-wallpaper-feature-actions a {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  text-decoration: none;
+}
+
+.ls-wallpaper-feature-actions a:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .ls-panel .ls-wallpaper-credit {
   margin: 10px 0 0;
   overflow: hidden;
@@ -2691,6 +2889,152 @@ html[data-theme="light"] .ls-panel .ls-credit a:hover {
   color: #fff;
 }
 
+/* 浅色模式的壁纸偏好面板与新建捷径表单保持同一套浅色玻璃。 */
+html[data-theme="light"] .ls-wallpaper-panel {
+  border-color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.58);
+  color: #1b1d22;
+  box-shadow:
+    0 24px 70px rgba(31, 35, 48, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-panel-head h1 {
+  color: #1b1d22;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-panel-desc {
+  color: rgba(27, 29, 34, 0.62);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-panel-close {
+  border-color: rgba(0, 0, 0, 0.1);
+  background: rgba(0, 0, 0, 0.05);
+  color: #1b1d22;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-panel-close:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-section h2 {
+  color: rgba(27, 29, 34, 0.64);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-custom-tile {
+  border-color: rgba(0, 0, 0, 0.14);
+  background: rgba(255, 255, 255, 0.46);
+  color: rgba(27, 29, 34, 0.72);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-custom-tile:hover {
+  border-color: rgba(27, 29, 34, 0.3);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-custom-tile.is-active {
+  border-color: rgba(27, 29, 34, 0.72);
+  box-shadow: 0 0 0 1px rgba(27, 29, 34, 0.14);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-lead {
+  color: #1b1d22;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-note {
+  color: rgba(27, 29, 34, 0.58);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-btn {
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.05);
+  color: #1b1d22;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-btn:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-btn--ghost {
+  background: transparent;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-btn--ghost:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-tile {
+  background: #dfe3ea;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-tile.is-active {
+  border-color: #1b1d22;
+  box-shadow:
+    0 0 0 2px rgba(27, 29, 34, 0.1),
+    0 14px 26px rgba(31, 35, 48, 0.16);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-empty {
+  color: rgba(27, 29, 34, 0.58);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-credit {
+  color: rgba(27, 29, 34, 0.42);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-daily {
+  color: rgba(27, 29, 34, 0.68);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-switch {
+  border-color: rgba(27, 29, 34, 0.12);
+  background: rgba(27, 29, 34, 0.12);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-daily input:checked + .ls-wallpaper-switch {
+  border-color: rgba(123, 104, 238, 0.5);
+  background: #7b68ee;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-daily input:focus-visible + .ls-wallpaper-switch {
+  outline-color: rgba(27, 29, 34, 0.72);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-current-label {
+  color: rgba(27, 29, 34, 0.68);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature {
+  border-color: rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.46);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-copy h3 {
+  color: #1b1d22;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-place {
+  color: rgba(27, 29, 34, 0.72);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-author {
+  color: rgba(27, 29, 34, 0.46);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions {
+  color: rgba(27, 29, 34, 0.5);
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions a {
+  border-color: rgba(0, 0, 0, 0.1);
+  background: rgba(0, 0, 0, 0.05);
+  color: #1b1d22;
+}
+
+html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions a:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
 @media (max-width: 720px) {
   .ls-panel {
     width: calc(100vw - 24px);
@@ -2723,6 +3067,28 @@ html[data-theme="light"] .ls-panel .ls-credit a:hover {
   .ls-wallpaper-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
+  }
+
+  .ls-wallpaper-panel .ls-panel-head {
+    flex-wrap: wrap;
+  }
+
+  .ls-wallpaper-head-tools {
+    margin-left: auto;
+  }
+
+  .ls-wallpaper-feature {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ls-wallpaper-feature-thumb {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .ls-wallpaper-feature-copy h3 {
+    font-size: 19px;
   }
 
   .ls-wallpaper-custom-row {
@@ -2893,6 +3259,10 @@ html[data-theme="light"] .ls-flat-github {
 
 .ls-shortcut-add .ls-shortcut-name {
   color: var(--ls-muted);
+}
+
+.ls-shortcut-grid .ls-shortcut-name {
+  color: #fff;
 }
 
 .ls-shortcut-add:hover .ls-shortcut-icon,

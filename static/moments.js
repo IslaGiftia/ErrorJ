@@ -17,6 +17,24 @@
   var momentPollBusy = false;
   var momentContentInput = null;
   var momentCharCount = null;
+  var pendingLink = null;
+  var linkPreviewState = "idle";
+  var linkPreviewSeq = 0;
+  var linkPreviewTimer = null;
+
+  function linkComposerUrl() {
+    var input = $("momentLinkInput");
+    return input ? input.value.trim() : "";
+  }
+
+  function linkComposerReady() {
+    return Boolean(
+      linkPreviewState === "ready" &&
+        pendingLink &&
+        pendingLink.url &&
+        linkComposerUrl()
+    );
+  }
 
   function updateMomentSubmitAppearance() {
     var button = $("submitBtn");
@@ -24,7 +42,8 @@
     button.classList.toggle(
       "is-inactive",
       !String(momentContentInput && momentContentInput.value || "").trim() &&
-        !pendingImages.length
+        !pendingImages.length &&
+        !linkComposerReady()
     );
   }
 
@@ -251,6 +270,155 @@
     updateMomentSubmitAppearance();
   }
 
+  // ---------- 网页链接卡片 ----------
+  function setMomentLinkStatus(text, tone) {
+    var status = $("momentLinkStatus");
+    if (!status) return;
+    status.textContent = text || "";
+    status.className =
+      "mo-link-status" + (tone ? " is-" + tone : "");
+    status.hidden = !text;
+  }
+
+  function resizeMomentLinkPreview() {
+    var preview = $("momentLinkPreview");
+    if (!preview) return;
+    preview.innerHTML = "";
+    preview.hidden = true;
+    if (!pendingLink) return;
+    var card = buildLinkCard(pendingLink, { preview: true });
+    if (!card) return;
+    preview.appendChild(card);
+    preview.hidden = false;
+    refreshIcons();
+  }
+
+  function setMomentLinkComposerVisible(visible) {
+    var box = $("momentLinkCompose");
+    var button = $("momentLinkBtn");
+    if (box) box.hidden = !visible;
+    if (button) {
+      button.setAttribute("aria-expanded", visible ? "true" : "false");
+      button.classList.toggle("is-open", visible);
+    }
+  }
+
+  function resetMomentLinkComposer() {
+    clearTimeout(linkPreviewTimer);
+    linkPreviewTimer = null;
+    linkPreviewSeq += 1;
+    pendingLink = null;
+    linkPreviewState = "idle";
+    var input = $("momentLinkInput");
+    if (input) input.value = "";
+    resizeMomentLinkPreview();
+    setMomentLinkStatus("", "");
+    setMomentLinkComposerVisible(false);
+    updateMomentSubmitAppearance();
+  }
+
+  function extractLinkInput(text) {
+    var raw = String(text || "").trim();
+    var match = raw.match(
+      /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/i
+    );
+    if (!match) return raw;
+    var visible = match[0];
+    if (window.ErrorLinkify) visible = window.ErrorLinkify.trimTrailing(visible);
+    return visible;
+  }
+
+  function handleMomentLinkInput() {
+    clearTimeout(linkPreviewTimer);
+    linkPreviewTimer = null;
+    linkPreviewSeq += 1;
+    var seq = linkPreviewSeq;
+    var url = linkComposerUrl();
+    pendingLink = null;
+    resizeMomentLinkPreview();
+    if (!url) {
+      linkPreviewState = "idle";
+      setMomentLinkStatus("", "");
+      updateMomentSubmitAppearance();
+      return;
+    }
+    linkPreviewState = "loading";
+    setMomentLinkStatus("正在读取网页…", "loading");
+    updateMomentSubmitAppearance();
+    linkPreviewTimer = window.setTimeout(function () {
+      requestMomentLinkPreview(url, seq);
+    }, 450);
+  }
+
+  function requestMomentLinkPreview(url, seq) {
+    api("/api/moments/link-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: url }),
+    })
+      .then(function (data) {
+        if (seq !== linkPreviewSeq) return;
+        if (!data || !data.url) throw new Error("没有读取到有效链接。");
+        pendingLink = data;
+        linkPreviewState = "ready";
+        var input = $("momentLinkInput");
+        if (input) input.value = data.url;
+        resizeMomentLinkPreview();
+        if (data.degraded) {
+          setMomentLinkStatus(data.message || "将显示简化卡片。", "warning");
+        } else {
+          setMomentLinkStatus("", "");
+        }
+        updateMomentSubmitAppearance();
+      })
+      .catch(function (err) {
+        if (seq !== linkPreviewSeq) return;
+        pendingLink = null;
+        linkPreviewState = "error";
+        resizeMomentLinkPreview();
+        setMomentLinkStatus(err.message || "链接预览失败。", "error");
+        updateMomentSubmitAppearance();
+      });
+  }
+
+  var momentLinkInput = $("momentLinkInput");
+  var momentLinkButton = $("momentLinkBtn");
+  if (momentLinkButton) {
+    momentLinkButton.addEventListener("click", function () {
+      setMomentLinkComposerVisible(true);
+      if (momentLinkInput) momentLinkInput.focus();
+    });
+  }
+  if (momentLinkInput) {
+    momentLinkInput.addEventListener("input", handleMomentLinkInput);
+    momentLinkInput.addEventListener("paste", function (event) {
+      var clipboard = event.clipboardData || window.clipboardData;
+      var text = clipboard ? String(clipboard.getData("text") || "") : "";
+      var extracted = extractLinkInput(text);
+      if (extracted && extracted !== text.trim()) {
+        event.preventDefault();
+        momentLinkInput.value = extracted;
+        handleMomentLinkInput();
+      }
+    });
+    momentLinkInput.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        resetMomentLinkComposer();
+        if (momentLinkButton) momentLinkButton.focus();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        handleMomentLinkInput();
+      }
+    });
+  }
+  var momentLinkRemove = $("momentLinkRemoveBtn");
+  if (momentLinkRemove) {
+    momentLinkRemove.addEventListener("click", function () {
+      resetMomentLinkComposer();
+      if (momentLinkButton) momentLinkButton.focus();
+    });
+  }
+
   $("imageInput").addEventListener("change", function () {
     addImages($("imageInput").files);
     $("imageInput").value = "";
@@ -306,8 +474,18 @@
     event.preventDefault();
     if (publishBusy.active) return;
     var content = $("momentContent").value.trim();
-    if (!content && !pendingImages.length) {
-      toast("写点什么，或者配张图吧。");
+    var linkInputValue = linkComposerUrl();
+    if (linkInputValue && linkPreviewState === "loading") {
+      toast("链接预览还在读取，请稍候。");
+      return;
+    }
+    if (linkInputValue && !linkComposerReady()) {
+      toast("链接无效，请检查后再发布。");
+      return;
+    }
+    var linkUrl = linkComposerReady() ? pendingLink.url || linkInputValue : "";
+    if (!content && !pendingImages.length && !linkUrl) {
+      toast("写点什么、配张图，或者添加一个链接吧。");
       return;
     }
     var button = $("submitBtn");
@@ -343,6 +521,7 @@
         show_region: $("momentShowRegion").checked,
         show_device: $("momentShowDevice").checked,
         device_model: deviceInfo.device_model || "",
+        link_url: linkUrl,
       };
       if (!withImages) {
         return api("/api/moments", {
@@ -366,9 +545,10 @@
     }).then(function () {
       if (window.ErrorButtons) window.ErrorButtons.success(button, { label: "已发布" });
       $("momentContent").value = "";
-      updateMomentCharCount();
       pendingImages = [];
+      resetMomentLinkComposer();
       renderPending();
+      updateMomentCharCount();
       toast("已发布");
       // 左上卡片的三项统计立刻跟上（不等侧栏下一轮轮询）
       if (window.ErrorSidebar) window.ErrorSidebar.refresh();
@@ -735,6 +915,75 @@
     return linkCard;
   }
 
+  function buildLinkCard(link, options) {
+    var url = String((link && link.url) || "").trim();
+    if (!/^https?:\/\//i.test(url)) return null;
+    var opts = options || {};
+    var card = el("a", "mo-link-card" + (opts.preview ? " is-preview" : ""));
+    card.href = url;
+    card.target = "_blank";
+    card.rel = "noopener noreferrer";
+
+    var title = el(
+      "div",
+      "mo-link-title",
+      link.title || link.site_name || link.domain || url
+    );
+    var description = el(
+      "div",
+      "mo-link-desc",
+      link.description || url
+    );
+    var footer = el("div", "mo-link-site");
+    if (link.site_icon_url) {
+      var favicon = document.createElement("img");
+      favicon.className = "mo-link-site-icon";
+      favicon.src = link.site_icon_url;
+      favicon.alt = "";
+      favicon.loading = "lazy";
+      footer.appendChild(favicon);
+    } else {
+      var fallbackIcon = el("span", "mo-link-site-icon is-fallback");
+      fallbackIcon.innerHTML =
+        '<i data-lucide="globe" aria-hidden="true"></i>';
+      footer.appendChild(fallbackIcon);
+    }
+    var domain = "";
+    try {
+      domain = new URL(url).hostname.replace(/^www\./i, "");
+    } catch (error) {
+      domain = "";
+    }
+    footer.appendChild(
+      el("span", "mo-link-site-name", link.site_name || link.domain || domain)
+    );
+
+    var info = el("div", "mo-link-main");
+    info.append(title, description, footer);
+
+    var media = el("div", "mo-link-media");
+    if (link.image_url) {
+      var image = document.createElement("img");
+      image.src = link.image_url;
+      image.alt = "";
+      image.loading = opts.preview ? "eager" : "lazy";
+      media.appendChild(image);
+    } else if (link.site_icon_url) {
+      media.classList.add("is-icon");
+      var icon = document.createElement("img");
+      icon.src = link.site_icon_url;
+      icon.alt = "";
+      icon.loading = opts.preview ? "eager" : "lazy";
+      media.appendChild(icon);
+    } else {
+      media.classList.add("is-fallback");
+      media.innerHTML = '<i data-lucide="link" aria-hidden="true"></i>';
+    }
+
+    card.append(info, media);
+    return card;
+  }
+
   function likeNamesText(target) {
     var users = (target.like_users || []).slice();
     if (!users.length) return "";
@@ -898,11 +1147,24 @@
     }
     body.appendChild(head);
 
-    if (moment.content) body.appendChild(el("p", "mo-text", moment.content));
+    if (moment.content) {
+      var bodyText = el("p", "mo-text");
+      if (window.ErrorLinkify) {
+        window.ErrorLinkify.render(bodyText, moment.content);
+      } else {
+        bodyText.textContent = moment.content;
+      }
+      body.appendChild(bodyText);
+    }
 
     var files = moment.files || [];
     if (files.length) {
       body.appendChild(buildImages(files, Boolean(moment.can_save)));
+    }
+
+    if (moment.link) {
+      var linkCard = buildLinkCard(moment.link);
+      if (linkCard) body.appendChild(linkCard);
     }
 
     if (moment.share) {
@@ -946,25 +1208,41 @@
       var box = el("div", "mo-edit");
       var area = document.createElement("textarea");
       area.value = moment.content || "";
+      var linkWrap = el("label", "mo-edit-link");
+      var linkIcon = el("span", "mo-edit-link-icon");
+      linkIcon.innerHTML = '<i data-lucide="link" aria-hidden="true"></i>';
+      var linkInput = document.createElement("input");
+      linkInput.type = "text";
+      linkInput.inputMode = "url";
+      linkInput.autocomplete = "off";
+      linkInput.spellcheck = false;
+      linkInput.placeholder = "网页链接（留空删除卡片）";
+      linkInput.setAttribute("aria-label", "网页链接");
+      linkInput.value = (moment.link && moment.link.url) || "";
+      linkWrap.append(linkIcon, linkInput);
       var row = el("div", "mo-edit-actions");
       var cancel = el("button", "mo-btn mo-btn-ghost", "取消");
       var save = el("button", "mo-btn mo-btn-primary", "保存");
       cancel.type = "button";
       save.type = "button";
       row.append(cancel, save);
-      box.append(area, row);
+      box.append(area, linkWrap, row);
       body.appendChild(box);
+      refreshIcons();
       area.focus();
 
       cancel.addEventListener("click", function () {
         box.remove();
       });
-      save.addEventListener("click", function () {
+      function saveEdit() {
         save.disabled = true;
         api("/api/moments/" + moment.id, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: area.value }),
+          body: JSON.stringify({
+            content: area.value,
+            link_url: linkInput.value.trim(),
+          }),
         }).then(function () {
           toast("已保存");
           return loadMoments();
@@ -972,6 +1250,22 @@
           toast(err.message);
           save.disabled = false;
         });
+      }
+      save.addEventListener("click", function () {
+        var oldUrl = (moment.link && moment.link.url) || "";
+        var newUrl = linkInput.value.trim();
+        if (oldUrl && newUrl && oldUrl !== newUrl) {
+          if (window.ErrorDialog && window.ErrorDialog.confirm) {
+            window.ErrorDialog.confirm(
+              "保存后将替换当前链接卡片，旧卡片会被删除。",
+              { title: "替换链接卡片", confirmText: "替换并保存" }
+            ).then(function (confirmed) {
+              if (confirmed) saveEdit();
+            });
+            return;
+          }
+        }
+        saveEdit();
       });
     }
 
@@ -1502,7 +1796,12 @@
         var node = el("span", "mo-log-node");
         node.innerHTML = '<i data-lucide="git-commit-vertical"></i>';
         var time = el("time", "mo-log-time", String(row.created_at || "").slice(11, 16));
-        var title = el("span", "mo-log-title", parsed.title);
+        var title = el("span", "mo-log-title");
+        if (window.ErrorLinkify) {
+          window.ErrorLinkify.render(title, parsed.title);
+        } else {
+          title.textContent = parsed.title;
+        }
         var toggle = el("button", "mo-log-toggle");
         toggle.type = "button";
         toggle.dataset.noButtonFx = "";
@@ -1520,7 +1819,13 @@
           // 明细只渲染给登录账号：普通账户和管理员可以展开，游客只留标题这一行
           var ul = el("ul", "mo-log-items");
           parsed.items.forEach(function (item) {
-            ul.appendChild(el("li", "", item));
+            var logItem = el("li", "");
+            if (window.ErrorLinkify) {
+              window.ErrorLinkify.render(logItem, item);
+            } else {
+              logItem.textContent = item;
+            }
+            ul.appendChild(logItem);
           });
           detail.appendChild(ul);
         }

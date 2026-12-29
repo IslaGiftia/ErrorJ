@@ -42,9 +42,26 @@
         <textarea id="momentContent" aria-label="动态内容"
                   placeholder="键道万古如长夜，键来！"></textarea>
         <ul class="mo-pending" id="pendingList"></ul>
+        <div class="mo-link-compose" id="momentLinkCompose" hidden>
+          <div class="mo-link-field">
+            <i data-lucide="link" aria-hidden="true"></i>
+            <input id="momentLinkInput" type="text" inputmode="url"
+                   autocomplete="off" spellcheck="false"
+                   placeholder="粘贴或输入网页链接" aria-label="网页链接">
+            <button class="mo-link-remove" id="momentLinkRemoveBtn" type="button"
+                    title="移除链接" aria-label="移除链接">×</button>
+          </div>
+          <p class="mo-link-status" id="momentLinkStatus" role="status" hidden></p>
+          <div class="mo-link-preview" id="momentLinkPreview" hidden></div>
+        </div>
         <input type="checkbox" id="momentShowRegion" hidden>
         <input type="checkbox" id="momentShowDevice" hidden>
         <div class="mo-compose-toolbar">
+          <button class="mo-compose-icon" id="momentLinkBtn" type="button"
+                  title="添加网页链接" aria-label="添加网页链接"
+                  aria-expanded="false" aria-controls="momentLinkCompose">
+            <i data-lucide="link"></i>
+          </button>
           <button class="mo-compose-icon" id="pickImageBtn" type="button"
                   title="配图" aria-label="配图">
             <i data-lucide="image-plus"></i>
@@ -187,6 +204,7 @@
   <script src="/static/site/device-info.js"></script>
   <script src="/static/site/relative-time.js"></script>
   <script src="/static/site/sidebar.js"></script>
+  <script src="/static/site/linkify.js"></script>
   <script src="/static/moments.js"></script>
   <!-- 分享卡的播放键要和歌曲播放页一样做 play↔pause 形变，复用同一个适配层 -->
   <script type="module" src="/static/site/morph-icons.js"></script>
