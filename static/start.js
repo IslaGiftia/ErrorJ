@@ -14,6 +14,7 @@
   var CUSTOM_WALLPAPER_KEY = "errorStartCustomWallpaper";
   var DAILY_WALLPAPER_KEY = "errorStartDailyWallpaper";
   var DAILY_WALLPAPER_PICK_KEY = "errorStartDailyWallpaperPick";
+  var FOOTER_HIDDEN_KEY = "errorStartFooterHidden";
   var ADMIN_SHORTCUT_MIGRATION_KEY = "errorStartAdminShortcutMigrationV1";
   var HISTORY_LIMIT = 8;
   var SUGGEST_LIMIT = 8;
@@ -183,7 +184,6 @@
   var wallpaperCurrent = document.getElementById("spWallpaperCurrent");
   var footer = document.getElementById("spFooter");
   var footerClose = document.getElementById("spFooterClose");
-  var footerRestore = document.getElementById("spFooterRestore");
   var toast = document.getElementById("spToast");
   var allShortcutsBtn = document.getElementById("spAllShortcuts");
   var activePanel = null;
@@ -553,15 +553,19 @@
   function applyFooterHidden(hidden) {
     if (hidden) document.documentElement.setAttribute("data-footer-hidden", "1");
     else document.documentElement.removeAttribute("data-footer-hidden");
-    if (footerRestore) footerRestore.hidden = !hidden;
+  }
+
+  function footerIsHidden() {
+    return document.documentElement.getAttribute("data-footer-hidden") === "1";
+  }
+
+  function setFooterHidden(hidden) {
+    applyFooterHidden(hidden);
+    writeText(FOOTER_HIDDEN_KEY, hidden ? "1" : "0");
   }
 
   footerClose.addEventListener("click", function () {
-    applyFooterHidden(true);
-  });
-
-  footerRestore.addEventListener("click", function () {
-    applyFooterHidden(false);
+    setFooterHidden(true);
   });
 
   /* ---------- 页面权限 ---------- */
@@ -2915,8 +2919,29 @@
     true
   );
 
+  var allShortcutsClickTimer = null;
+  var shortcutRestoreClickWindow = 320;
+
+  function handleAllShortcutsClick() {
+    // 备案号隐藏后，双击左侧「所有捷径」才恢复；等待第二次点击时不要先联动面板。
+    if (!footerIsHidden()) {
+      toggleShortcutBoard();
+      return;
+    }
+    if (allShortcutsClickTimer) {
+      clearTimeout(allShortcutsClickTimer);
+      allShortcutsClickTimer = null;
+      setFooterHidden(false);
+      return;
+    }
+    allShortcutsClickTimer = window.setTimeout(function () {
+      allShortcutsClickTimer = null;
+      toggleShortcutBoard();
+    }, shortcutRestoreClickWindow);
+  }
+
   if (allShortcutsBtn) {
-    allShortcutsBtn.addEventListener("click", toggleShortcutBoard);
+    allShortcutsBtn.addEventListener("click", handleAllShortcutsClick);
   }
   wallpaperClose.addEventListener("click", closePanel);
   overlay.addEventListener("click", closePanel);
@@ -3022,8 +3047,7 @@
   renderShortcutBoard();
   initShortcutSorting();
   updateSubmitLabel();
-  // 备案号只在本次页面里隐藏，刷新后重新显示
-  applyFooterHidden(false);
+  applyFooterHidden(readText(FOOTER_HIDDEN_KEY) === "1");
   loadWallpapers();
   loadAuthStatus();
 

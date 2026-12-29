@@ -4877,10 +4877,19 @@ class StartPageTests(unittest.TestCase):
         page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
         self.assertIn('id="spFooterClose"', page)
-        self.assertIn('id="spFooterRestore"', page)
-        # 备案号隐藏不留存储：手动关掉后刷新仍会重新显示
-        self.assertNotIn("errorStartFooterHidden", page + script)
-        self.assertNotIn("FOOTER_KEY", script)
+        self.assertNotIn('id="spFooterRestore"', page)
+        self.assertNotIn("显示备案号", page + script)
+        self.assertNotIn("ls-footer-restore", page + script)
+        self.assertIn('FOOTER_HIDDEN_KEY = "errorStartFooterHidden"', script)
+        self.assertIn(
+            'writeText(FOOTER_HIDDEN_KEY, hidden ? "1" : "0")', script
+        )
+        self.assertIn(
+            'applyFooterHidden(readText(FOOTER_HIDDEN_KEY) === "1")', script
+        )
+        self.assertIn("function handleAllShortcutsClick", script)
+        self.assertIn("shortcutRestoreClickWindow = 320", script)
+        self.assertIn("setFooterHidden(false)", script)
 
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         # 便签默认隐藏，只有搜索态出现；背景和换句按钮只在 hover 时出现
@@ -4899,6 +4908,7 @@ class StartPageTests(unittest.TestCase):
         # 备案号隐藏后底部整体下移占位
         self.assertIn('html[data-footer-hidden="1"]', css)
         self.assertIn("--ls-shift: 26px", css)
+        self.assertNotIn(".ls-footer-restore", css)
         # 浅色主题不是只改透明度：文字换深色、玻璃换白色
         self.assertIn("--ls-text: #1b1d22", css)
         self.assertIn("--ls-glass: rgba(255, 255, 255, 0.42)", css)

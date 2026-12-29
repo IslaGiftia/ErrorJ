@@ -133,6 +133,47 @@ class MomentVisibilityTests(unittest.TestCase):
             )
         )
 
+    def test_link_only_moment_is_shown_in_sidebar_update_log(self):
+        link_moment_id = app.execute(
+            """INSERT INTO moments (content, kind, created_at)
+               VALUES ('', 'post', ?)""",
+            (self.stamp,),
+        )
+        app.execute(
+            """INSERT INTO moment_links
+                   (moment_id, url, title, description, site_name, domain, fetched_at)
+               VALUES (?, ?, ?, '', '', '', ?)""",
+            (
+                link_moment_id,
+                "https://example.com/article",
+                "只有链接卡标题的动态",
+                self.stamp,
+            ),
+        )
+        app.execute(
+            """INSERT INTO activity_log
+                   (created_at, actor_kind, action, target_type, target_id, summary)
+               VALUES (?, 'owner', 'moment_create', 'moment', ?, ?)""",
+            (self.stamp, link_moment_id, "发布动态：链接：只有链接卡标题的动态"),
+        )
+        items = app.sidebar_activities()
+        row = next(
+            item
+            for item in items
+            if item.get("action") == "moment_create"
+            and item.get("target_id") == link_moment_id
+        )
+        self.assertEqual(row["label"], "更新动态")
+        self.assertEqual(row["target"], "只有链接卡标题的动态")
+        self.assertEqual(row["url"], f"/moments?focus={link_moment_id}")
+        content_row = next(
+            item
+            for item in items
+            if item.get("action") == "moment_create"
+            and item.get("target_id") == self.moment_id
+        )
+        self.assertEqual(content_row["target"], "只让管理员看到的动态")
+
     def test_hidden_moment_rejects_member_like_and_image_access(self):
         app.execute("UPDATE moments SET hidden = 1 WHERE id = ?", (self.moment_id,))
         app.execute(

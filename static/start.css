@@ -3366,28 +3366,6 @@ html[data-theme="light"] #spShortcutBoard .ls-form-error {
   background: transparent;
 }
 
-.ls-footer-restore {
-  position: absolute;
-  bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  z-index: 2;
-  padding: 4px 10px;
-  border: 1px solid var(--ls-line);
-  border-radius: 999px;
-  background: var(--ls-glass);
-  color: var(--ls-muted);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transform: translateX(-50%);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-.ls-footer-restore:hover {
-  color: var(--ls-text);
-}
-
 /* SortableJS：拖动中的卡片明显抬起，其余卡片淡出，落位平滑过渡。 */
 .ls-sortable-fallback,
 .ls-sortable-drag {

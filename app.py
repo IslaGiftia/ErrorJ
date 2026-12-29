@@ -8238,7 +8238,7 @@ def sidebar_activities(masked=False, include_range_hidden=False):
 
 
 def sidebar_target_names(ids_by_type, display_start=None, hide_out_of_range=False):
-    """按 (目标类型, 目标 id) 批量取名称：歌曲 / 书名、动态正文片段、足迹名称、推荐标题。
+    """按 (目标类型, 目标 id) 批量取名称：歌曲 / 书名、动态正文或链接卡标题、足迹名称、推荐标题。
 
     返回 {(type, id): {"name": 名称, "kind": 推荐内容属于哪一栏（web / resource）}}。
     """
@@ -8257,18 +8257,29 @@ def sidebar_target_names(ids_by_type, display_start=None, hide_out_of_range=Fals
         table, column, extra = source
         id_list = sorted(ids)
         placeholders = ",".join("?" for _ in id_list)
-        selected = f"id, {column} AS value" + (f", {extra} AS extra" if extra else "")
         if target_type == "moment":
-            selected += ", kind, created_at"
-        visibility = (
-            " AND IFNULL(hidden, 0) = 0"
-            if target_type in ("moment", "music", "book", "recommendation")
-            else ""
-        )
-        for row in query(
-            f"SELECT {selected} FROM {table} WHERE id IN ({placeholders}){visibility}",
-            tuple(id_list),
-        ):
+            rows = query(
+                f"""SELECT m.id, m.content AS value, m.kind, m.created_at,
+                           l.title AS link_title
+                    FROM moments m
+                    LEFT JOIN moment_links l ON l.moment_id = m.id
+                    WHERE m.id IN ({placeholders}) AND IFNULL(m.hidden, 0) = 0""",
+                tuple(id_list),
+            )
+        else:
+            selected = f"id, {column} AS value" + (
+                f", {extra} AS extra" if extra else ""
+            )
+            visibility = (
+                " AND IFNULL(hidden, 0) = 0"
+                if target_type in ("music", "book", "recommendation")
+                else ""
+            )
+            rows = query(
+                f"SELECT {selected} FROM {table} WHERE id IN ({placeholders}){visibility}",
+                tuple(id_list),
+            )
+        for row in rows:
             if (
                 target_type == "moment"
                 and hide_out_of_range
@@ -8277,7 +8288,9 @@ def sidebar_target_names(ids_by_type, display_start=None, hide_out_of_range=Fals
                 continue
             value = " ".join(str(row.get("value") or "").split())
             if target_type == "moment":
-                # 动态正文只取前一小段，够认出来就行
+                # 只发链接时正文为空，用链接卡标题补出可辨认的更新目标。
+                if not value:
+                    value = " ".join(str(row.get("link_title") or "").split())
                 value = value[:SIDEBAR_MOMENT_SNIPPET]
             kind = str(row.get("extra") or "") if extra else ""
             found[(target_type, int(row["id"]))] = {"name": value, "kind": kind}
