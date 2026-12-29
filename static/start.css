@@ -1763,16 +1763,6 @@ html[data-theme="light"] .ls-quote:hover {
   backdrop-filter: blur(0) saturate(1);
 }
 
-html[data-theme="light"] .ls-quote-text {
-  color: rgba(22, 24, 29, 0.9);
-  text-shadow: 0 1px 18px rgba(255, 255, 255, 0.7);
-}
-
-html[data-theme="light"] .ls-quote-source {
-  color: rgba(22, 24, 29, 0.56);
-  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.6);
-}
-
 html[data-theme="light"] .ls-quote-next {
   color: rgba(22, 24, 29, 0.55);
 }

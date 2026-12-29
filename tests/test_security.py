@@ -5096,6 +5096,14 @@ class StartPageTests(unittest.TestCase):
         self.assertIn("backdrop-filter: blur(0) saturate(1);", light_quote)
         self.assertNotIn("background: rgba(255, 255, 255, 0.52);", css)
         self.assertNotIn("background: rgba(255, 255, 255, 0.66);", css)
+        self.assertNotIn('html[data-theme="light"] .ls-quote-text', css)
+        self.assertNotIn('html[data-theme="light"] .ls-quote-source', css)
+        quote_text = css[css.index(".ls-quote-text {") :]
+        quote_text = quote_text[: quote_text.index("}")]
+        self.assertIn("color: rgba(255, 255, 255, 0.9);", quote_text)
+        quote_source = css[css.index(".ls-quote-source {") :]
+        quote_source = quote_source[: quote_source.index("}")]
+        self.assertIn("color: rgba(255, 255, 255, 0.52);", quote_source)
         light_time = css[css.index('html[data-theme="light"] .ls-time') :]
         light_time = light_time[: light_time.index("}")]
         self.assertIn("color: #fff", light_time)
