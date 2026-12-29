@@ -9216,3 +9216,60 @@ seed：SHA256 =
 回滚      -> /data/errorjiang-backup/20261215-e65d72a
              含发布前 inventory.db 与 changelog-seed.json
 ```
+
+## 190. 2026-12-29 21:34:14 起始页、正文链接与设备型号体验升级
+
+来源：本轮统一发布起始页账号隔离与壁纸控制、留言与动态正文链接识别和外链预览卡片、设备型号营销名映射，以及深浅主题下的壁纸背景隔离。
+
+完成内容：
+
+- 起始页快捷方式按登录账号保存在服务器，游客继续使用本机数据；移除 GitHub、云音乐和 Bilibili 内置入口，Dock 不再拖动排序，展开网格仍可排序。
+- 起始页新增每日一图开关和当前壁纸信息卡；浅色主题的展开网格文字固定白色，壁纸偏好面板使用浅色玻璃；备案条关闭叉号在悬停时向右展开，触屏直接显示。
+- 首页两条备案号链接悬停不再出现下划线，只保留悬停变色。
+- 起始页页面底色、壁纸兜底渐变、压暗层、模糊层和面板遮罩不再随主题变化；主题切换只改控件玻璃配色。
+- 留言、动态和开发日志正文中的 http(s) / www 链接自动变为可点击文本，新标签页打开且始终不加下划线；普通裸域名不识别。
+- 动态发布框新增网页链接按钮，粘贴后生成标题、摘要、站点图标和方形缩略图预览卡；发布时保存快照，正文里的网址仍只作可点击文本。每条动态最多一张，编辑可保留、替换或删除，抓取失败时保留简化卡。
+- 留言和动态的手机型号改用 Google Play 官方设备清单中的唯一营销名（例如 V2329A 显示为 iQOO 12 Pro）；历史内容读取时重算，数据库保留原始型号，查不到或有歧义时回退原名，iPhone / iPad 与桌面端保持原回退逻辑。
+- 新增 `config/device-models.json.gz` 本地型号快照和 `tools/update_device_models.py` 更新脚本；运行时按需加载，不联网查询。
+- 新增 `moment_links` 数据表及 `link_previews/` 文件权限；同步更新参考项目的 2026-12-29 发布记录。
+- 新增 `tests/test_link_previews.py`、`tests/test_device_models.py`，补充起始页、参考项目同步和合规测试。
+
+部署步骤：
+
+```text
+提交：995eb62  feat: improve start page, link previews, and device labels
+      8d91438  fix: sync release reference record
+seed：SHA256 = c28dfa42d9b5cf39b4f8718069710a3f7eab370cd98c4bb277e6080cefbac826
+备份：/data/errorjiang-backup/20261229-2134-995eb62
+      /data/errorjiang-backup/20261229-2148-8d91438
+服务器：stop errorjiang -> 备份 inventory.db / WAL / SHM / changelog-seed.json
+      -> git pull --ff-only -> 995eb62
+      -> init_db()（创建 moment_links 表）
+      -> 安装 seed -> 导入 2026-12-29（新增 1 条）
+      -> start errorjiang
+      -> 第二次 stop -> 备份 -> git pull --ff-only -> 8d91438
+      -> init_db()（同步参考项目发布记录）-> start errorjiang
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> {"ok": true}
+版本      -> 运行时已加载代码提交 8d91438；最终文档提交见 Git 历史
+更新日志  -> 2026-12-29 21:34:14（id 859），kind=log
+            标题「起始页、正文链接与设备型号体验升级」
+参考项目  -> id 34，「Error酱 2026-12-29 发布记录」
+静态文件  -> app.py、device-models.json.gz、messages.js、moments.js、site/linkify.js、
+            start.css、start.js 的 SHA256 与本机一致；两个 CRLF 文件与 Git blob 一致
+线上页面  -> /、/start、/messages、/moments、/references 均 200；无头浏览器无 JS 异常
+            /start 深浅主题背景层、模糊层和遮罩样式一致，390 宽无横向溢出
+            /messages 已加载 ErrorLinkify，62 条留言、2 个正文链接；/moments 5 个日志月份
+参考项目  -> /api/references 已含 iQOO 12 Pro、Google Play 官方清单与网页预览卡片
+设备映射  -> 线上 app.device_info_label(...V2329A) = 来自 iQOO 12 Pro；moment_links 表存在
+测试      -> 617 项 unittest 通过
+回滚      -> /data/errorjiang-backup/20261229-2134-995eb62
+             含发布前 inventory.db / WAL / SHM 与 changelog-seed.json
+        -> /data/errorjiang-backup/20261229-2148-8d91438
+             含参考项目同步前的同一套文件
+```
