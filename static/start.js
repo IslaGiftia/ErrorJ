@@ -2919,25 +2919,21 @@
     true
   );
 
-  var allShortcutsClickTimer = null;
+  var allShortcutsLastClickAt = 0;
   var shortcutRestoreClickWindow = 320;
 
   function handleAllShortcutsClick() {
-    // 备案号隐藏后，双击左侧「所有捷径」才恢复；等待第二次点击时不要先联动面板。
-    if (!footerIsHidden()) {
-      toggleShortcutBoard();
-      return;
-    }
-    if (allShortcutsClickTimer) {
-      clearTimeout(allShortcutsClickTimer);
-      allShortcutsClickTimer = null;
+    var now = Date.now();
+    var isSecondClick =
+      now - allShortcutsLastClickAt <= shortcutRestoreClickWindow;
+    allShortcutsLastClickAt = isSecondClick ? 0 : now;
+    // 备案号隐藏后，快速二次点击恢复；单击始终立即响应，不等待双击判定。
+    if (isSecondClick && footerIsHidden()) {
       setFooterHidden(false);
+      closeShortcutBoard();
       return;
     }
-    allShortcutsClickTimer = window.setTimeout(function () {
-      allShortcutsClickTimer = null;
-      toggleShortcutBoard();
-    }, shortcutRestoreClickWindow);
+    toggleShortcutBoard();
   }
 
   if (allShortcutsBtn) {

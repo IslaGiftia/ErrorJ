@@ -4889,6 +4889,8 @@ class StartPageTests(unittest.TestCase):
         )
         self.assertIn("function handleAllShortcutsClick", script)
         self.assertIn("shortcutRestoreClickWindow = 320", script)
+        self.assertIn("allShortcutsLastClickAt", script)
+        self.assertNotIn("allShortcutsClickTimer", script)
         self.assertIn("setFooterHidden(false)", script)
 
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
