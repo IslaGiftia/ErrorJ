@@ -9453,3 +9453,53 @@ seed：SHA256 = 78d499c93d6f2dcf16e81bb66d2cc5bc2b4224819a32ed93332f9e9089e25869
 测试      -> node --check static/map.js、git diff --check、tests/test_player.py + tests/test_security.py（243/243）全部通过
 回滚      -> /data/errorjiang-backup/20270102-1db3853
 ```
+
+## 195. 2027-01-02 02:18 起始页壁纸缓存与服务器 DNS 修复、足迹底部胶囊定宽与 1:1 物理弹簧动效
+
+来源：排查并修复线上起始页 Bing 壁纸不显示及「每日一图」不可用问题，按 21st.dev `BottomNavBar` 原版参数 1:1 重构足迹左下角胶囊定宽对齐、真实物理弹簧动效与中性/蓝色配色，并同步更新网站开发日志。
+
+完成内容：
+
+- 起始页壁纸与线上 DNS 修复（`app.py`、`tests/test_security.py`、服务器 `/etc/netplan/99-public-dns.yaml`）：
+  - 根因定位：Tailscale 的 CGNAT 规则丢弃了经 `eth0` 返回的阿里云内网 DNS（`100.100.2.136` / `100.100.2.138`）报文，导致上次重启 `errorjiang` 清空纯内存缓存后拉取 `cn.bing.com` 与 `github.com` 均 DNS 解析超时。
+  - 服务器侧新增 `/etc/netplan/99-public-dns.yaml`（`chmod 600`），为 `eth0` 关闭 DHCP 下发内网 DNS 并持久化配置公网 DNS（`223.5.5.5`、`119.29.29.29`），不影响 `tailscale0` 路由与 MagicDNS。
+  - 应用侧在 `app.py` 为每日壁纸新增 `data/bing_wallpaper_cache.json` 原子落盘持久化缓存与过期后台异步刷新，服务重启或上游短暂异常时立即保留展示旧图，并将失败退避缩短为 60s；在 `tests/test_security.py` 补齐落盘持久化与重启/过期异步刷新回归测试。
+- 足迹底部胶囊定宽、1:1 物理弹簧动效与配色收敛（`static/map.css`、`static/map.js`）：
+  - 将 `#mapActions` 与上方五大展开面板统一锁定为 `min(368px, calc(100vw - 32px))`（移动端统一 `left: 12px; right: 12px` 全宽齐平），全收起时 6 枚图标在定宽胶囊内均匀分布，展开与切换时外框宽度始终保持不变。
+  - 移除此前造成跳动的 `max-width` / `padding` 过渡与 `1.35` 过冲曲线；改为原生 JS 实时物理弹簧引擎严格按 `stiffness: 350, damping: 32, mass: 1` 驱动文字盒 `width`（支持快速连点打断无缝衔接速度），配合 `opacity` / `margin-left` 精确 `190ms` 过渡、按下 `scale(0.97)` 与 `Range` 亚像素宽度测量（消除 2 字标签截断）。
+  - 前 5 枚按钮（分类、添加者、导入、分类管理、检索）及收起态筛选提示点全面复刻 21st.dev 参考中性灰阶；蓝色强调色仅保留给第 6 枚「添加标记」按钮（常态轻蓝点缀、选点态切换实心蓝展开胶囊）。
+
+部署步骤：
+
+```text
+提交：a3daad6  fix: persist start wallpaper cache and refine map bottom dock spring
+seed：SHA256 = f753d9b2bac7daeb2dc028d851aecf45490dfeac825f9fcbd4183b85eee4ba59
+备份：/data/errorjiang-backup/20270102-a3daad6
+      （发布前 inventory.db 与 changelog-seed.json）
+流程：配置 /etc/netplan/99-public-dns.yaml -> netplan apply -> 实测 cn.bing.com / github.com 直连恢复
+      -> stop errorjiang -> 备份
+      -> 服务器直接 git pull --ff-only 同步至 a3daad6
+      -> chmod -R a+rX static apps/player -> py_compile app.py
+      -> 安装更新后的 changelog-seed.json（SHA256 与本机一致）-> 导入 2027-01-02（新增 1 条）
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx / tailscaled 均为 active
+健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 均同步至 a3daad6（本文档提交另记）
+壁纸接口  -> https://zhexiyan.cc/api/start/wallpaper 返回 200（8 张 Bing 壁纸，首张「群峰挺立，湖光映照」20270101）；
+            服务器自动生成 /opt/errorjiang/data/bing_wallpaper_cache.json（errorjiang 属主）
+更新日志  -> 2027-01-02 02:17:00（id 869），kind=log，585 字
+            标题「修复起始页壁纸与足迹底部胶囊定宽、物理弹簧动效」；线上 /api/moments?kind=log 首位命中
+线上页面  -> https://zhexiyan.cc/start 返回 200；未登录访问 /map 返回 302 跳转 /login?next=/map
+静态资源  -> static/map.css 与 static/map.js 线上均返回 200，LF 归一化 SHA256 与本地逐一匹配
+日志      -> journalctl -u errorjiang 无异常报错
+测试      -> node --check static/map.js、python -m py_compile app.py、
+            tests/test_security.py（233/233）与 tests/test_player.py（11/11）全部通过；
+            本地浏览器实测桌面日/夜（1280×800，368px 对齐零误差、标签零截断）与移动端（375×812，351px 对齐零溢出）通过
+回滚      -> /data/errorjiang-backup/20270102-a3daad6
+```
