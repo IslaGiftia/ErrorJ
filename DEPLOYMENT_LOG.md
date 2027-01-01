@@ -9366,3 +9366,47 @@ seed：SHA256 = bdf11fd4cc3df76c64432f165d4e19093578bfb98cba1a677eee8f68ba93a683
 回滚      -> /data/errorjiang-backup/20270101-ac77d2d
         -> /data/errorjiang-backup/20270101-changelog
 ```
+
+## 193. 2027-01-01 22:35 首页私人云音乐播放页上线、返回顶部打磨与服务器 Tailscale 安装
+
+来源：接入自托管云音乐方案（手机 Homedroid + Navidrome 后端 + Error酱服务端代理 + Aonsoku 纯静态 Web 播放页），同步上线首页「足迹」后的私人云音乐展演区与返回顶部视觉升级，并在服务器安装启用 Tailscale。
+
+完成内容：
+
+- 首页展演区：`static/site/site.html` 在 `#showcase-map`（足迹）与 `#showcase-start`（起始页）之间新增 `#showcase-player`（「随时随地的私人云音乐」）及移动端抽屉锚点，复用 16:10 无边框舞台、滚动显现与 3D 透视后仰（`live-stage--tilt`）动效；非管理员及未配置阶段统一展示无个人隐私的官方示例图 `static/site/showcase/player-preview.webp`，非管理员点击拦截提示登录或无权访问。
+- Web 播放页集成：从开源项目 `victoralvesf/aonsoku`（MIT）构建纯静态产物部署至独立目录 `apps/player/`（位于公开 `/static/` 之外，保留 `apps/player/LICENSE.txt`），默认自动初始化为简体中文（`zh-Hans`）；右下角新增可折叠中文悬浮快捷栏与首次引导配置弹窗（`apps/player/bridge.js`、`apps/player/bridge.css`），首页嵌入 `?embed=1` 时自动隐藏。
+- 后端代理与仅管理员隔离：`app.py` 新增 `/player/`、`/player/env-config.js`、`/api/auth/admin-check`、`/api/player/config`、`/api/player/test` 与支持 `Range` 64 KB 分块直传的 `/api/player/proxy/*`（全部严格仅管理员访问）；设备地址与 Navidrome 凭据保存于 `data/cloud_music.json`（权限 `0600`），由服务端注入 Subsonic 鉴权，密码与手机内网 IP 不下发浏览器，支持在「家里旧手机」与「随身主力机」间一键切换。
+- 返回顶部升级：子页右下角「顶部」悬浮按钮改为日/夜统一磨砂玻璃与圆角外轮廓阅读进度环（`static/fonts.css`、`static/site/back-to-top.js`）；首页页脚右下角同步新增带触底流光提示的「顶部」返回按钮（`homeBackTopBtn`）。
+- 配套运维：在服务器安装并启用官方 `tailscale` `1.106.6`（`tailscaled.service` 开机自启，设备名 `errorjiang`，`--accept-routes=false`）；同步新增可选模板 `deploy/nginx-cloud-music-tailscale.conf.example`、更新 `README.md` 开源致谢，并新增 11 项单元测试 `tests/test_player.py`。
+
+部署步骤：
+
+```text
+提交：5157e2f  feat: add admin cloud music player, homepage showcase, and back-to-top progress ring
+seed：SHA256 = 76c57ac77330655580d658be0951597268cc9a6add656a10dcea23aa2b7d7cce
+备份：/data/errorjiang-backup/20270101-5157e2f
+      （发布前 inventory.db 与 changelog-seed.json）
+流程：安装官方 tailscale 1.106.6 并启用 tailscaled.service
+      -> stop errorjiang -> 备份 -> git pull --ff-only -> 5157e2f
+      -> chmod -R a+rX apps/player static/site/showcase -> py_compile app.py
+      -> 安装更新后的 changelog-seed.json -> 导入 2027-01-01（跳过 18:47:29，新增 22:35:00）
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx / tailscaled 均为 active
+健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 均同步至 5157e2f（本文档提交另记）
+更新日志  -> 2027-01-01 22:35:00（id 867），kind=log，660 字
+            标题「首页私人云音乐播放页上线与返回顶部体验升级」（保留同日 18:47:29 id 866）
+线上页面  -> https://zhexiyan.cc/ 命中 id="showcase-player" / id="playerEntry" / id="homeBackTopBtn"
+静态资源  -> https://zhexiyan.cc/static/site/showcase/player-preview.webp 返回 200
+权限隔离  -> 未登录访客访问 https://zhexiyan.cc/player/ 返回 302 跳转 /login?next=/player/；
+            /api/player/config 与 /api/auth/admin-check 均返回 401
+日志      -> journalctl -u errorjiang 无异常报错
+测试      -> tests/test_player.py（11/11）与 tests/test_security.py（232/232）全部通过；本地无头浏览器实测通过
+回滚      -> /data/errorjiang-backup/20270101-5157e2f
+```
