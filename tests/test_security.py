@@ -5392,6 +5392,57 @@ class StartPageTests(unittest.TestCase):
         self.assertEqual(items[0]["copyright"], "© Test / Bing")
         self.assertEqual(app.parse_bing_wallpaper({}), [])
 
+    def test_start_wallpaper_disk_cache_survives_restart_and_refresh_failure(self):
+        sample = [
+            {
+                "url": "https://cn.bing.com/th?id=OHR.Persisted_1920x1080.jpg",
+                "title": "Persisted",
+                "copyright": "© Persisted / Bing",
+                "date": "20270102",
+            }
+        ]
+        orig_path = app.BING_WALLPAPER_CACHE_PATH
+        orig_cache = dict(app.BING_WALLPAPER_CACHE)
+        orig_fetch = app._fetch_bing_wallpaper_remote
+        orig_async = app._trigger_bing_wallpaper_refresh_async
+        with tempfile.TemporaryDirectory() as tmpdir:
+            try:
+                app.BING_WALLPAPER_CACHE_PATH = Path(tmpdir) / "bing_cache.json"
+                app.BING_WALLPAPER_CACHE.update(
+                    {"expires": 0.0, "items": [], "loaded_disk": False, "refreshing": False}
+                )
+                app._fetch_bing_wallpaper_remote = lambda: list(sample)
+                first = app.bing_wallpaper_items()
+                self.assertEqual(first, sample)
+                self.assertTrue(app.BING_WALLPAPER_CACHE_PATH.exists())
+
+                # Simulate process restart (empty memory cache) while remote fetch fails.
+                app.BING_WALLPAPER_CACHE.update(
+                    {"expires": 0.0, "items": [], "loaded_disk": False, "refreshing": False}
+                )
+                app._fetch_bing_wallpaper_remote = lambda: (_ for _ in ()).throw(
+                    OSError("dns failed")
+                )
+                restarted = app.bing_wallpaper_items()
+                self.assertEqual(restarted, sample)
+
+                # Simulate expired disk cache: serves stale items immediately and schedules async refresh.
+                app._save_bing_wallpaper_disk_cache(sample, time.time() - app.BING_WALLPAPER_TTL - 60)
+                app.BING_WALLPAPER_CACHE.update(
+                    {"expires": 0.0, "items": [], "loaded_disk": False, "refreshing": False}
+                )
+                async_called = []
+                app._trigger_bing_wallpaper_refresh_async = lambda: async_called.append(True)
+                stale = app.bing_wallpaper_items()
+                self.assertEqual(stale, sample)
+                self.assertEqual(async_called, [True])
+            finally:
+                app.BING_WALLPAPER_CACHE_PATH = orig_path
+                app.BING_WALLPAPER_CACHE.clear()
+                app.BING_WALLPAPER_CACHE.update(orig_cache)
+                app._fetch_bing_wallpaper_remote = orig_fetch
+                app._trigger_bing_wallpaper_refresh_async = orig_async
+
 
 class StartFaviconTests(unittest.TestCase):
     def setUp(self):

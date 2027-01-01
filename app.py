@@ -304,7 +304,15 @@ PUBLIC_SITE_URL = os.environ.get(
 BING_WALLPAPER_API = (
     "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN"
 )
-BING_WALLPAPER_CACHE = {"expires": 0.0, "items": []}
+BING_WALLPAPER_CACHE_PATH = DATA_DIR / "bing_wallpaper_cache.json"
+BING_WALLPAPER_TTL = 6 * 3600
+BING_WALLPAPER_FAIL_TTL = 60
+BING_WALLPAPER_CACHE = {
+    "expires": 0.0,
+    "items": [],
+    "loaded_disk": False,
+    "refreshing": False,
+}
 BING_WALLPAPER_LOCK = threading.Lock()
 SEARCH_SUGGEST_API = "https://suggestion.baidu.com/su"
 SEARCH_SUGGEST_CACHE = {}
@@ -2565,33 +2573,127 @@ def save_start_shortcut_profile(user_id, payload):
     return clean
 
 
+def _sanitize_bing_wallpaper_items(raw_items):
+    items = []
+    if not isinstance(raw_items, list):
+        return items
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+        url = str(raw.get("url") or "").strip()
+        if not url.startswith("https://"):
+            continue
+        items.append(
+            {
+                "url": url,
+                "title": str(raw.get("title") or "")[:120],
+                "copyright": str(raw.get("copyright") or "")[:200],
+                "date": str(raw.get("date") or "")[:8],
+            }
+        )
+        if len(items) >= 8:
+            break
+    return items
+
+
+def _load_bing_wallpaper_disk_cache():
+    try:
+        if not BING_WALLPAPER_CACHE_PATH.exists():
+            return [], 0.0
+        data = json.loads(BING_WALLPAPER_CACHE_PATH.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return [], 0.0
+        items = _sanitize_bing_wallpaper_items(data.get("items"))
+        fetched_at = float(data.get("fetched_at") or 0.0)
+        return items, fetched_at
+    except (OSError, ValueError, TypeError):
+        return [], 0.0
+
+
+def _save_bing_wallpaper_disk_cache(items, fetched_at):
+    try:
+        BING_WALLPAPER_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = BING_WALLPAPER_CACHE_PATH.with_suffix(".json.tmp")
+        payload = {"fetched_at": float(fetched_at), "items": list(items)}
+        tmp.write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        tmp.replace(BING_WALLPAPER_CACHE_PATH)
+    except OSError:
+        pass
+
+
+def _fetch_bing_wallpaper_remote():
+    request = Request(
+        BING_WALLPAPER_API,
+        headers={"User-Agent": "Mozilla/5.0 (compatible; ErrorJiang/1.0)"},
+    )
+    with urlopen(
+        request, timeout=6, context=ssl.create_default_context()
+    ) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    return parse_bing_wallpaper(payload)
+
+
+def _refresh_bing_wallpaper_cache():
+    now = time.time()
+    items = []
+    try:
+        items = _fetch_bing_wallpaper_remote()
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, UnicodeError):
+        items = []
+    with BING_WALLPAPER_LOCK:
+        cache = BING_WALLPAPER_CACHE
+        if items:
+            cache["items"] = items
+            cache["expires"] = now + BING_WALLPAPER_TTL
+            cache["loaded_disk"] = True
+            _save_bing_wallpaper_disk_cache(items, now)
+        else:
+            cache["expires"] = now + BING_WALLPAPER_FAIL_TTL
+        cache["refreshing"] = False
+        return list(cache["items"])
+
+
+def _trigger_bing_wallpaper_refresh_async():
+    def worker():
+        try:
+            _refresh_bing_wallpaper_cache()
+        except Exception:
+            with BING_WALLPAPER_LOCK:
+                BING_WALLPAPER_CACHE["refreshing"] = False
+
+    thread = threading.Thread(
+        target=worker, name="bing-wallpaper-refresh", daemon=True
+    )
+    thread.start()
+
+
 def bing_wallpaper_items():
-    """每日 Bing 壁纸列表；成功后缓存 6 小时，失败时保留旧数据并退避重试。"""
+    """每日 Bing 壁纸列表；落盘持久化，重启保留旧图，过期时后台异步刷新不阻塞请求。"""
     now = time.time()
     cache = BING_WALLPAPER_CACHE
-    if cache["expires"] > now:
-        return list(cache["items"])
     with BING_WALLPAPER_LOCK:
+        if not cache.get("loaded_disk"):
+            disk_items, fetched_at = _load_bing_wallpaper_disk_cache()
+            cache["loaded_disk"] = True
+            if disk_items and not cache["items"]:
+                cache["items"] = disk_items
+                if fetched_at > 0 and (now - fetched_at) < BING_WALLPAPER_TTL:
+                    cache["expires"] = fetched_at + BING_WALLPAPER_TTL
         if cache["expires"] > now:
             return list(cache["items"])
-        try:
-            request = Request(
-                BING_WALLPAPER_API,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; ErrorJiang/1.0)"},
-            )
-            with urlopen(
-                request, timeout=6, context=ssl.create_default_context()
-            ) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            items = parse_bing_wallpaper(payload)
-            if items:
-                cache["items"] = items
-                cache["expires"] = now + 6 * 3600
-                return list(items)
-        except (HTTPError, URLError, TimeoutError, OSError, ValueError, UnicodeError):
-            pass
-        cache["expires"] = now + 300
-        return list(cache["items"])
+        if cache["items"]:
+            if not cache.get("refreshing"):
+                cache["refreshing"] = True
+                cache["expires"] = now + BING_WALLPAPER_FAIL_TTL
+                _trigger_bing_wallpaper_refresh_async()
+            return list(cache["items"])
+        if cache.get("refreshing"):
+            return []
+        cache["refreshing"] = True
+    return _refresh_bing_wallpaper_cache()
 
 
 FOOTPRINT_CANDIDATE_TTL = 900

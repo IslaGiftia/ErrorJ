@@ -787,7 +787,158 @@
     search: { panelId: "mapSidebar", btnId: "mapActionsToggle" }
   };
 
-  function syncDockNavButtons() {
+  /*
+   * 21st.dev BottomNavBar 1:1 物理弹簧引擎：
+   * width 严格按 stiffness=350, damping=32, mass=1 实时积分（支持快速切换打断无缝衔接速度），
+   * 与 CSS 中 opacity / margin-left 的 190ms 过渡协同，彻底消除 max-width 空转与过冲乱跳。
+   */
+  var NAV_SPRING_STIFFNESS = 350;
+  var NAV_SPRING_DAMPING = 32;
+  var NAV_SPRING_MASS = 1;
+  var NAV_SPRING_SUBSTEP = 1 / 240;
+  var navSpringEntries = [];
+  var navSpringRaf = 0;
+  var navSpringLastTs = 0;
+  var navSpringBooted = false;
+
+  function prefersReducedMotion() {
+    return (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  function ensureNavSpringEntry(btn) {
+    for (var i = 0; i < navSpringEntries.length; i += 1) {
+      if (navSpringEntries[i].btn === btn) return navSpringEntries[i];
+    }
+    var wrap = btn ? btn.querySelector(".mp-nav-label-wrap") : null;
+    var label = wrap ? wrap.querySelector(".mp-nav-label") : null;
+    if (!wrap || !label) return null;
+    var entry = {
+      btn: btn,
+      wrap: wrap,
+      label: label,
+      x: 0,
+      v: 0,
+      target: 0,
+      active: false
+    };
+    navSpringEntries.push(entry);
+    return entry;
+  }
+
+  function measureNavLabelWidth(entry) {
+    var rangeWidth = 0;
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(entry.label);
+      rangeWidth = range.getBoundingClientRect().width || 0;
+    } catch (err) {}
+    var natural =
+      Math.ceil(
+        Math.max(
+          entry.label.scrollWidth || 0,
+          entry.label.getBoundingClientRect().width || 0,
+          rangeWidth
+        )
+      ) + 2;
+    var actions = $("mapActions");
+    if (actions) {
+      var navStyle = window.getComputedStyle(actions);
+      var padX =
+        (parseFloat(navStyle.paddingLeft) || 0) +
+        (parseFloat(navStyle.paddingRight) || 0);
+      var gap = parseFloat(navStyle.columnGap || navStyle.gap) || 4;
+      var innerW = actions.clientWidth - padX;
+      var btns = actions.querySelectorAll(".mp-nav-btn");
+      var btnCount = btns.length || 6;
+      var btnStyle = window.getComputedStyle(entry.btn);
+      var btnPadX =
+        (parseFloat(btnStyle.paddingLeft) || 0) +
+        (parseFloat(btnStyle.paddingRight) || 0);
+      var iconEl = entry.btn.querySelector("svg");
+      var iconW = iconEl ? iconEl.getBoundingClientRect().width : 20;
+      var collapsedBtnW = Math.max(
+        parseFloat(btnStyle.minWidth) || 0,
+        Math.ceil(btnPadX + iconW)
+      );
+      var marginLeft = window.matchMedia("(max-width: 400px)").matches ? 6 : 8;
+      var maxAllowed = Math.floor(
+        innerW - btnCount * collapsedBtnW - (btnCount - 1) * gap - marginLeft
+      );
+      if (maxAllowed > 24) {
+        return Math.min(natural, maxAllowed);
+      }
+    }
+    return natural;
+  }
+
+  function stepNavSprings(now) {
+    navSpringRaf = 0;
+    var dt = navSpringLastTs
+      ? Math.min((now - navSpringLastTs) / 1000, 0.05)
+      : 1 / 60;
+    navSpringLastTs = now;
+    var anyActive = false;
+
+    for (var i = 0; i < navSpringEntries.length; i += 1) {
+      var st = navSpringEntries[i];
+      if (!st.active) continue;
+      var remaining = dt;
+      while (remaining > 0) {
+        var h = Math.min(remaining, NAV_SPRING_SUBSTEP);
+        var force =
+          -NAV_SPRING_STIFFNESS * (st.x - st.target) -
+          NAV_SPRING_DAMPING * st.v;
+        st.v += (force / NAV_SPRING_MASS) * h;
+        st.x += st.v * h;
+        remaining -= h;
+      }
+      if (Math.abs(st.x - st.target) < 0.08 && Math.abs(st.v) < 0.4) {
+        st.x = st.target;
+        st.v = 0;
+        st.active = false;
+      } else {
+        anyActive = true;
+      }
+      var rendered = st.x < 0 ? 0 : st.x;
+      st.wrap.style.width = rendered.toFixed(2) + "px";
+    }
+
+    if (anyActive) {
+      navSpringRaf = window.requestAnimationFrame(stepNavSprings);
+    } else {
+      navSpringLastTs = 0;
+    }
+  }
+
+  function driveNavButtonSpring(btn, expanded, immediate) {
+    var entry = ensureNavSpringEntry(btn);
+    if (!entry) return;
+    var nextTarget = expanded ? measureNavLabelWidth(entry) : 0;
+    if (immediate || !navSpringBooted || prefersReducedMotion()) {
+      entry.x = nextTarget;
+      entry.v = 0;
+      entry.target = nextTarget;
+      entry.active = false;
+      entry.wrap.style.width = nextTarget + "px";
+      return;
+    }
+    if (
+      Math.abs(entry.target - nextTarget) > 0.05 ||
+      Math.abs(entry.x - nextTarget) > 0.08
+    ) {
+      entry.target = nextTarget;
+      entry.active = true;
+      if (!navSpringRaf) {
+        navSpringLastTs = 0;
+        navSpringRaf = window.requestAnimationFrame(stepNavSprings);
+      }
+    }
+  }
+
+  function syncDockNavButtons(immediate) {
     Object.keys(DOCK_PANEL_MAP).forEach(function (key) {
       var entry = DOCK_PANEL_MAP[key];
       var btn = $(entry.btnId);
@@ -795,13 +946,16 @@
       var active = activeDockPanel === key;
       btn.classList.toggle("is-expanded", active);
       btn.setAttribute("aria-expanded", active ? "true" : "false");
+      driveNavButtonSpring(btn, active, immediate);
     });
     var addBtnEl = $("mapAddBtn");
     if (addBtnEl) {
       var placing = Boolean(state.placing);
       addBtnEl.classList.toggle("is-expanded", placing);
       addBtnEl.setAttribute("aria-pressed", placing ? "true" : "false");
+      driveNavButtonSpring(addBtnEl, placing, immediate);
     }
+    navSpringBooted = true;
     var toggleBtn = $("mapActionsToggle");
     if (toggleBtn) {
       var searchOpen = activeDockPanel === "search";
@@ -3667,7 +3821,7 @@
       "--mp-actions-h",
       Math.round(actions.getBoundingClientRect().height) + "px"
     );
-    syncDockNavButtons();
+    syncDockNavButtons(true);
     syncPopTools();
   }
   if (actionsToggle) {
