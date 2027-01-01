@@ -9336,12 +9336,16 @@ seed：SHA256 = 1a9815f09ee693346c977023cb65cd847e157a303e920bc94f9d3967f81dd7c3
 
 ```text
 提交：ac77d2d  feat: redesign UI with flat palette, homepage showcase, and remove legacy pages
+seed：SHA256 = bdf11fd4cc3df76c64432f165d4e19093578bfb98cba1a677eee8f68ba93a683
 备份：/data/errorjiang-backup/20270101-ac77d2d
-      （发布前 inventory.db 与 changelog-seed.json）
+      /data/errorjiang-backup/20270101-changelog
+      （发布前与导入前 inventory.db 与 changelog-seed.json）
 流程：stop errorjiang -> 备份 -> git pull --ff-only -> ac77d2d
       -> 校验新增静态资源读权限 -> py_compile app.py
       -> start errorjiang
-本次没有表结构变更，未执行 init_db()，未更新 changelog-seed.json。
+      -> stop errorjiang -> 备份 -> 安装 seed -> 导入 2027-01-01（新增 1 条）
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()。
 ```
 
 最终验证：
@@ -9350,6 +9354,8 @@ seed：SHA256 = 1a9815f09ee693346c977023cb65cd847e157a303e920bc94f9d3967f81dd7c3
 服务      -> errorjiang / nginx active
 健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
 版本      -> 本地、origin/main 与服务器 HEAD 同步至 ac77d2d（文档提交另记）
+更新日志  -> 2027-01-01 18:47:29（id 866），kind=log，531 字
+            标题「全站界面扁平化改版与首页实时展演区上线」
 线上页面  -> /、/start、/messages、/moments、/downloads、/login、/register 均返回 200
 静态资源  -> showcase.css、atmosphere.css、auth.css、jingjing-whale.png、
             showcase/xian-art-light.webp 均返回 200
@@ -9358,4 +9364,5 @@ seed：SHA256 = 1a9815f09ee693346c977023cb65cd847e157a303e920bc94f9d3967f81dd7c3
 日志      -> journalctl -u errorjiang 无异常报错
 测试      -> 全量 621 项（修复 4 处首页旧断言后安全与 UI 249 项全部通过）
 回滚      -> /data/errorjiang-backup/20270101-ac77d2d
+        -> /data/errorjiang-backup/20270101-changelog
 ```
