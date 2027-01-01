@@ -980,13 +980,13 @@ svg {
 }
 
 .wb-chip-pending {
-  background: #fdf0d5;
-  color: #9a6400;
+  background: var(--flat-warning-soft, #fdf0d5);
+  color: var(--flat-warning, #9a6400);
 }
 
 .wb-chip-approved {
-  background: #e3f5e8;
-  color: #1d7a3c;
+  background: var(--flat-success-soft, #e3f5e8);
+  color: var(--flat-success, #1d7a3c);
 }
 
 .wb-chip-rejected,

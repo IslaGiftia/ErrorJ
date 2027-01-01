@@ -176,8 +176,12 @@ body.has-ds-atmosphere .sb-card,
 body.has-ds-atmosphere .mg-panel,
 body.has-ds-atmosphere #messageComposerPanel,
 body.has-ds-atmosphere .mg-item,
+body.has-ds-atmosphere .mg-empty,
+body.has-ds-atmosphere .mg-locked,
 body.has-ds-atmosphere .mo-card,
-body.has-ds-atmosphere .mo-item {
+body.has-ds-atmosphere .mo-item,
+body.has-ds-atmosphere .mo-log-month-group,
+body.has-ds-atmosphere .mo-empty {
   background: rgba(255, 255, 255, 0.88);
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
@@ -187,18 +191,40 @@ html[data-theme="dark"] body.has-ds-atmosphere .sb-card,
 html[data-theme="dark"] body.has-ds-atmosphere .mg-panel,
 html[data-theme="dark"] body.has-ds-atmosphere #messageComposerPanel,
 html[data-theme="dark"] body.has-ds-atmosphere .mg-item,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-empty,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-locked,
 html[data-theme="dark"] body.has-ds-atmosphere .mo-card,
-html[data-theme="dark"] body.has-ds-atmosphere .mo-item {
+html[data-theme="dark"] body.has-ds-atmosphere .mo-item,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-log-month-group,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-empty {
   background: rgba(22, 26, 34, 0.82);
   border-color: hsla(0, 0%, 100%, 0.09);
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
 }
 
-/* 动态 / 下载 / 留言 顶部悬浮操作排：与两侧 .sb-card 一致的通透磨砂玻璃，取消实色纯白/纯黑块 */
+@media (max-width: 640px) {
+  body.has-ds-atmosphere .mo-log-month {
+    background: rgba(255, 255, 255, 0.90);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    backdrop-filter: blur(12px) saturate(1.25);
+  }
+
+  html[data-theme="dark"] body.has-ds-atmosphere .mo-log-month {
+    background: rgba(22, 26, 34, 0.90);
+    border-bottom-color: hsla(0, 0%, 100%, 0.09);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    backdrop-filter: blur(12px) saturate(1.25);
+  }
+}
+
+/* 动态 / 下载 / 留言 / 推荐 / 提示词 顶部悬浮操作排与标签芯片：与两侧 .sb-card 一致的通透磨砂玻璃，取消实色纯白/纯黑块 */
 body.has-ds-atmosphere .mo-filter-btn,
 body.has-ds-atmosphere .dl-tab,
-body.has-ds-atmosphere .mg-filter-btn {
+body.has-ds-atmosphere .mg-filter-btn,
+body.has-ds-atmosphere .rec-tabs button,
+body.has-ds-atmosphere .pr-tab,
+body.has-ds-atmosphere .fin-mobile-events {
   background: rgba(255, 255, 255, 0.84);
   border-color: rgba(15, 23, 42, 0.09);
   -webkit-backdrop-filter: blur(12px) saturate(1.28);
@@ -208,13 +234,19 @@ body.has-ds-atmosphere .mg-filter-btn {
 
 body.has-ds-atmosphere .mo-filter-btn:hover,
 body.has-ds-atmosphere .dl-tab:hover,
-body.has-ds-atmosphere .mg-filter-btn:hover {
+body.has-ds-atmosphere .mg-filter-btn:hover,
+body.has-ds-atmosphere .rec-tabs button:hover,
+body.has-ds-atmosphere .pr-tab:hover,
+body.has-ds-atmosphere .fin-mobile-events:hover {
   background: rgba(255, 255, 255, 0.94);
   border-color: rgba(15, 23, 42, 0.16);
 }
 
 body.has-ds-atmosphere .mo-kind-btn.is-active,
-body.has-ds-atmosphere .dl-tab.is-active {
+body.has-ds-atmosphere .dl-tab.is-active,
+body.has-ds-atmosphere .rec-tabs button.active,
+body.has-ds-atmosphere .pr-tab.active,
+body.has-ds-atmosphere .agent-console-nav a.is-active {
   background: rgba(255, 255, 255, 0.96);
   border-color: rgba(15, 23, 42, 0.24);
   color: var(--flat-ink, #1f2328);
@@ -226,7 +258,10 @@ body.has-ds-atmosphere .dl-tab.is-active {
 
 html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-btn,
 html[data-theme="dark"] body.has-ds-atmosphere .dl-tab,
-html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn {
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-tabs button,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-tab,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-mobile-events {
   background: rgba(22, 26, 34, 0.78);
   border-color: hsla(0, 0%, 100%, 0.10);
   color: rgba(240, 244, 250, 0.88);
@@ -237,14 +272,20 @@ html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn {
 
 html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-btn:hover,
 html[data-theme="dark"] body.has-ds-atmosphere .dl-tab:hover,
-html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn:hover {
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-tabs button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-tab:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-mobile-events:hover {
   background: rgba(34, 42, 56, 0.86);
   border-color: hsla(0, 0%, 100%, 0.18);
   color: #f4f7fb;
 }
 
 html[data-theme="dark"] body.has-ds-atmosphere .mo-kind-btn.is-active,
-html[data-theme="dark"] body.has-ds-atmosphere .dl-tab.is-active {
+html[data-theme="dark"] body.has-ds-atmosphere .dl-tab.is-active,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-tabs button.active,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-tab.active,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-nav a.is-active {
   background: rgba(42, 54, 74, 0.88);
   border-color: hsla(0, 0%, 100%, 0.24);
   color: #ffffff;
@@ -259,14 +300,18 @@ html[data-theme="dark"] body.has-ds-atmosphere .dl-tab.is-active svg {
   color: #ffffff;
 }
 
-/* Chrome 层（顶栏 / 左侧栏）：浅色 76% / 深色 74% + blur(16px) */
+/* Chrome 层（顶栏 / 左侧栏 / 移动端底栏与选择器）：浅色 76% / 深色 74% + blur(16px) */
 body.has-ds-atmosphere .ea-appbar,
 body.has-ds-atmosphere #app .app-sidebar,
+body.has-ds-atmosphere #app .bottom-nav,
+body.has-ds-atmosphere #app .theme-float,
 body.has-ds-atmosphere .pin-folder-panel,
 body.has-ds-atmosphere .pin-sort-bar,
 body.has-ds-atmosphere .pin-list-toolbar,
 body.has-ds-atmosphere .fin-sidebar,
 body.has-ds-atmosphere .agent-console-topbar,
+body.has-ds-atmosphere .agent-mobile-section-picker,
+body.has-ds-atmosphere .wb-mobile-nav-picker,
 body.has-ds-atmosphere .bk-top,
 body.has-ds-atmosphere .mu-top,
 body.has-ds-atmosphere .fl-top,
@@ -278,11 +323,15 @@ body.has-ds-atmosphere .rec-header {
 
 html[data-theme="dark"] body.has-ds-atmosphere .ea-appbar,
 html[data-theme="dark"] body.has-ds-atmosphere #app .app-sidebar,
+html[data-theme="dark"] body.has-ds-atmosphere #app .bottom-nav,
+html[data-theme="dark"] body.has-ds-atmosphere #app .theme-float,
 html[data-theme="dark"] body.has-ds-atmosphere .pin-folder-panel,
 html[data-theme="dark"] body.has-ds-atmosphere .pin-sort-bar,
 html[data-theme="dark"] body.has-ds-atmosphere .pin-list-toolbar,
 html[data-theme="dark"] body.has-ds-atmosphere .fin-sidebar,
 html[data-theme="dark"] body.has-ds-atmosphere .agent-console-topbar,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-mobile-section-picker,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-mobile-nav-picker,
 html[data-theme="dark"] body.has-ds-atmosphere .bk-top,
 html[data-theme="dark"] body.has-ds-atmosphere .mu-top,
 html[data-theme="dark"] body.has-ds-atmosphere .fl-top,
@@ -291,6 +340,21 @@ html[data-theme="dark"] body.has-ds-atmosphere .rec-header {
   border-color: hsla(0, 0%, 100%, 0.09);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   backdrop-filter: blur(16px) saturate(1.3);
+}
+
+@media (max-width: 900px) {
+  body.has-ds-atmosphere .agent-console-sidebar {
+    background: rgba(255, 255, 255, 0.78);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+
+  html[data-theme="dark"] body.has-ds-atmosphere .agent-console-sidebar {
+    background: rgba(14, 18, 26, 0.78);
+    border-color: hsla(0, 0%, 100%, 0.09);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
 }
 
 /*
@@ -410,6 +474,10 @@ body.has-ds-atmosphere .wb-toolbar,
 body.has-ds-atmosphere .wb-account-panel,
 body.has-ds-atmosphere .wb-review-card,
 body.has-ds-atmosphere .wb-log-list,
+body.has-ds-atmosphere .wb-user-card,
+body.has-ds-atmosphere .wb-audit-list,
+body.has-ds-atmosphere .pr-card,
+body.has-ds-atmosphere .pr-search,
 body.has-ds-atmosphere .fin-panel,
 body.has-ds-atmosphere .fin-overview,
 body.has-ds-atmosphere .fin-fab:not(.fin-fab-primary):not(.fin-fab-danger),
@@ -418,7 +486,9 @@ body.has-ds-atmosphere .agent-console-runtime,
 body.has-ds-atmosphere .auth-card,
 body.has-ds-atmosphere .fl-item,
 body.has-ds-atmosphere .mu-row,
-body.has-ds-atmosphere .rec-card {
+body.has-ds-atmosphere .rec-card,
+body.has-ds-atmosphere .rec-search,
+body.has-ds-atmosphere .bk-cover {
   background: rgba(255, 255, 255, 0.90);
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
@@ -441,6 +511,10 @@ html[data-theme="dark"] body.has-ds-atmosphere .wb-toolbar,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-account-panel,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-review-card,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-log-list,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-user-card,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-audit-list,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-card,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-search,
 html[data-theme="dark"] body.has-ds-atmosphere .fin-panel,
 html[data-theme="dark"] body.has-ds-atmosphere .fin-overview,
 html[data-theme="dark"] body.has-ds-atmosphere .fin-fab:not(.fin-fab-primary):not(.fin-fab-danger),
@@ -449,11 +523,33 @@ html[data-theme="dark"] body.has-ds-atmosphere .agent-console-runtime,
 html[data-theme="dark"] body.has-ds-atmosphere .auth-card,
 html[data-theme="dark"] body.has-ds-atmosphere .fl-item,
 html[data-theme="dark"] body.has-ds-atmosphere .mu-row,
-html[data-theme="dark"] body.has-ds-atmosphere .rec-card {
+html[data-theme="dark"] body.has-ds-atmosphere .rec-card,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-search,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-cover {
   background: rgba(20, 24, 32, 0.84);
   border-color: hsla(0, 0%, 100%, 0.09);
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
+}
+
+/* 恢复歌曲列表悬停与当前播放高亮（避免被上面的 .mu-row 磨砂规则盖住） */
+body.has-ds-atmosphere .mu-row:hover {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+body.has-ds-atmosphere .mu-row.is-active {
+  background: rgba(240, 246, 255, 0.96);
+  border-color: rgba(9, 105, 218, 0.24);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .mu-row:hover {
+  background: rgba(34, 42, 56, 0.86);
+  border-color: hsla(0, 0%, 100%, 0.16);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .mu-row.is-active {
+  background: rgba(42, 54, 74, 0.90);
+  border-color: rgba(88, 166, 255, 0.34);
 }
 
 /* 仓库表格表头与粘性操作列：消除实心生硬灰块，与磨砂表格外壳自然融合 */
@@ -481,30 +577,217 @@ html[data-theme="dark"] body.has-ds-atmosphere #app #stockList td:last-child {
   background: rgba(20, 24, 32, 0.94);
 }
 
-/* 仓库 & 工作台卡片内部控件（输入框 / 下拉 / 次级按钮 / 标签栏 / 拖拽区）：柔和半透明融层 */
+/* 全站卡片内部控件（输入框 / 下拉 / 次级按钮 / 图标按钮 / 标签切换）：柔和半透明融层 */
 body.has-ds-atmosphere .ea-module-switch > summary,
 body.has-ds-atmosphere #app input:not([type="checkbox"]):not([type="radio"]),
 body.has-ds-atmosphere #app select,
 body.has-ds-atmosphere #app textarea,
 body.has-ds-atmosphere #app .btn:not(.btn-primary):not(.btn-danger),
+body.has-ds-atmosphere .modal input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .modal select,
+body.has-ds-atmosphere .modal textarea,
+body.has-ds-atmosphere .modal .btn:not(.btn-primary):not(.btn-danger),
+body.has-ds-atmosphere .drawer input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .drawer select,
+body.has-ds-atmosphere .drawer textarea,
+body.has-ds-atmosphere .drawer .btn:not(.btn-primary):not(.btn-danger),
 body.has-ds-atmosphere .wb-btn:not(.wb-btn-primary):not(.wb-btn-danger),
 body.has-ds-atmosphere .wb-icon-btn,
 body.has-ds-atmosphere .wb-search,
 body.has-ds-atmosphere .wb-toolbar select,
 body.has-ds-atmosphere .wb-log-input,
-body.has-ds-atmosphere .wb-tabs button:not(.active) {
+body.has-ds-atmosphere .wb-tabs button:not(.active),
+body.has-ds-atmosphere .wb-form-grid input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .wb-form-grid select,
+body.has-ds-atmosphere .wb-form-grid textarea,
+body.has-ds-atmosphere .wb-user-reset input,
+body.has-ds-atmosphere .wb-msg-limit-control input,
+body.has-ds-atmosphere .wb-word-form input,
+body.has-ds-atmosphere .wb-word-form select,
+body.has-ds-atmosphere .wb-account-panel textarea,
+body.has-ds-atmosphere .wb-field input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .wb-field select,
+body.has-ds-atmosphere .wb-perm-mode select,
+body.has-ds-atmosphere .pr-dialog input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .pr-dialog textarea,
+body.has-ds-atmosphere .auth-field input,
+body.has-ds-atmosphere .login-field input,
+body.has-ds-atmosphere .register-field input,
+body.has-ds-atmosphere .site-dialog-input textarea,
+body.has-ds-atmosphere .er-report-field select,
+body.has-ds-atmosphere .er-report-field input,
+body.has-ds-atmosphere .er-report-field textarea,
+body.has-ds-atmosphere .share-field select,
+body.has-ds-atmosphere .share-field input,
+body.has-ds-atmosphere .share-panel textarea,
+body.has-ds-atmosphere .sb-presence-menu__custom input,
+body.has-ds-atmosphere .mo-btn:not(.mo-btn-primary):not(.mo-btn-danger),
+body.has-ds-atmosphere .mo-icon-btn,
+body.has-ds-atmosphere .mo-link-field,
+body.has-ds-atmosphere .mo-edit-link,
+body.has-ds-atmosphere .mo-edit textarea,
+body.has-ds-atmosphere .mg-btn:not(.mg-btn-primary):not(.mg-btn-danger),
+body.has-ds-atmosphere .mg-icon-btn,
+body.has-ds-atmosphere .bk-btn:not(.bk-btn-primary):not(.bk-btn-danger),
+body.has-ds-atmosphere .bk-field input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .bk-field textarea,
+body.has-ds-atmosphere .bk-file-field > span,
+body.has-ds-atmosphere .mu-btn:not(.mu-btn-primary):not(.mu-btn-danger),
+body.has-ds-atmosphere .mu-field input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .mu-file-field > span,
+body.has-ds-atmosphere .fl-btn:not(.fl-btn-primary):not(.fl-btn-danger),
+body.has-ds-atmosphere .fl-field input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .fl-field select,
+body.has-ds-atmosphere .rec-btn:not(.rec-btn-primary):not(.rec-btn-danger),
+body.has-ds-atmosphere .rec-action:not(.primary):not(.danger),
+body.has-ds-atmosphere .rec-field input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .rec-field select,
+body.has-ds-atmosphere .rec-field textarea,
+body.has-ds-atmosphere .rec-cover-field,
+body.has-ds-atmosphere .rec-bookmark-field,
+body.has-ds-atmosphere .rec-pick-tabs button:not(.active),
+body.has-ds-atmosphere .pin-search input,
+body.has-ds-atmosphere .pin-header-btn:not(.pin-header-btn-primary),
+body.has-ds-atmosphere .pin-secondary-btn:not(.pin-primary-btn):not(.pin-danger-btn),
+body.has-ds-atmosphere .pin-icon-btn,
+body.has-ds-atmosphere .pin-mobile-menu,
+body.has-ds-atmosphere .pin-view-toggle button:not(.active),
+body.has-ds-atmosphere .pin-sort-bar button:not(.active),
+body.has-ds-atmosphere .pin-list-actions button:not(.pin-danger-btn),
+body.has-ds-atmosphere .pin-modal-body input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .pin-modal-body select,
+body.has-ds-atmosphere .pin-modal-body textarea,
+body.has-ds-atmosphere .pin-cleanup-row button,
+body.has-ds-atmosphere .fin-btn:not(.fin-btn-primary):not(.fin-btn-danger),
+body.has-ds-atmosphere .fin-status-btn,
+body.has-ds-atmosphere .fin-check-btn,
+body.has-ds-atmosphere .fin-cancel-btn,
+body.has-ds-atmosphere .fin-row-btn,
+body.has-ds-atmosphere .fin-icon-btn,
+body.has-ds-atmosphere .fin-field input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .fin-inline-amount,
+body.has-ds-atmosphere .fin-inline-amount input,
+body.has-ds-atmosphere .fin-inline-note input,
+body.has-ds-atmosphere .fin-split-trigger,
+body.has-ds-atmosphere .agent-console-section input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere .agent-console-section select,
+body.has-ds-atmosphere .agent-console-section textarea,
+body.has-ds-atmosphere .agent-idle-actions button,
+body.has-ds-atmosphere .agent-idle-limits button,
+body.has-ds-atmosphere .agent-diagnostics-actions button:not(:first-child),
+body.has-ds-atmosphere .agent-memory-item button,
+body.has-ds-atmosphere .agent-member-actions button,
+body.has-ds-atmosphere .agent-timeline-actions button,
+body.has-ds-atmosphere .agent-sticker-rule-actions button:not(.is-primary):not([type="submit"]),
+body.has-ds-atmosphere .agent-sticker-library-form button:not(.agent-inline-primary):not([type="submit"]),
+body.has-ds-atmosphere .agent-sticker-category-bar > button,
+body.has-ds-atmosphere .agent-sticker-category-form button:not([type="submit"]),
+body.has-ds-atmosphere .agent-sticker-candidate-actions button:not(.is-primary),
+body.has-ds-atmosphere .agent-sticker-pack-tools button,
+body.has-ds-atmosphere .agent-sticker-pack-tools label {
   background: rgba(255, 255, 255, 0.68);
   border-color: rgba(15, 23, 42, 0.11);
-  border-radius: 8px;
 }
 
+/* 卡片内部子区块 / 内嵌卡片 / 标签芯片 / 拖拽区：浅色柔雾底 */
 body.has-ds-atmosphere #app .manage-tabs,
 body.has-ds-atmosphere #app .dropzone,
 body.has-ds-atmosphere #app .bom-result .stat,
-body.has-ds-atmosphere .wb-file-field {
-  background: rgba(15, 23, 42, 0.035);
-  border-color: rgba(15, 23, 42, 0.10);
-  border-radius: 10px;
+body.has-ds-atmosphere #app .badge:not(.badge-ok):not(.badge-warn):not(.badge-danger),
+body.has-ds-atmosphere #app .part-thumb,
+body.has-ds-atmosphere #app .part-cell-icon,
+body.has-ds-atmosphere .ea-brand-avatar,
+body.has-ds-atmosphere .wb-file-field,
+body.has-ds-atmosphere .wb-word,
+body.has-ds-atmosphere .wb-role-perm,
+body.has-ds-atmosphere .wb-role-fixed,
+body.has-ds-atmosphere .wb-msg-limit,
+body.has-ds-atmosphere .wb-report-snapshot,
+body.has-ds-atmosphere .wb-review-thumb,
+body.has-ds-atmosphere .wb-badge:not(.status-open):not(.status-completed):not(.status-error),
+body.has-ds-atmosphere .wb-chip:not(.wb-chip-pending):not(.wb-chip-approved):not(.wb-chip-rejected):not(.wb-chip-disabled),
+body.has-ds-atmosphere .wb-log-tag,
+body.has-ds-atmosphere .wb-recent-icon,
+body.has-ds-atmosphere .pr-prompt,
+body.has-ds-atmosphere .pr-preview-body,
+body.has-ds-atmosphere .pr-pin-badge,
+body.has-ds-atmosphere .pr-category,
+body.has-ds-atmosphere .pr-preview-category,
+body.has-ds-atmosphere .share-modes,
+body.has-ds-atmosphere .share-result,
+body.has-ds-atmosphere .sb-presence:not(.is-online):not(.is-invisible),
+body.has-ds-atmosphere .sb-cover-wrap,
+body.has-ds-atmosphere .sb-cover__fallback,
+body.has-ds-atmosphere .sb-log__icon,
+body.has-ds-atmosphere .mo-link-card,
+body.has-ds-atmosphere .mo-link-media,
+body.has-ds-atmosphere .mo-link-site-icon.is-fallback,
+body.has-ds-atmosphere .mo-share,
+body.has-ds-atmosphere .mo-share-icon,
+body.has-ds-atmosphere .mo-share-cover,
+body.has-ds-atmosphere .mo-pending li,
+body.has-ds-atmosphere .mo-gallery-cell,
+body.has-ds-atmosphere .mo-pin-badge,
+body.has-ds-atmosphere .mo-hidden-badge--muted,
+body.has-ds-atmosphere .mg-file,
+body.has-ds-atmosphere .mg-file-view-tag,
+body.has-ds-atmosphere .mg-pending,
+body.has-ds-atmosphere .mg-gallery-cell,
+body.has-ds-atmosphere .mu-row-cover,
+body.has-ds-atmosphere .fl-icon,
+body.has-ds-atmosphere .rec-brand-icon,
+body.has-ds-atmosphere .rec-card-cover,
+body.has-ds-atmosphere .rec-web-thumb,
+body.has-ds-atmosphere .rec-meta span,
+body.has-ds-atmosphere .rec-cover-preview,
+body.has-ds-atmosphere .rec-pick-item,
+body.has-ds-atmosphere .rec-bookmark-option,
+body.has-ds-atmosphere .rec-bookmark-option em,
+body.has-ds-atmosphere .pin-brand-icon,
+body.has-ds-atmosphere .pin-folder-count,
+body.has-ds-atmosphere .pin-grid-section-count,
+body.has-ds-atmosphere .pin-sort-bar .pin-broken-filter span,
+body.has-ds-atmosphere .pin-favicon,
+body.has-ds-atmosphere .pin-favicon-fallback,
+body.has-ds-atmosphere .pin-note-chip,
+body.has-ds-atmosphere .pin-list-note,
+body.has-ds-atmosphere .fin-empty-icon,
+body.has-ds-atmosphere .fin-receipt-card,
+body.has-ds-atmosphere .fin-receipt-placeholder,
+body.has-ds-atmosphere .fin-status-badge:not(.is-settled),
+body.has-ds-atmosphere .fin-event-flag:not(.is-settled),
+body.has-ds-atmosphere .agent-section-icon,
+body.has-ds-atmosphere .agent-section-filter,
+body.has-ds-atmosphere .agent-switch > span,
+body.has-ds-atmosphere .agent-idle-group,
+body.has-ds-atmosphere .agent-idle-preview,
+body.has-ds-atmosphere .agent-memory-item,
+body.has-ds-atmosphere .agent-diagnostics-cards > div,
+body.has-ds-atmosphere .agent-diagnostics-grid > div,
+body.has-ds-atmosphere .agent-diagnostics-entry,
+body.has-ds-atmosphere .agent-timeline-form,
+body.has-ds-atmosphere .agent-timeline-item,
+body.has-ds-atmosphere .agent-reflection-item,
+body.has-ds-atmosphere .agent-important-date-grid > div,
+body.has-ds-atmosphere .agent-sticker-search,
+body.has-ds-atmosphere .agent-sticker-library-enabled,
+body.has-ds-atmosphere .agent-sticker-auto-collect,
+body.has-ds-atmosphere .agent-sticker-rules,
+body.has-ds-atmosphere .agent-sticker-rule-libraries label,
+body.has-ds-atmosphere .agent-sticker-candidate-panel,
+body.has-ds-atmosphere .agent-sticker-candidate,
+body.has-ds-atmosphere .agent-sticker-candidate img,
+body.has-ds-atmosphere .agent-sticker-category,
+body.has-ds-atmosphere .agent-sticker-category-form,
+body.has-ds-atmosphere .agent-sticker-upload,
+body.has-ds-atmosphere .agent-sticker-bulk,
+body.has-ds-atmosphere .agent-sticker-item {
+  background: rgba(15, 23, 42, 0.038);
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+body.has-ds-atmosphere .pr-prompt.is-collapsed::after {
+  background: linear-gradient(to bottom, transparent, rgba(242, 245, 251, 0.92));
 }
 
 body.has-ds-atmosphere #app .manage-tab,
@@ -513,10 +796,65 @@ body.has-ds-atmosphere .wb-tabs button {
 }
 
 body.has-ds-atmosphere #app .manage-tab.active,
-body.has-ds-atmosphere .wb-tabs button.active {
+body.has-ds-atmosphere .wb-tabs button.active,
+body.has-ds-atmosphere .share-mode.active,
+body.has-ds-atmosphere .pin-view-toggle button.active,
+body.has-ds-atmosphere .pin-sort-bar button.active,
+body.has-ds-atmosphere .rec-pick-tabs button.active,
+body.has-ds-atmosphere .mu-icon-btn.is-on {
   background: rgba(255, 255, 255, 0.94);
   border-color: rgba(15, 23, 42, 0.16);
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+/* 卡片内部列表行 / 菜单项悬停与选中态（浅色半透明） */
+body.has-ds-atmosphere .ea-module-menu a:hover,
+body.has-ds-atmosphere .sb-presence-menu__item:hover,
+body.has-ds-atmosphere a.sb-log:hover,
+body.has-ds-atmosphere .sb-log--locked:hover,
+body.has-ds-atmosphere .auth-menu button:hover,
+body.has-ds-atmosphere .mo-more-item:hover,
+body.has-ds-atmosphere .mo-filter-option:hover,
+body.has-ds-atmosphere .mo-compose-icon:hover,
+body.has-ds-atmosphere .mo-link-card:hover,
+body.has-ds-atmosphere .mo-share:hover,
+body.has-ds-atmosphere .mg-more-item:hover,
+body.has-ds-atmosphere .mg-filter-option:hover,
+body.has-ds-atmosphere .mg-compose-icon:hover,
+body.has-ds-atmosphere .mg-file:hover,
+body.has-ds-atmosphere .fl-action:hover,
+body.has-ds-atmosphere .fl-icon-btn:hover,
+body.has-ds-atmosphere .rec-more-item:hover,
+body.has-ds-atmosphere .rec-bookmark-option:hover,
+body.has-ds-atmosphere .pin-context-menu button:hover,
+body.has-ds-atmosphere .pin-folder-row:hover,
+body.has-ds-atmosphere .pin-bookmark-card:hover,
+body.has-ds-atmosphere .pin-list-row:hover,
+body.has-ds-atmosphere .fin-event-item:hover,
+body.has-ds-atmosphere .wb-role-perm:hover,
+body.has-ds-atmosphere #app .app-sidebar .nav-link:hover,
+body.has-ds-atmosphere #app .tree-item:hover,
+body.has-ds-atmosphere #app tbody tr:hover {
+  background: rgba(15, 23, 42, 0.055);
+}
+
+body.has-ds-atmosphere .ea-module-menu a.active,
+body.has-ds-atmosphere .sb-presence-menu__item.is-current,
+body.has-ds-atmosphere .mo-filter-option.is-active,
+body.has-ds-atmosphere .mo-compose-icon[aria-pressed="true"],
+body.has-ds-atmosphere .mo-compose-icon[aria-expanded="true"],
+body.has-ds-atmosphere .mg-filter-option.is-active,
+body.has-ds-atmosphere .mg-compose-icon[aria-pressed="true"],
+body.has-ds-atmosphere .rec-bookmark-option.is-selected,
+body.has-ds-atmosphere .pin-folder-row.active,
+body.has-ds-atmosphere .pin-list-row.selected,
+body.has-ds-atmosphere .fin-event-item.is-active,
+body.has-ds-atmosphere #app .app-sidebar .nav-link.active,
+body.has-ds-atmosphere #app .bottom-link.active,
+body.has-ds-atmosphere #app .location-all.active,
+body.has-ds-atmosphere #app .category-all.active,
+body.has-ds-atmosphere #app .tree-node.active {
+  background: rgba(9, 105, 218, 0.10);
 }
 
 html[data-theme="dark"] body.has-ds-atmosphere .ea-module-switch > summary,
@@ -524,56 +862,472 @@ html[data-theme="dark"] body.has-ds-atmosphere #app input:not([type="checkbox"])
 html[data-theme="dark"] body.has-ds-atmosphere #app select,
 html[data-theme="dark"] body.has-ds-atmosphere #app textarea,
 html[data-theme="dark"] body.has-ds-atmosphere #app .btn:not(.btn-primary):not(.btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .modal input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .modal select,
+html[data-theme="dark"] body.has-ds-atmosphere .modal textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .modal .btn:not(.btn-primary):not(.btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .drawer input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .drawer select,
+html[data-theme="dark"] body.has-ds-atmosphere .drawer textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .drawer .btn:not(.btn-primary):not(.btn-danger),
 html[data-theme="dark"] body.has-ds-atmosphere .wb-btn:not(.wb-btn-primary):not(.wb-btn-danger),
 html[data-theme="dark"] body.has-ds-atmosphere .wb-icon-btn,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-search,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-toolbar select,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-log-input,
-html[data-theme="dark"] body.has-ds-atmosphere .wb-tabs button:not(.active) {
+html[data-theme="dark"] body.has-ds-atmosphere .wb-tabs button:not(.active),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-form-grid input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-form-grid select,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-form-grid textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-user-reset input,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-msg-limit-control input,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-word-form input,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-word-form select,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-account-panel textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-field select,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-perm-mode select,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-dialog input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .pr-dialog textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .auth-field input,
+html[data-theme="dark"] body.has-ds-atmosphere .login-field input,
+html[data-theme="dark"] body.has-ds-atmosphere .register-field input,
+html[data-theme="dark"] body.has-ds-atmosphere .site-dialog-input textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .er-report-field select,
+html[data-theme="dark"] body.has-ds-atmosphere .er-report-field input,
+html[data-theme="dark"] body.has-ds-atmosphere .er-report-field textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .share-field select,
+html[data-theme="dark"] body.has-ds-atmosphere .share-field input,
+html[data-theme="dark"] body.has-ds-atmosphere .share-panel textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-presence-menu__custom input,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-btn:not(.mo-btn-primary):not(.mo-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .mo-icon-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-link-field,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-edit-link,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-edit textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-btn:not(.mg-btn-primary):not(.mg-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .mg-icon-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-btn:not(.bk-btn-primary):not(.bk-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .bk-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .bk-field textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-file-field > span,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-btn:not(.mu-btn-primary):not(.mu-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .mu-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .mu-file-field > span,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-btn:not(.fl-btn-primary):not(.fl-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .fl-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .fl-field select,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-btn:not(.rec-btn-primary):not(.rec-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .rec-action:not(.primary):not(.danger),
+html[data-theme="dark"] body.has-ds-atmosphere .rec-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .rec-field select,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-field textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-cover-field,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-bookmark-field,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-pick-tabs button:not(.active),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-search input,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-header-btn:not(.pin-header-btn-primary),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-secondary-btn:not(.pin-primary-btn):not(.pin-danger-btn),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-icon-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-mobile-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-view-toggle button:not(.active),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-sort-bar button:not(.active),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-list-actions button:not(.pin-danger-btn),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-modal-body input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .pin-modal-body select,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-modal-body textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-cleanup-row button,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-btn:not(.fin-btn-primary):not(.fin-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .fin-status-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-check-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-cancel-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-row-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-icon-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .fin-inline-amount,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-inline-amount input,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-inline-note input,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-split-trigger,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-section input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-section select,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-section textarea,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-idle-actions button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-idle-limits button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-diagnostics-actions button:not(:first-child),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-memory-item button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-member-actions button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-timeline-actions button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-rule-actions button:not(.is-primary):not([type="submit"]),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-library-form button:not(.agent-inline-primary):not([type="submit"]),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-category-bar > button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-category-form button:not([type="submit"]),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-candidate-actions button:not(.is-primary),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-pack-tools button,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-pack-tools label {
   background: rgba(255, 255, 255, 0.055);
   border-color: hsla(0, 0%, 100%, 0.11);
-  border-radius: 8px;
 }
 
 html[data-theme="dark"] body.has-ds-atmosphere #app .btn:not(.btn-primary):not(.btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .modal .btn:not(.btn-primary):not(.btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .drawer .btn:not(.btn-primary):not(.btn-danger):hover,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-btn:not(.wb-btn-primary):not(.wb-btn-danger):hover,
 html[data-theme="dark"] body.has-ds-atmosphere .wb-icon-btn:hover,
-html[data-theme="dark"] body.has-ds-atmosphere .ea-module-switch > summary:hover {
-  background: rgba(255, 255, 255, 0.10);
+html[data-theme="dark"] body.has-ds-atmosphere .ea-module-switch > summary:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-btn:not(.mo-btn-primary):not(.mo-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-icon-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-btn:not(.mg-btn-primary):not(.mg-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-icon-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-btn:not(.bk-btn-primary):not(.bk-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-btn:not(.mu-btn-primary):not(.mu-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-btn:not(.fl-btn-primary):not(.fl-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-btn:not(.rec-btn-primary):not(.rec-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-action:not(.primary):not(.danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-header-btn:not(.pin-header-btn-primary):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-secondary-btn:not(.pin-primary-btn):not(.pin-danger-btn):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-icon-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-mobile-menu:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-view-toggle button:not(.active):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-sort-bar button:not(.active):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-list-actions button:not(.pin-danger-btn):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-btn:not(.fin-btn-primary):not(.fin-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-status-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-check-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-cancel-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-row-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-icon-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-idle-actions button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-idle-limits button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-diagnostics-actions button:not(:first-child):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-memory-item button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-member-actions button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-timeline-actions button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-category-bar > button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-candidate-actions button:not(.is-primary):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-pack-tools button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-pack-tools label:hover {
+  background: rgba(255, 255, 255, 0.11);
   border-color: hsla(0, 0%, 100%, 0.18);
 }
 
 html[data-theme="dark"] body.has-ds-atmosphere #app .manage-tabs,
 html[data-theme="dark"] body.has-ds-atmosphere #app .dropzone,
 html[data-theme="dark"] body.has-ds-atmosphere #app .bom-result .stat,
-html[data-theme="dark"] body.has-ds-atmosphere .wb-file-field {
-  background: rgba(255, 255, 255, 0.04);
+html[data-theme="dark"] body.has-ds-atmosphere #app .badge:not(.badge-ok):not(.badge-warn):not(.badge-danger),
+html[data-theme="dark"] body.has-ds-atmosphere #app .part-thumb,
+html[data-theme="dark"] body.has-ds-atmosphere #app .part-cell-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .ea-brand-avatar,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-file-field,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-word,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-role-perm,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-role-fixed,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-msg-limit,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-report-snapshot,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-review-thumb,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-badge:not(.status-open):not(.status-completed):not(.status-error),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-chip:not(.wb-chip-pending):not(.wb-chip-approved):not(.wb-chip-rejected):not(.wb-chip-disabled),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-log-tag,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-recent-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-prompt,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-preview-body,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-pin-badge,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-category,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-preview-category,
+html[data-theme="dark"] body.has-ds-atmosphere .share-modes,
+html[data-theme="dark"] body.has-ds-atmosphere .share-result,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-presence:not(.is-online):not(.is-invisible),
+html[data-theme="dark"] body.has-ds-atmosphere .sb-cover-wrap,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-cover__fallback,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-log__icon,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-link-card,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-link-media,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-link-site-icon.is-fallback,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-share,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-share-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-share-cover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-pending li,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-gallery-cell,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-pin-badge,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-hidden-badge--muted,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-file,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-file-view-tag,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-pending,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-gallery-cell,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-row-cover,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-brand-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-card-cover,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-web-thumb,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-meta span,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-cover-preview,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-pick-item,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-bookmark-option,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-bookmark-option em,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-brand-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-folder-count,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-grid-section-count,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-sort-bar .pin-broken-filter span,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-favicon,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-favicon-fallback,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-note-chip,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-list-note,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-empty-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-receipt-card,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-receipt-placeholder,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-status-badge:not(.is-settled),
+html[data-theme="dark"] body.has-ds-atmosphere .fin-event-flag:not(.is-settled),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-section-icon,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-section-filter,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-switch > span,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-idle-group,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-idle-preview,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-memory-item,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-diagnostics-cards > div,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-diagnostics-grid > div,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-diagnostics-entry,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-timeline-form,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-timeline-item,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-reflection-item,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-important-date-grid > div,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-search,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-library-enabled,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-auto-collect,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-rules,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-rule-libraries label,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-candidate-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-candidate,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-candidate img,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-category,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-category-form,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-upload,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-bulk,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-sticker-item {
+  background: rgba(255, 255, 255, 0.045);
   border-color: hsla(0, 0%, 100%, 0.10);
-  border-radius: 10px;
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .pr-prompt.is-collapsed::after {
+  background: linear-gradient(to bottom, transparent, rgba(24, 28, 38, 0.90));
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .repo-thumb {
+  background: rgba(22, 28, 40, 0.72);
+  border-color: hsla(0, 0%, 100%, 0.22);
 }
 
 html[data-theme="dark"] body.has-ds-atmosphere #app .manage-tab.active,
-html[data-theme="dark"] body.has-ds-atmosphere .wb-tabs button.active {
+html[data-theme="dark"] body.has-ds-atmosphere .wb-tabs button.active,
+html[data-theme="dark"] body.has-ds-atmosphere .share-mode.active,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-view-toggle button.active,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-sort-bar button.active,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-pick-tabs button.active,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-icon-btn.is-on {
   background: rgba(42, 54, 74, 0.86);
   border-color: hsla(0, 0%, 100%, 0.20);
   color: #ffffff;
 }
 
-/* 浮层菜单（模块切换 / 筛选下拉）：高不透明度磨砂，保证叠层下文字零串扰 */
-body.has-ds-atmosphere .ea-module-menu,
-body.has-ds-atmosphere .mo-filter-menu,
-body.has-ds-atmosphere .mg-filter-menu {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(15, 23, 42, 0.10);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  backdrop-filter: blur(16px) saturate(1.3);
+/* 卡片内部列表行 / 菜单项悬停与选中态（深色半透明） */
+html[data-theme="dark"] body.has-ds-atmosphere .ea-module-menu a:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-presence-menu__item:hover,
+html[data-theme="dark"] body.has-ds-atmosphere a.sb-log:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-log--locked:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .auth-menu button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .auth-close:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-more-item:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-option:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-compose-icon:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-link-card:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-share:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-more-item:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-option:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-compose-icon:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-file:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-action:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-icon-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-more-item:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-bookmark-option:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-context-menu button:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-folder-row:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-bookmark-card:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-list-row:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-event-item:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-role-perm:hover,
+html[data-theme="dark"] body.has-ds-atmosphere #app .app-sidebar .nav-link:hover,
+html[data-theme="dark"] body.has-ds-atmosphere #app .tree-item:hover,
+html[data-theme="dark"] body.has-ds-atmosphere #app tbody tr:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
+html[data-theme="dark"] body.has-ds-atmosphere .ea-module-menu a.active,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-presence-menu__item.is-current,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-option.is-active,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-compose-icon[aria-pressed="true"],
+html[data-theme="dark"] body.has-ds-atmosphere .mo-compose-icon[aria-expanded="true"],
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-option.is-active,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-compose-icon[aria-pressed="true"],
+html[data-theme="dark"] body.has-ds-atmosphere .rec-bookmark-option.is-selected,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-folder-row.active,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-list-row.selected,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-event-item.is-active,
+html[data-theme="dark"] body.has-ds-atmosphere #app .app-sidebar .nav-link.active,
+html[data-theme="dark"] body.has-ds-atmosphere #app .bottom-link.active,
+html[data-theme="dark"] body.has-ds-atmosphere #app .location-all.active,
+html[data-theme="dark"] body.has-ds-atmosphere #app .category-all.active,
+html[data-theme="dark"] body.has-ds-atmosphere #app .tree-node.active {
+  background: rgba(88, 166, 255, 0.16);
+}
+
+/* 弹窗遮罩层统一柔和背景模糊 */
+body.has-ds-atmosphere .auth-modal,
+body.has-ds-atmosphere .modal-overlay,
+body.has-ds-atmosphere .drawer-backdrop,
+body.has-ds-atmosphere .wb-modal-overlay,
+body.has-ds-atmosphere .pin-modal-overlay,
+body.has-ds-atmosphere .fl-modal,
+body.has-ds-atmosphere .pr-modal,
+body.has-ds-atmosphere .bk-modal,
+body.has-ds-atmosphere .mu-modal,
+body.has-ds-atmosphere .rec-modal,
+body.has-ds-atmosphere .fin-modal,
+body.has-ds-atmosphere .mg-viewer-modal {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* 弹窗 / 抽屉 / 浮层菜单 / Tooltip / Toast：高可读性磨砂（浅色 92% / 深色 90% + blur(18px)） */
+body.has-ds-atmosphere .auth-dialog,
+body.has-ds-atmosphere .auth-menu,
+body.has-ds-atmosphere .site-dialog,
+body.has-ds-atmosphere .er-report-dialog,
+body.has-ds-atmosphere .share-dialog,
+body.has-ds-atmosphere .ea-module-menu,
+body.has-ds-atmosphere .sb-presence-menu,
+body.has-ds-atmosphere .mo-filter-menu,
+body.has-ds-atmosphere .mo-more-menu,
+body.has-ds-atmosphere .mo-tip::after,
+body.has-ds-atmosphere .mg-filter-menu,
+body.has-ds-atmosphere .mg-more-menu,
+body.has-ds-atmosphere .mg-viewer-dialog,
+body.has-ds-atmosphere .dl-tip::after,
+body.has-ds-atmosphere .bk-dialog,
+body.has-ds-atmosphere .mu-dialog,
+body.has-ds-atmosphere .fl-dialog,
+body.has-ds-atmosphere .rec-dialog,
+body.has-ds-atmosphere .rec-picker-dialog,
+body.has-ds-atmosphere .rec-more-menu,
+body.has-ds-atmosphere .pin-modal,
+body.has-ds-atmosphere .pin-context-menu,
+body.has-ds-atmosphere .modal,
+body.has-ds-atmosphere .drawer,
+body.has-ds-atmosphere .image-zoom,
+body.has-ds-atmosphere .wb-modal,
+body.has-ds-atmosphere .pr-dialog,
+body.has-ds-atmosphere .pr-preview-dialog,
+body.has-ds-atmosphere .fin-dialog,
+body.has-ds-atmosphere .fin-split-picker-panel,
+body.has-ds-atmosphere .home-report-tip,
+body.has-ds-atmosphere .landing-toast,
+body.has-ds-atmosphere .dock-map-toast,
+body.has-ds-atmosphere .mo-toast,
+body.has-ds-atmosphere .mg-toast,
+body.has-ds-atmosphere .dl-toast,
+body.has-ds-atmosphere .bk-toast,
+body.has-ds-atmosphere .mu-toast,
+body.has-ds-atmosphere .fl-toast,
+body.has-ds-atmosphere .rec-toast,
+body.has-ds-atmosphere .pin-toast:not(.error),
+body.has-ds-atmosphere .toast:not(.error),
+body.has-ds-atmosphere .wb-toast,
+body.has-ds-atmosphere .pr-toast,
+body.has-ds-atmosphere .fin-toast {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.11);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* 弹窗内部吸顶标题与吸底操作栏：与磨砂弹窗本体自然融为一体 */
+body.has-ds-atmosphere .modal-head,
+body.has-ds-atmosphere .modal-actions,
+body.has-ds-atmosphere .wb-modal-head,
+body.has-ds-atmosphere .wb-modal-actions,
+body.has-ds-atmosphere .pr-dialog-head,
+body.has-ds-atmosphere .pr-dialog-actions,
+body.has-ds-atmosphere .bk-dialog-head,
+body.has-ds-atmosphere .bk-dialog-actions,
+body.has-ds-atmosphere .mu-dialog-head,
+body.has-ds-atmosphere .mu-dialog-actions,
+body.has-ds-atmosphere .rec-dialog-actions {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .auth-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .auth-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .site-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .er-report-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .share-dialog,
 html[data-theme="dark"] body.has-ds-atmosphere .ea-module-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .sb-presence-menu,
 html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-menu,
-html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-menu {
-  background: rgba(20, 24, 32, 0.92);
-  border-color: hsla(0, 0%, 100%, 0.11);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  backdrop-filter: blur(16px) saturate(1.3);
+html[data-theme="dark"] body.has-ds-atmosphere .mo-more-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-tip::after,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-more-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-viewer-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .dl-tip::after,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-picker-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-more-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-modal,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-context-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .modal,
+html[data-theme="dark"] body.has-ds-atmosphere .drawer,
+html[data-theme="dark"] body.has-ds-atmosphere .image-zoom,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-modal,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-preview-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-dialog,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-split-picker-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .home-report-tip,
+html[data-theme="dark"] body.has-ds-atmosphere .landing-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .dock-map-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .dl-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-toast:not(.error),
+html[data-theme="dark"] body.has-ds-atmosphere .toast:not(.error),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-toast,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-toast {
+  background: rgba(20, 24, 32, 0.90);
+  border-color: hsla(0, 0%, 100%, 0.12);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .modal-head,
+html[data-theme="dark"] body.has-ds-atmosphere .modal-actions,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-modal-head,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-modal-actions,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-dialog-head,
+html[data-theme="dark"] body.has-ds-atmosphere .pr-dialog-actions,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-dialog-head,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-dialog-actions,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-dialog-head,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-dialog-actions,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-dialog-actions {
+  background: rgba(20, 24, 32, 0.86);
+  border-color: hsla(0, 0%, 100%, 0.10);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
 }

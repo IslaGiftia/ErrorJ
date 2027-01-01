@@ -1296,13 +1296,13 @@ body {
 }
 
 .mp-status.is-wish {
-  background: #fdf0d5;
-  color: #9a6400;
+  background: var(--flat-warning-soft, #fdf0d5);
+  color: var(--flat-warning, #9a6400);
 }
 
 .mp-status.is-visited {
-  background: #e3f5e8;
-  color: #1d7a3c;
+  background: var(--flat-success-soft, #e3f5e8);
+  color: var(--flat-success, #1d7a3c);
 }
 
 .mp-popup-stars {
@@ -2632,5 +2632,1151 @@ body {
   .mp-catpick-head {
     cursor: default;
     touch-action: auto;
+  }
+}
+
+/* ---------- 足迹地图统一磨砂玻璃语言（日/夜同构，与全站 atmosphere.css 对齐） ---------- */
+.mp-sidebar,
+.mp-actions,
+.mp-tools > button,
+.mp-base-panel,
+.mp-search-flyout {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.10);
+  -webkit-backdrop-filter: blur(14px) saturate(1.28);
+  backdrop-filter: blur(14px) saturate(1.28);
+}
+
+.mp-btn:not(.mp-btn-primary):not(.mp-btn-danger),
+.mp-link-btn,
+.mp-pin-btn:not(.mp-pin-ok),
+.mp-cat-trigger {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.11);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+.mp-btn:not(.mp-btn-primary):not(.mp-btn-danger):hover,
+.mp-link-btn:hover,
+.mp-pin-cancel:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+.mp-actions .mp-btn.is-active {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+.mp-owner-pop,
+.mp-tip::after,
+.mp-toast,
+.leaflet-popup-content-wrapper,
+.mp-dialog,
+.mp-catpick-sheet {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.11);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.leaflet-popup-tip {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.leaflet-bar a,
+.leaflet-control-layers {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  backdrop-filter: blur(12px) saturate(1.25);
+}
+
+.leaflet-bar a:hover {
+  background: rgba(255, 255, 255, 0.96) !important;
+}
+
+.mp-modal {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.mp-dialog-head,
+.mp-dialog-actions {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+}
+
+.mp-cat-row,
+.mp-popup-tags span,
+.mp-popup-photos .mp-photo-more,
+.mp-owner-option,
+.mp-base-tag,
+.mp-poi-list,
+.mp-seg,
+.mp-photo-item {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+.mp-seg button.is-on,
+.mp-base-item.is-on .mp-base-tag {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+.mp-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.mp-dialog select,
+.mp-dialog textarea,
+.mp-sidebar input:not([type="checkbox"]):not([type="radio"]),
+.mp-search-bar,
+.mp-search-flyout input,
+.mp-cat-row input:not([type="color"]) {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.11);
+}
+
+.mp-search input:focus,
+.mp-search-bar:focus-within,
+.mp-field input:focus,
+.mp-field select:focus,
+.mp-field textarea:focus {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-theme="dark"] .mp-sidebar,
+:root[data-theme="dark"] .mp-actions,
+:root[data-theme="dark"] .mp-tools > button,
+:root[data-theme="dark"] .mp-base-panel,
+:root[data-theme="dark"] .mp-search-flyout {
+  background: rgba(18, 22, 30, 0.82);
+  border-color: hsla(0, 0%, 100%, 0.10);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+:root[data-theme="dark"] .mp-btn:not(.mp-btn-primary):not(.mp-btn-danger),
+:root[data-theme="dark"] .mp-link-btn,
+:root[data-theme="dark"] .mp-pin-btn:not(.mp-pin-ok),
+:root[data-theme="dark"] .mp-cat-trigger {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: hsla(0, 0%, 100%, 0.12);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+:root[data-theme="dark"] .mp-btn:not(.mp-btn-primary):not(.mp-btn-danger):hover,
+:root[data-theme="dark"] .mp-link-btn:hover,
+:root[data-theme="dark"] .mp-pin-cancel:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: hsla(0, 0%, 100%, 0.20);
+}
+
+:root[data-theme="dark"] .mp-actions .mp-btn.is-active,
+:root[data-theme="dark"] .mp-seg button.is-on,
+:root[data-theme="dark"] .mp-base-item.is-on .mp-base-tag {
+  background: rgba(42, 54, 74, 0.88);
+  border-color: hsla(0, 0%, 100%, 0.24);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .mp-owner-pop,
+:root[data-theme="dark"] .mp-tip::after,
+:root[data-theme="dark"] .mp-toast,
+:root[data-theme="dark"] .leaflet-popup-content-wrapper,
+:root[data-theme="dark"] .mp-dialog,
+:root[data-theme="dark"] .mp-catpick-sheet {
+  background: rgba(20, 24, 32, 0.90);
+  border-color: hsla(0, 0%, 100%, 0.12);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+:root[data-theme="dark"] .leaflet-popup-tip {
+  background: rgba(20, 24, 32, 0.90);
+}
+
+:root[data-theme="dark"] .leaflet-bar a,
+:root[data-theme="dark"] .leaflet-control-layers {
+  background: rgba(18, 22, 30, 0.82) !important;
+  border-color: hsla(0, 0%, 100%, 0.10) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+
+:root[data-theme="dark"] .leaflet-bar a:hover {
+  background: rgba(34, 42, 56, 0.90) !important;
+}
+
+:root[data-theme="dark"] .mp-dialog-head,
+:root[data-theme="dark"] .mp-dialog-actions {
+  background: rgba(20, 24, 32, 0.86);
+  border-color: hsla(0, 0%, 100%, 0.10);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+}
+
+:root[data-theme="dark"] .mp-cat-row,
+:root[data-theme="dark"] .mp-popup-tags span,
+:root[data-theme="dark"] .mp-popup-photos .mp-photo-more,
+:root[data-theme="dark"] .mp-owner-option,
+:root[data-theme="dark"] .mp-base-tag,
+:root[data-theme="dark"] .mp-poi-list,
+:root[data-theme="dark"] .mp-seg,
+:root[data-theme="dark"] .mp-photo-item,
+:root[data-theme="dark"] .mp-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+:root[data-theme="dark"] .mp-dialog select,
+:root[data-theme="dark"] .mp-dialog textarea,
+:root[data-theme="dark"] .mp-sidebar input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] .mp-search-bar,
+:root[data-theme="dark"] .mp-search-flyout input,
+:root[data-theme="dark"] .mp-cat-row input:not([type="color"]) {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: hsla(0, 0%, 100%, 0.11);
+}
+
+:root[data-theme="dark"] .mp-search input:focus,
+:root[data-theme="dark"] .mp-search-bar:focus-within,
+:root[data-theme="dark"] .mp-field input:focus,
+:root[data-theme="dark"] .mp-field select:focus,
+:root[data-theme="dark"] .mp-field textarea:focus {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+:root[data-theme="dark"] .mp-owner-option:hover,
+:root[data-theme="dark"] .mp-owner-option.is-active {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+/* ============================================================
+ * 足迹页统一交互重构：
+ * 1) 底部 21st.dev 风格磨砂弹簧展开胶囊导航（#mapActions）
+ * 2) 五大功能区统一左下角锚定面板栈（.mp-dock-panel）与同源动效
+ * 3) 分类管理「树形列表 ↔ 聚焦编辑子页」精简体验
+ * 4) 居中弹窗（添加/编辑标记、删除确认）统一出入场动效
+ * ============================================================ */
+
+/* ---------- 1. 底部 21st.dev 风格磨砂弹簧展开胶囊 ---------- */
+.mp-actions {
+  position: absolute;
+  z-index: 30;
+  left: 16px;
+  right: auto;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  max-width: calc(100vw - 32px);
+  height: 52px;
+  padding: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  grid-template-columns: none;
+}
+
+.mp-app:not(.is-sidebar-collapsed) .mp-actions {
+  border-radius: 9999px;
+}
+
+:root[data-theme="dark"] .mp-actions {
+  border-color: hsla(0, 0%, 100%, 0.12);
+  background: rgba(18, 22, 30, 0.84);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 hsla(0, 0%, 100%, 0.08);
+}
+
+.mp-nav-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--mp-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition:
+    background-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    padding 280ms cubic-bezier(0.34, 1.35, 0.64, 1),
+    box-shadow 200ms ease;
+}
+
+.mp-nav-btn svg {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+  transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms ease;
+}
+
+.mp-nav-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--mp-text);
+}
+
+.mp-nav-btn:focus-visible {
+  outline: 2px solid var(--mp-accent);
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .mp-nav-btn {
+  color: rgba(212, 220, 232, 0.72);
+}
+
+:root[data-theme="dark"] .mp-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f4f7fb;
+}
+
+/* 文字标签容器：21st.dev 同款弹簧水平展开 + 渐显 */
+.mp-nav-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  transition:
+    max-width 320ms cubic-bezier(0.34, 1.35, 0.64, 1),
+    margin-left 280ms cubic-bezier(0.34, 1.35, 0.64, 1),
+    opacity 160ms ease;
+}
+
+.mp-nav-label {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.mp-nav-btn.is-expanded {
+  padding: 0 13px 0 11px;
+  background: rgba(9, 105, 218, 0.12);
+  border-color: rgba(9, 105, 218, 0.20);
+  color: var(--mp-accent);
+}
+
+.mp-nav-btn.is-expanded:hover {
+  background: rgba(9, 105, 218, 0.16);
+  color: var(--mp-accent);
+}
+
+:root[data-theme="dark"] .mp-nav-btn.is-expanded {
+  background: rgba(88, 166, 255, 0.18);
+  border-color: rgba(88, 166, 255, 0.28);
+  color: #eaf3ff;
+}
+
+:root[data-theme="dark"] .mp-nav-btn.is-expanded:hover {
+  background: rgba(88, 166, 255, 0.24);
+  color: #ffffff;
+}
+
+.mp-nav-btn.is-expanded .mp-nav-label-wrap {
+  max-width: 72px;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+/* 展开后本身已展示文字，隐藏重复的悬浮气泡 */
+.mp-nav-btn.is-expanded::after {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* 已生效筛选（分类 / 添加者）在收起态显示轻巧主题蓝指示点 */
+.mp-nav-btn.has-filter:not(.is-expanded)::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mp-accent);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.88);
+}
+
+:root[data-theme="dark"] .mp-nav-btn.has-filter:not(.is-expanded)::before {
+  background: #58a6ff;
+  box-shadow: 0 0 0 2px rgba(18, 22, 30, 0.92);
+}
+
+/* 第 6 颗「添加标记」：轻主题蓝强调，进入选点态时切换为实心蓝展开胶囊 */
+.mp-nav-btn--primary {
+  background: rgba(9, 105, 218, 0.10);
+  color: var(--mp-accent);
+}
+
+.mp-nav-btn--primary:hover {
+  background: rgba(9, 105, 218, 0.18);
+  color: var(--mp-accent-hover);
+}
+
+:root[data-theme="dark"] .mp-nav-btn--primary {
+  background: rgba(88, 166, 255, 0.15);
+  color: #79c0ff;
+}
+
+:root[data-theme="dark"] .mp-nav-btn--primary:hover {
+  background: rgba(88, 166, 255, 0.24);
+  color: #d2e8ff;
+}
+
+.mp-nav-btn--primary.is-expanded,
+:root[data-theme="dark"] .mp-nav-btn--primary.is-expanded {
+  background: var(--mp-accent);
+  border-color: var(--mp-accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--mp-accent) 38%, transparent);
+}
+
+.mp-nav-btn--primary.is-expanded:hover,
+:root[data-theme="dark"] .mp-nav-btn--primary.is-expanded:hover {
+  background: var(--mp-accent-hover);
+  border-color: var(--mp-accent-hover);
+  color: var(--on-accent);
+}
+
+/* ---------- 2. 统一左下角锚定功能面板栈（5 个功能区完全同源同宽同动效） ---------- */
+.mp-dock-panel {
+  position: absolute;
+  z-index: 25;
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: calc(16px + 52px + 10px);
+  display: flex;
+  flex-direction: column;
+  width: min(368px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.90);
+  color: var(--mp-text);
+  box-shadow:
+    0 18px 44px rgba(15, 23, 42, 0.16),
+    0 2px 8px rgba(15, 23, 42, 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  overflow: hidden;
+  transform-origin: bottom left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(12px) scale(0.985);
+  transition:
+    opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+    transform 160ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s linear 160ms;
+}
+
+.mp-dock-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+:root[data-theme="dark"] .mp-dock-panel {
+  border-color: hsla(0, 0%, 100%, 0.12);
+  background: rgba(18, 22, 30, 0.88);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 hsla(0, 0%, 100%, 0.07);
+}
+
+/* 检索区纳入统一面板栈，取消旧版桌面端单独的 translateY(100%+) 位移逻辑 */
+.mp-sidebar.mp-dock-panel {
+  top: 16px;
+  bottom: calc(16px + 52px + 10px);
+  max-height: none;
+  border-radius: 16px;
+}
+
+@media (min-width: 861px) {
+  .mp-app.is-sidebar-collapsed .mp-sidebar.mp-dock-panel {
+    transform: translateY(12px) scale(0.985);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .mp-app:not(.is-sidebar-collapsed) .mp-sidebar.mp-dock-panel {
+    border-bottom-width: 1px;
+    border-radius: 16px;
+    transform: translateY(0) scale(1);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+
+.mp-sidebar-head .mp-dock-close {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+}
+
+.mp-sidebar-head .mp-count {
+  margin-left: 0;
+}
+
+.mp-dock-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--mp-border);
+}
+
+.mp-dock-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mp-dock-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.mp-dock-close {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+}
+
+.mp-dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+
+.mp-pop-panel .mp-dock-body {
+  padding: 8px;
+}
+
+.mp-dock-body .mp-dialog-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.mp-dock-body .mp-owner-options {
+  max-height: none;
+  overflow: visible;
+}
+
+.mp-dock-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--mp-border);
+}
+
+.mp-btn-block {
+  width: 100%;
+}
+
+.mp-dock-panel input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.mp-dock-panel select,
+.mp-dock-panel textarea {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="dark"] .mp-dock-panel input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+:root[data-theme="dark"] .mp-dock-panel select,
+:root[data-theme="dark"] .mp-dock-panel textarea {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: hsla(0, 0%, 100%, 0.12);
+}
+
+:root[data-theme="dark"] .mp-dock-panel input:focus,
+:root[data-theme="dark"] .mp-dock-panel select:focus,
+:root[data-theme="dark"] .mp-dock-panel textarea:focus {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* ---------- 3. 分类管理重构（树形预览列表 ↔ 聚焦单条编辑子页） ---------- */
+.mp-cats-panel {
+  max-height: min(620px, calc(100vh - 96px));
+}
+
+.mp-cats-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+}
+
+.mp-cats-panel[data-view="list"] .mp-cats-view--edit,
+.mp-cats-panel[data-view="edit"] .mp-cats-view--list {
+  display: none;
+}
+
+.mp-cats-panel[data-view="edit"] .mp-cats-view--edit {
+  animation: mp-subview-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mp-cats-panel[data-view="list"] .mp-cats-view--list {
+  animation: mp-subview-back 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mp-subview-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mp-subview-back {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.mp-cats-edit-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.mp-cats-back {
+  width: 30px;
+  height: 30px;
+  margin-left: -4px;
+}
+
+.mp-cat-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mp-cat-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mp-cat-branch.is-collapsed .mp-cat-branch-kids {
+  display: none;
+}
+
+.mp-cat-branch.is-collapsed .mp-cat-chevron svg {
+  transform: rotate(-90deg);
+}
+
+.mp-cat-branch-kids {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 18px;
+  padding-left: 10px;
+  border-left: 1.5px solid color-mix(in srgb, var(--mp-border) 85%, transparent);
+}
+
+.mp-cat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 6px 5px 8px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.03);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.mp-cat-item:hover {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="dark"] .mp-cat-item {
+  border-color: hsla(0, 0%, 100%, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme="dark"] .mp-cat-item:hover {
+  border-color: hsla(0, 0%, 100%, 0.15);
+  background: rgba(255, 255, 255, 0.085);
+}
+
+.mp-cat-chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mp-muted);
+  cursor: pointer;
+}
+
+.mp-cat-chevron:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--mp-text);
+}
+
+:root[data-theme="dark"] .mp-cat-chevron:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.mp-cat-chevron.is-empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mp-cat-chevron svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 180ms ease;
+}
+
+.mp-cat-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--mp-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mp-cat-item-main:focus-visible {
+  outline: 2px solid var(--mp-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.mp-cat-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cat-color, var(--mp-accent));
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--cat-color, var(--mp-accent)) 36%, transparent);
+}
+
+.mp-cat-item.is-child .mp-cat-badge {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+.mp-cat-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mp-cat-item-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp-cat-item-note {
+  font-size: 11.5px;
+  color: var(--mp-muted);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp-cat-item-count {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--mp-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="dark"] .mp-cat-item-count {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.mp-cat-item-ops {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mp-cat-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mp-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.mp-cat-mini-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--mp-text);
+}
+
+:root[data-theme="dark"] .mp-cat-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.mp-cat-mini-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 聚焦编辑子页：实时标记预览卡 + 色板 */
+.mp-cat-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.035);
+}
+
+:root[data-theme="dark"] .mp-cat-preview-card {
+  border-color: hsla(0, 0%, 100%, 0.09);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.mp-cat-preview-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 50%;
+  background: var(--cat-color, var(--mp-accent));
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--cat-color, var(--mp-accent)) 44%, transparent);
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.mp-cat-preview-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mp-cat-preview-meta strong {
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp-cat-preview-meta span {
+  font-size: 12px;
+  color: var(--mp-muted);
+}
+
+.mp-cat-name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  gap: 10px;
+}
+
+.mp-cat-glyph-field input {
+  text-align: center;
+  font-weight: 600;
+}
+
+.mp-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+
+.mp-color-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 160ms ease;
+}
+
+.mp-color-swatch:hover {
+  transform: scale(1.12);
+}
+
+.mp-color-swatch.is-selected {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--mp-surface), 0 0 0 4px var(--swatch);
+}
+
+:root[data-theme="dark"] .mp-color-swatch.is-selected {
+  box-shadow: 0 0 0 2px rgba(18, 22, 30, 0.96), 0 0 0 4px var(--swatch);
+}
+
+.mp-color-custom {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.mp-color-custom:hover {
+  transform: scale(1.12);
+}
+
+.mp-color-custom.is-selected {
+  box-shadow: 0 0 0 2px var(--mp-surface), 0 0 0 4px var(--mp-accent);
+}
+
+:root[data-theme="dark"] .mp-color-custom.is-selected {
+  box-shadow: 0 0 0 2px rgba(18, 22, 30, 0.96), 0 0 0 4px #58a6ff;
+}
+
+.mp-color-custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mp-color-custom-ring {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mp-surface);
+  pointer-events: none;
+}
+
+/* ---------- 4. 居中弹窗（标记表单 / 删除确认）统一入场与更快退场动效 ---------- */
+.mp-modal:not([hidden]) {
+  animation: mp-modal-fade-in 180ms ease-out both;
+}
+
+.mp-modal:not([hidden]) .mp-dialog {
+  animation: mp-modal-scale-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mp-modal.is-closing {
+  pointer-events: none;
+  animation: mp-modal-fade-out 140ms ease-in forwards;
+}
+
+.mp-modal.is-closing .mp-dialog {
+  animation: mp-modal-scale-out 140ms ease-in forwards;
+}
+
+@keyframes mp-modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mp-modal-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes mp-modal-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mp-modal-scale-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+/* ---------- 响应式适配（移动端底部居中胶囊 + 全宽统一面板） ---------- */
+@media (max-width: 860px) {
+  .mp-actions {
+    left: 50%;
+    right: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    height: 52px;
+    padding: 5px;
+    gap: 3px;
+  }
+
+  .mp-dock-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px) + 52px + 10px);
+    max-height: calc(100dvh - 12px - env(safe-area-inset-bottom, 0px) - 52px - 26px);
+    transform-origin: bottom center;
+  }
+
+  .mp-sidebar.mp-dock-panel {
+    top: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px) + 52px + 10px);
+    max-height: none;
+    transform: translateY(12px) scale(0.985);
+  }
+
+  .mp-sidebar.mp-dock-panel.is-open {
+    transform: translateY(0) scale(1);
+  }
+
+  .mp-cats-panel {
+    max-height: calc(100dvh - 12px - env(safe-area-inset-bottom, 0px) - 52px - 26px);
+  }
+
+  .mp-cat-item {
+    min-height: 48px;
+  }
+
+  .mp-cat-mini-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 400px) {
+  .mp-nav-btn {
+    min-width: 38px;
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+
+  .mp-nav-btn.is-expanded {
+    padding: 0 11px 0 10px;
+  }
+
+  .mp-nav-btn.is-expanded .mp-nav-label-wrap {
+    max-width: 58px;
+    margin-left: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-nav-btn,
+  .mp-nav-label-wrap,
+  .mp-dock-panel,
+  .mp-dock-panel.is-open,
+  .mp-cat-chevron svg,
+  .mp-color-swatch {
+    transition-duration: 0.01ms !important;
+  }
+
+  .mp-cats-panel[data-view="edit"] .mp-cats-view--edit,
+  .mp-cats-panel[data-view="list"] .mp-cats-view--list,
+  .mp-modal:not([hidden]),
+  .mp-modal:not([hidden]) .mp-dialog,
+  .mp-modal.is-closing,
+  .mp-modal.is-closing .mp-dialog {
+    animation: none !important;
   }
 }

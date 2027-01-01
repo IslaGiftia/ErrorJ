@@ -305,6 +305,12 @@ class CloudMusicPlayerSecurityAndHomepageTests(unittest.TestCase):
         self.assertIn('data-live-stage="player"', html)
         self.assertIn('data-frame-src="/player/?embed=1"', html)
         self.assertIn('href="#showcase-player"', html)
+        player_anchor_start = html.index('id="playerEntry"')
+        player_anchor_end = html.index(">", player_anchor_start)
+        player_anchor = html[player_anchor_start:player_anchor_end]
+        self.assertIn('href="/player/"', player_anchor)
+        self.assertIn('target="_blank"', player_anchor)
+        self.assertIn('rel="noopener noreferrer"', player_anchor)
         self.assertTrue(
             (app.STATIC_DIR / "site" / "showcase" / "player-preview.webp").is_file()
         )

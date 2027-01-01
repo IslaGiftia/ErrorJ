@@ -32,13 +32,16 @@
   <div class="mp-app is-sidebar-collapsed" id="mapApp">
     <div class="mp-map" id="map"></div>
 
-    <aside class="mp-sidebar" id="mapSidebar">
+    <aside class="mp-sidebar mp-dock-panel" id="mapSidebar" aria-label="足迹检索" aria-hidden="true">
       <header class="mp-sidebar-head">
         <a class="mp-brand" href="/">
           <i data-lucide="arrow-left"></i>
           <strong>Error酱足迹</strong>
         </a>
         <span class="mp-count" id="mapCount"></span>
+        <button class="mp-icon-btn mp-dock-close" type="button" data-dock-close aria-label="关闭检索区">
+          <i data-lucide="x"></i>
+        </button>
       </header>
 
       <div class="mp-search">
@@ -49,43 +52,201 @@
       <div class="mp-list" id="mapList"></div>
     </aside>
 
-    <div class="mp-actions" id="mapActions">
-      <!--
-        底部操作卡片：六枚等宽图标按钮，从左到右
-        分类筛选 / 添加者 / 导入标记 / 分类管理 / 开合检索区 / 添加标记。
-        PC 与手机共用同一套顺序、同一套等分宽度。
-      -->
-      <button class="mp-btn mp-tip" id="mapCatBtn" type="button" aria-label="分类筛选：全部分类"
-              data-tip="分类" aria-haspopup="true" aria-controls="mapCatPop" aria-expanded="false">
-        <i data-lucide="folder-tree"></i>
-      </button>
-      <button class="mp-btn mp-tip" id="mapOwnerBtn" type="button" aria-label="添加者筛选：全部添加者"
-              data-tip="全部添加者" aria-haspopup="true" aria-controls="mapOwnerPop" aria-expanded="false">
-        <i data-lucide="users"></i>
-      </button>
-      <button class="mp-btn mp-tip" id="mapImportBtn" type="button" aria-label="导入标记" data-tip="导入标记">
-        <i data-lucide="upload"></i>
-      </button>
-      <button class="mp-btn mp-tip" id="mapCatsBtn" type="button" aria-label="分类管理" data-tip="分类管理">
-        <i data-lucide="tags"></i>
-      </button>
-      <button class="mp-btn mp-actions-toggle mp-tip" id="mapActionsToggle" type="button" aria-label="收起检索区" data-tip="收起检索区">
-        <i data-lucide="chevron-down"></i>
-      </button>
-      <button class="mp-btn mp-btn-primary mp-tip" id="mapAddBtn" type="button" aria-label="添加标记" data-tip="添加标记">
-        <i data-lucide="plus"></i>
-      </button>
-      <!--
-        两个浮层都锚在操作卡片正上方，left/right 贴住卡片，
-        所以宽度天然等于操作卡片 = 检索卡片（340px / 手机整行）。
-      -->
-      <div class="mp-owner-pop" id="mapCatPop" hidden>
+    <!-- 统一左下角锚定面板：分类筛选 / 添加者筛选 / 导入标记 / 分类管理（与检索区同宽、同位置、同动效） -->
+    <section class="mp-dock-panel mp-pop-panel" id="mapCatPop" aria-label="分类筛选" aria-hidden="true">
+      <header class="mp-dock-head">
+        <h2>分类筛选</h2>
+        <button class="mp-icon-btn mp-dock-close" type="button" data-dock-close aria-label="关闭分类筛选">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+      <div class="mp-dock-body">
         <div class="mp-owner-options" id="mapCatPopList"></div>
       </div>
-      <div class="mp-owner-pop" id="mapOwnerPop" hidden>
+    </section>
+
+    <section class="mp-dock-panel mp-pop-panel" id="mapOwnerPop" aria-label="添加者筛选" aria-hidden="true">
+      <header class="mp-dock-head">
+        <h2>添加者筛选</h2>
+        <button class="mp-icon-btn mp-dock-close" type="button" data-dock-close aria-label="关闭添加者筛选">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+      <div class="mp-dock-body">
         <div class="mp-owner-options" id="mapOwnerPopList"></div>
       </div>
-    </div>
+    </section>
+
+    <section class="mp-dock-panel mp-import-panel" id="mapImportPanel" aria-label="导入标记" aria-hidden="true">
+      <header class="mp-dock-head">
+        <h2 id="mapImportTitle">导入标记</h2>
+        <button class="mp-icon-btn mp-dock-close" id="mapImportClose" type="button" data-dock-close aria-label="关闭导入标记">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+      <div class="mp-dock-body">
+        <p class="mp-dialog-note">支持 GeoJSON、KML、GPX、CSV（名称,经度,纬度）及 MapBridge 高德导出。高德 / 腾讯选 GCJ-02，百度选 BD-09；留空分类则按文件自动归类，同名同坐标自动跳过。</p>
+        <div class="mp-field-row">
+          <div class="mp-field">
+            <label for="mapImportCoord">坐标来源</label>
+            <select id="mapImportCoord">
+              <option value="wgs84">WGS-84（OSM / Google）</option>
+              <option value="gcj02">GCJ-02（高德 / 腾讯）</option>
+              <option value="bd09">BD-09（百度）</option>
+            </select>
+          </div>
+          <div class="mp-field">
+            <label for="mapImportCategory">导入到分类</label>
+            <select id="mapImportCategory"></select>
+          </div>
+        </div>
+        <div class="mp-field">
+          <label for="mapImportFile">选择文件</label>
+          <input id="mapImportFile" type="file" accept=".geojson,.json,.kml,.gpx,.csv,.tsv,.txt,application/geo+json,application/json">
+        </div>
+        <div class="mp-field">
+          <label for="mapImportText">或粘贴内容</label>
+          <textarea id="mapImportText" rows="5" placeholder="GeoJSON / KML / GPX / CSV（名称,经度,纬度）"></textarea>
+        </div>
+        <p class="mp-form-error" id="mapImportError" hidden></p>
+      </div>
+      <footer class="mp-dock-foot">
+        <span class="mp-spacer"></span>
+        <button class="mp-btn" id="mapImportCancel" type="button" data-dock-close>取消</button>
+        <button class="mp-btn mp-btn-primary" id="mapImportSubmit" type="button">开始导入</button>
+      </footer>
+    </section>
+
+    <section class="mp-dock-panel mp-cats-panel" id="mapCatsPanel" data-view="list" aria-label="分类管理" aria-hidden="true">
+      <div class="mp-cats-view mp-cats-view--list" id="mapCatsListView">
+        <header class="mp-dock-head">
+          <div class="mp-dock-head-title">
+            <h2 id="mapCatsTitle">分类管理</h2>
+            <span class="mp-count" id="mapCatsCount"></span>
+          </div>
+          <button class="mp-icon-btn mp-dock-close" id="mapCatsClose" type="button" data-dock-close aria-label="关闭分类管理">
+            <i data-lucide="x"></i>
+          </button>
+        </header>
+        <div class="mp-dock-body">
+          <p class="mp-dialog-note">点击任意分类即可修改颜色、图标字与备注；删除后原有标记会变为未分类。</p>
+          <div class="mp-cat-tree" id="mapCatRows"></div>
+        </div>
+        <footer class="mp-dock-foot">
+          <button class="mp-btn mp-btn-primary mp-btn-block" id="mapCatAdd" type="button">
+            <i data-lucide="plus"></i><span>新增一级分类</span>
+          </button>
+        </footer>
+      </div>
+
+      <div class="mp-cats-view mp-cats-view--edit" id="mapCatsEditView" aria-hidden="true">
+        <header class="mp-dock-head">
+          <button class="mp-icon-btn mp-cats-back" id="mapCatEditBack" type="button" aria-label="返回分类列表">
+            <i data-lucide="arrow-left"></i>
+          </button>
+          <h2 id="mapCatEditTitle">编辑分类</h2>
+          <button class="mp-icon-btn mp-dock-close" type="button" data-dock-close aria-label="关闭分类管理">
+            <i data-lucide="x"></i>
+          </button>
+        </header>
+        <form class="mp-cats-edit-form" id="mapCatEditForm">
+          <div class="mp-dock-body">
+            <div class="mp-cat-preview-card">
+              <span class="mp-cat-preview-badge" id="mapCatPreviewDot" style="--cat-color:#0969da">·</span>
+              <div class="mp-cat-preview-meta">
+                <strong id="mapCatPreviewName">未命名分类</strong>
+                <span id="mapCatPreviewPath">一级分类 · 将显示在地图标记上</span>
+              </div>
+            </div>
+
+            <div class="mp-cat-name-row">
+              <div class="mp-field">
+                <label for="mapCatEditName">分类名称 *</label>
+                <input id="mapCatEditName" type="text" maxlength="60" placeholder="例如：美食、咖啡馆" required>
+              </div>
+              <div class="mp-field mp-cat-glyph-field">
+                <label for="mapCatEditGlyph">图标字</label>
+                <input id="mapCatEditGlyph" type="text" maxlength="2" placeholder="首字">
+              </div>
+            </div>
+
+            <div class="mp-field">
+              <label>标记颜色</label>
+              <div class="mp-color-swatches" id="mapCatColorSwatches" role="radiogroup" aria-label="选择标记颜色">
+                <button type="button" class="mp-color-swatch" data-color="#0969da" style="--swatch:#0969da" aria-label="蓝色"></button>
+                <button type="button" class="mp-color-swatch" data-color="#e5534b" style="--swatch:#e5534b" aria-label="珊瑚红"></button>
+                <button type="button" class="mp-color-swatch" data-color="#d97706" style="--swatch:#d97706" aria-label="琥珀橙"></button>
+                <button type="button" class="mp-color-swatch" data-color="#1a7f37" style="--swatch:#1a7f37" aria-label="森林绿"></button>
+                <button type="button" class="mp-color-swatch" data-color="#0d9488" style="--swatch:#0d9488" aria-label="青碧"></button>
+                <button type="button" class="mp-color-swatch" data-color="#7c3aed" style="--swatch:#7c3aed" aria-label="紫罗兰"></button>
+                <button type="button" class="mp-color-swatch" data-color="#db2777" style="--swatch:#db2777" aria-label="玫粉"></button>
+                <button type="button" class="mp-color-swatch" data-color="#4f46e5" style="--swatch:#4f46e5" aria-label="靛蓝"></button>
+                <button type="button" class="mp-color-swatch" data-color="#b45309" style="--swatch:#b45309" aria-label="焦糖棕"></button>
+                <button type="button" class="mp-color-swatch" data-color="#475569" style="--swatch:#475569" aria-label="石板灰"></button>
+                <label class="mp-color-custom" title="自定义颜色">
+                  <input id="mapCatEditColor" type="color" value="#0969da" aria-label="自定义颜色">
+                  <span class="mp-color-custom-ring" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="mp-field">
+              <label for="mapCatEditNote">备注说明</label>
+              <input id="mapCatEditNote" type="text" maxlength="500" placeholder="可选，比如归类标准或小说明">
+            </div>
+
+            <p class="mp-form-error" id="mapCatEditError" hidden></p>
+          </div>
+
+          <footer class="mp-dock-foot">
+            <button class="mp-btn mp-btn-danger" id="mapCatEditDelete" type="button" hidden>
+              <i data-lucide="trash-2"></i><span>删除</span>
+            </button>
+            <span class="mp-spacer"></span>
+            <button class="mp-btn" id="mapCatEditCancel" type="button">取消</button>
+            <button class="mp-btn mp-btn-primary" id="mapCatEditSubmit" type="submit">保存</button>
+          </footer>
+        </form>
+      </div>
+    </section>
+
+    <nav class="mp-actions" id="mapActions" role="navigation" aria-label="足迹功能导航">
+      <!--
+        底部胶囊导航栏（参考 21st.dev bottom-nav-bar 弹簧展开动效）：
+        六枚按钮按原顺序保留：分类筛选 / 添加者 / 导入标记 / 分类管理 / 检索区 / 添加标记。
+        未激活仅显图标，激活打开对应功能区或模式时平滑展开文字标签。
+      -->
+      <button class="mp-nav-btn mp-tip" id="mapCatBtn" type="button" aria-label="分类筛选：全部分类"
+              data-tip="分类" aria-haspopup="true" aria-controls="mapCatPop" aria-expanded="false">
+        <i data-lucide="folder-tree" aria-hidden="true"></i>
+        <span class="mp-nav-label-wrap"><span class="mp-nav-label">分类</span></span>
+      </button>
+      <button class="mp-nav-btn mp-tip" id="mapOwnerBtn" type="button" aria-label="添加者筛选：全部添加者"
+              data-tip="添加者" aria-haspopup="true" aria-controls="mapOwnerPop" aria-expanded="false">
+        <i data-lucide="users" aria-hidden="true"></i>
+        <span class="mp-nav-label-wrap"><span class="mp-nav-label">添加者</span></span>
+      </button>
+      <button class="mp-nav-btn mp-tip" id="mapImportBtn" type="button" aria-label="导入标记"
+              data-tip="导入" aria-haspopup="true" aria-controls="mapImportPanel" aria-expanded="false">
+        <i data-lucide="upload" aria-hidden="true"></i>
+        <span class="mp-nav-label-wrap"><span class="mp-nav-label">导入</span></span>
+      </button>
+      <button class="mp-nav-btn mp-tip" id="mapCatsBtn" type="button" aria-label="分类管理"
+              data-tip="分类管理" aria-haspopup="true" aria-controls="mapCatsPanel" aria-expanded="false">
+        <i data-lucide="tags" aria-hidden="true"></i>
+        <span class="mp-nav-label-wrap"><span class="mp-nav-label">分类管理</span></span>
+      </button>
+      <button class="mp-nav-btn mp-actions-toggle mp-tip" id="mapActionsToggle" type="button" aria-label="展开检索区"
+              data-tip="检索" aria-haspopup="true" aria-controls="mapSidebar" aria-expanded="false">
+        <i data-lucide="list" aria-hidden="true"></i>
+        <span class="mp-nav-label-wrap"><span class="mp-nav-label">检索</span></span>
+      </button>
+      <button class="mp-nav-btn mp-nav-btn--primary mp-tip" id="mapAddBtn" type="button" aria-label="添加标记"
+              data-tip="添加标记" aria-pressed="false">
+        <i data-lucide="plus" aria-hidden="true"></i>
+        <span class="mp-nav-label-wrap"><span class="mp-nav-label">添加</span></span>
+      </button>
+    </nav>
 
     <div class="mp-tools">
       <button type="button" id="mapBaseBtn" class="mp-tip mp-tip-left" data-tip="切换底图" aria-label="切换底图" aria-haspopup="menu">
@@ -242,67 +403,6 @@
           <button class="mp-btn mp-btn-primary" id="mapPlaceSave" type="submit">保存</button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <div class="mp-modal" id="mapCatsModal" hidden>
-    <div class="mp-dialog mp-dialog-wide" role="dialog" aria-modal="true" aria-labelledby="mapCatsTitle">
-      <header class="mp-dialog-head">
-        <h2 id="mapCatsTitle">分类管理</h2>
-        <button class="mp-icon-btn" id="mapCatsClose" type="button" aria-label="关闭">
-          <i data-lucide="x"></i>
-        </button>
-      </header>
-      <p class="mp-dialog-note">颜色和字会显示在地图标记上。删除分类后，原有标记会变成未分类。</p>
-      <div class="mp-cat-rows" id="mapCatRows"></div>
-      <div class="mp-dialog-actions">
-        <button class="mp-btn" id="mapCatAdd" type="button">
-          <i data-lucide="plus"></i><span>新增一级分类</span>
-        </button>
-        <span class="mp-spacer"></span>
-        <button class="mp-btn" id="mapCatsCancel" type="button">取消</button>
-        <button class="mp-btn mp-btn-primary" id="mapCatsDone" type="button">完成</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="mp-modal" id="mapImportModal" hidden>
-    <div class="mp-dialog" role="dialog" aria-modal="true" aria-labelledby="mapImportTitle">
-      <header class="mp-dialog-head">
-        <h2 id="mapImportTitle">导入标记数据</h2>
-        <button class="mp-icon-btn" id="mapImportClose" type="button" aria-label="关闭">
-          <i data-lucide="x"></i>
-        </button>
-      </header>
-      <p class="mp-dialog-note">支持 GeoJSON、KML、GPX、CSV（名称,经度,纬度）和 MapBridge 高德导出（自动按 WGS-84 处理）。高德 / 腾讯网页导出的坐标选 GCJ-02，百度选 BD-09。「导入到分类」留空时按文件里的分类路径自动归类（管理员会创建缺失的分类），选择具体分类则全部导入到该分类；同名同坐标的标记会自动跳过。</p>
-      <div class="mp-field-row">
-        <div class="mp-field">
-          <label for="mapImportCoord">坐标来源</label>
-          <select id="mapImportCoord">
-            <option value="wgs84">WGS-84（OSM / Google）</option>
-            <option value="gcj02">GCJ-02（高德 / 腾讯）</option>
-            <option value="bd09">BD-09（百度）</option>
-          </select>
-        </div>
-        <div class="mp-field">
-          <label for="mapImportCategory">导入到分类</label>
-          <select id="mapImportCategory"></select>
-        </div>
-      </div>
-      <div class="mp-field">
-        <label for="mapImportFile">选择文件</label>
-        <input id="mapImportFile" type="file" accept=".geojson,.json,.kml,.gpx,.csv,.tsv,.txt,application/geo+json,application/json">
-      </div>
-      <div class="mp-field">
-        <label for="mapImportText">或粘贴内容</label>
-        <textarea id="mapImportText" rows="6" placeholder="GeoJSON / KML / GPX / CSV（名称,经度,纬度）"></textarea>
-      </div>
-      <p class="mp-form-error" id="mapImportError" hidden></p>
-      <div class="mp-dialog-actions">
-        <span class="mp-spacer"></span>
-        <button class="mp-btn" id="mapImportCancel" type="button">取消</button>
-        <button class="mp-btn mp-btn-primary" id="mapImportSubmit" type="button">导入</button>
-      </div>
     </div>
   </div>
 

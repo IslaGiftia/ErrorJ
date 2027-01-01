@@ -112,6 +112,15 @@ html.is-embed .rec-card {
   backdrop-filter: blur(10px) saturate(1.25);
 }
 
+html.is-embed .mu-row:hover {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+html.is-embed .mu-row.is-active {
+  background: rgba(240, 246, 255, 0.95);
+  border-color: rgba(9, 105, 218, 0.24);
+}
+
 html.is-embed[data-theme="dark"] .fl-item,
 html.is-embed[data-theme="dark"] .mu-row,
 html.is-embed[data-theme="dark"] .rec-card {
@@ -119,4 +128,14 @@ html.is-embed[data-theme="dark"] .rec-card {
   border-color: hsla(0, 0%, 100%, 0.09);
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   backdrop-filter: blur(10px) saturate(1.25);
+}
+
+html.is-embed[data-theme="dark"] .mu-row:hover {
+  background: rgba(34, 42, 56, 0.86);
+  border-color: hsla(0, 0%, 100%, 0.16);
+}
+
+html.is-embed[data-theme="dark"] .mu-row.is-active {
+  background: rgba(42, 54, 74, 0.90);
+  border-color: rgba(88, 166, 255, 0.34);
 }

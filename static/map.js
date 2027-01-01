@@ -766,35 +766,89 @@
     var label = ownerLabel(state.ownerFilter);
     var button = $("mapOwnerBtn");
     if (!button) return;
-    // 悬停提示只写按钮名；当前筛的是谁走 aria-label，另外有筛选生效时按钮会点亮
     button.setAttribute("data-tip", "添加者");
-    // 图标按钮没有可见文字，读屏要靠 aria-label；把当前状态也带进去
     button.setAttribute("aria-label", "添加者筛选：" + label);
+    button.classList.toggle("has-filter", Boolean(state.ownerFilter));
     button.classList.toggle("is-active", Boolean(state.ownerFilter));
   }
 
-  // 添加者浮层：PC 与手机都锚在操作卡片正上方，不进全屏弹窗
-  function setOwnerPopOpen(open) {
-    var pop = $("mapOwnerPop");
-    if (pop) pop.hidden = !open;
-    var button = $("mapOwnerBtn");
-    if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
-    syncPopTools();
-    if (open) applyPopHeight(pop);
+  /*
+   * 统一左下角锚定功能面板栈控制器：
+   * 「分类 / 添加者 / 导入 / 分类管理 / 检索」五大面板全部从底部胶囊正上方
+   * 以同一套出入场动效互斥展开，并同步驱动 21st.dev 胶囊按钮的弹簧文字展开。
+   */
+  var activeDockPanel = null;
+
+  var DOCK_PANEL_MAP = {
+    cat: { panelId: "mapCatPop", btnId: "mapCatBtn" },
+    owner: { panelId: "mapOwnerPop", btnId: "mapOwnerBtn" },
+    import: { panelId: "mapImportPanel", btnId: "mapImportBtn" },
+    cats: { panelId: "mapCatsPanel", btnId: "mapCatsBtn" },
+    search: { panelId: "mapSidebar", btnId: "mapActionsToggle" }
+  };
+
+  function syncDockNavButtons() {
+    Object.keys(DOCK_PANEL_MAP).forEach(function (key) {
+      var entry = DOCK_PANEL_MAP[key];
+      var btn = $(entry.btnId);
+      if (!btn) return;
+      var active = activeDockPanel === key;
+      btn.classList.toggle("is-expanded", active);
+      btn.setAttribute("aria-expanded", active ? "true" : "false");
+    });
+    var addBtnEl = $("mapAddBtn");
+    if (addBtnEl) {
+      var placing = Boolean(state.placing);
+      addBtnEl.classList.toggle("is-expanded", placing);
+      addBtnEl.setAttribute("aria-pressed", placing ? "true" : "false");
+    }
+    var toggleBtn = $("mapActionsToggle");
+    if (toggleBtn) {
+      var searchOpen = activeDockPanel === "search";
+      var toggleLabel = searchOpen ? "收起检索区" : "展开检索区";
+      toggleBtn.setAttribute("aria-label", toggleLabel);
+      toggleBtn.setAttribute("data-tip", searchOpen ? "收起检索" : "检索");
+    }
   }
 
-  /*
-   * 手机端：分类 / 添加者浮层打开时，让右上角那四枚按钮向右滑出把位置让出来
-   * （和「展开检索区」用的是同一套让位动画），浮层关掉再滑回来。
-   */
   function syncPopTools() {
     var app = $("mapApp");
     if (!app) return;
-    var catPop = $("mapCatPop");
-    var ownerPop = $("mapOwnerPop");
-    var anyOpen =
-      Boolean(catPop && !catPop.hidden) || Boolean(ownerPop && !ownerPop.hidden);
-    app.classList.toggle("is-pop-open", anyOpen && isNarrowMap());
+    var narrow = isNarrowMap();
+    var anyOpen = Boolean(activeDockPanel);
+    app.classList.toggle("is-pop-open", anyOpen && narrow);
+    app.classList.toggle("is-panel-open", activeDockPanel === "search" && narrow);
+  }
+
+  function setActiveDockPanel(key) {
+    var next = key && DOCK_PANEL_MAP[key] ? key : null;
+    if (next && state.placing) {
+      stopPlacing();
+    }
+    if (next) {
+      openBasePanel(false);
+      if (isNarrowMap()) setMapSearchOpen(false);
+    }
+    activeDockPanel = next;
+    Object.keys(DOCK_PANEL_MAP).forEach(function (k) {
+      var panel = $(DOCK_PANEL_MAP[k].panelId);
+      if (!panel) return;
+      var isOpen = k === activeDockPanel;
+      panel.classList.toggle("is-open", isOpen);
+      panel.setAttribute("aria-hidden", isOpen ? "false" : "true");
+      if ("inert" in panel) panel.inert = !isOpen;
+    });
+    var app = $("mapApp");
+    if (app) {
+      app.classList.toggle("is-sidebar-collapsed", activeDockPanel !== "search");
+    }
+    syncDockNavButtons();
+    syncPopTools();
+  }
+
+  function setOwnerPopOpen(open) {
+    if (open) setActiveDockPanel("owner");
+    else if (activeDockPanel === "owner") setActiveDockPanel(null);
   }
 
   function closeOwnerPicker() {
@@ -928,52 +982,22 @@
     var button = $("mapCatBtn");
     if (!button) return;
     var cat = state.categoryFilter ? categoryById(state.categoryFilter) : null;
-    // 与「添加者」一致：悬停提示只写按钮名，当前筛的是哪一级走 aria-label，有色时按钮点亮
     button.setAttribute("data-tip", "分类");
     button.setAttribute("aria-label", "分类筛选：" + categoryLabel(cat));
+    button.classList.toggle("has-filter", Boolean(state.categoryFilter));
     button.classList.toggle("is-active", Boolean(state.categoryFilter));
   }
 
   function setCatPopOpen(open) {
-    var pop = $("mapCatPop");
-    if (pop) pop.hidden = !open;
-    var button = $("mapCatBtn");
-    if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
-    syncPopTools();
-    if (open) applyPopHeight(pop);
+    if (open) setActiveDockPanel("cat");
+    else if (activeDockPanel === "cat") setActiveDockPanel(null);
   }
 
   function closeCatPicker() {
     setCatPopOpen(false);
   }
 
-  /*
-   * 浮层高度上限 = 上方检索卡片的高度（够不到就按内容自适应，靠下对齐由 CSS 的 bottom 负责）。
-   * 只有浮层真的压到右上角工具列时才再收一档——否则用户点「搜索 / 定位」会点到分类行上；
-   * 桌面端两者一左一右不会重叠，这里就不会无谓地压低面板高度。
-   * 卡片本身有多高随视口变，所以在打开时和窗口尺寸变化时各算一次。
-   */
-  function applyPopHeight(pop) {
-    var node = pop || $("mapCatPop");
-    var sidebar = $("mapSidebar");
-    var actions = $("mapActions");
-    if (!node || !sidebar || !actions) return;
-    var limit = Math.round(sidebar.getBoundingClientRect().height);
-    var tools = document.querySelector(".mp-tools");
-    var app = $("mapApp");
-    var toolsGone = Boolean(app && app.classList.contains("is-pop-open"));
-    if (tools && !toolsGone) {
-      var actionsBox = actions.getBoundingClientRect();
-      var toolsBox = tools.getBoundingClientRect();
-      var overlaps =
-        toolsBox.right > actionsBox.left && toolsBox.left < actionsBox.right;
-      if (overlaps) {
-        var room = actionsBox.top - 8 - toolsBox.bottom - 12;
-        if (room > 0) limit = Math.min(limit, Math.round(room));
-      }
-    }
-    node.style.maxHeight = Math.max(160, limit) + "px";
-  }
+  function applyPopHeight() {}
 
   function renderCatFilter() {
     var box = $("mapCatPopList");
@@ -1386,14 +1410,37 @@
   }
 
   // ---------- modals ----------
+  var modalCloseTimers = {};
+
   function openModal(id) {
     var el = $(id);
-    if (el) el.hidden = false;
+    if (!el) return;
+    if (modalCloseTimers[id]) {
+      clearTimeout(modalCloseTimers[id]);
+      delete modalCloseTimers[id];
+    }
+    el.classList.remove("is-closing");
+    el.hidden = false;
   }
 
   function closeModal(id) {
     var el = $(id);
-    if (el) el.hidden = true;
+    if (!el || el.hidden) return;
+    var reduced =
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      el.classList.remove("is-closing");
+      el.hidden = true;
+      return;
+    }
+    el.classList.add("is-closing");
+    if (modalCloseTimers[id]) clearTimeout(modalCloseTimers[id]);
+    modalCloseTimers[id] = setTimeout(function () {
+      delete modalCloseTimers[id];
+      el.classList.remove("is-closing");
+      el.hidden = true;
+    }, 140);
   }
 
   var confirmAction = null;
@@ -2171,16 +2218,11 @@
   // ---------- category manager ----------
   function categoryToggleHtml(cat, childCount, expanded) {
     if (!childCount) {
-      return '<span class="mp-cat-toggle is-empty" aria-hidden="true"></span>';
+      return '<span class="mp-cat-chevron is-empty" aria-hidden="true"></span>';
     }
-    var label =
-      (expanded ? "折叠「" : "展开「") +
-      cat.name +
-      "」的 " +
-      childCount +
-      " 个下级分类";
+    var label = (expanded ? "收起 " : "展开 ") + childCount + " 个子分类";
     return (
-      '<button type="button" class="mp-cat-toggle" data-cat-toggle="' +
+      '<button type="button" class="mp-cat-chevron" data-cat-toggle="' +
       cat.id +
       '" aria-expanded="' +
       (expanded ? "true" : "false") +
@@ -2188,39 +2230,53 @@
       esc(label) +
       '" title="' +
       esc(label) +
-      '"><i data-lucide="chevron-down"></i></button>'
+      '"><i data-lucide="chevron-down" aria-hidden="true"></i></button>'
     );
   }
 
-  function categoryRowHtml(cat, isChild, childCount, expanded) {
+  function categoryItemHtml(cat, isChild, count, childCount, expanded) {
+    var noteHtml = cat.note
+      ? '<span class="mp-cat-item-note">' + esc(cat.note) + "</span>"
+      : "";
+    var addChildBtn = !isChild
+      ? '<button type="button" class="mp-cat-mini-btn" data-add-child="' +
+        cat.id +
+        '" aria-label="新增「' +
+        esc(cat.name) +
+        '」子分类" title="新增子分类"><i data-lucide="plus" aria-hidden="true"></i></button>'
+      : "";
     return (
-      '<div class="mp-cat-row' +
-      (isChild ? " is-child" : " is-top") +
+      '<div class="mp-cat-item' +
+      (isChild ? " is-child" : "") +
       '" data-cat-row="' +
       cat.id +
-      '" data-cat-old-name="' +
-      esc(cat.name) +
       '">' +
       (isChild ? "" : categoryToggleHtml(cat, childCount, expanded)) +
-      '<input class="mp-cat-glyph" type="text" maxlength="2" value="' +
-      esc(cat.glyph || "·") +
-      '" aria-label="分类字">' +
-      '<input class="mp-cat-color" type="color" value="' +
+      '<button type="button" class="mp-cat-item-main" data-cat-edit="' +
+      cat.id +
+      '">' +
+      '<span class="mp-cat-badge" style="--cat-color:' +
       esc(cat.color || "#0969da") +
-      '" aria-label="分类颜色">' +
-      '<input class="mp-cat-name" type="text" maxlength="60" value="' +
+      '">' +
+      esc(cat.glyph || "·") +
+      "</span>" +
+      '<span class="mp-cat-item-text">' +
+      '<span class="mp-cat-item-name">' +
       esc(cat.name) +
-      '" aria-label="分类名称">' +
-      '<input class="mp-cat-note" type="text" maxlength="500" value="' +
-      esc(cat.note || "") +
-      '" placeholder="分类备注" aria-label="分类备注">' +
-      '<div class="mp-cat-actions">' +
-      '<button type="button" class="mp-icon-btn" data-cat-save="' +
+      "</span>" +
+      noteHtml +
+      "</span>" +
+      '<span class="mp-cat-item-count">' +
+      count +
+      "</span>" +
+      "</button>" +
+      '<div class="mp-cat-item-ops">' +
+      addChildBtn +
+      '<button type="button" class="mp-cat-mini-btn" data-cat-edit="' +
       cat.id +
-      '" title="保存分类"><i data-lucide="check"></i></button>' +
-      '<button type="button" class="mp-icon-btn" data-cat-delete="' +
-      cat.id +
-      '" title="长按删除分类"><i data-lucide="trash-2"></i></button>' +
+      '" aria-label="编辑 ' +
+      esc(cat.name) +
+      '" title="编辑"><i data-lucide="chevron-right" aria-hidden="true"></i></button>' +
       "</div></div>"
     );
   }
@@ -2228,127 +2284,249 @@
   function renderCatRows() {
     var box = $("mapCatRows");
     if (!box) return;
+    var countEl = $("mapCatsCount");
+    if (countEl) countEl.textContent = state.categories.length + " 项";
     var tops = topCategories();
     if (!tops.length) {
-      box.innerHTML = '<p class="mp-empty">还没有分类。</p>';
+      box.innerHTML = '<p class="mp-empty">还没有分类，点击下方按钮新增。</p>';
       return;
     }
+    var counts = {};
+    state.places.forEach(function (place) {
+      if (place.category_id) {
+        counts[place.category_id] = (counts[place.category_id] || 0) + 1;
+      }
+    });
     var html = "";
     tops.forEach(function (top) {
       var kids = childCategories(top.id);
+      var topTotal = 0;
+      categorySubtreeIds(top.id).forEach(function (id) {
+        topTotal += counts[id] || 0;
+      });
       var expanded = !kids.length || state.expandedTops.has(top.id);
       html +=
-        '<div class="mp-cat-group' +
+        '<div class="mp-cat-branch' +
         (expanded ? "" : " is-collapsed") +
         '">' +
-        categoryRowHtml(top, false, kids.length, expanded) +
-        '<div class="mp-cat-children">';
-      kids.forEach(function (child) {
-        html += categoryRowHtml(child, true);
-      });
-      html +=
-        '<button type="button" class="mp-cat-addchild" data-add-child="' +
-        top.id +
-        '">+ 添加「' +
-        esc(top.name) +
-        "」的下级分类</button></div></div>";
+        categoryItemHtml(top, false, topTotal, kids.length, expanded);
+      if (kids.length) {
+        html += '<div class="mp-cat-branch-kids">';
+        kids.forEach(function (child) {
+          html += categoryItemHtml(child, true, counts[child.id] || 0, 0, true);
+        });
+        html += "</div>";
+      }
+      html += "</div>";
     });
     box.innerHTML = html;
     if (window.lucide && lucide.createIcons) lucide.createIcons();
   }
 
-  // 把某一分类行滚到弹窗可视区内。弹窗顶部标题栏和底部操作栏都是 sticky 的，
-  // 只靠 focus() 的自动滚动会把行停在贴边栏底下，所以要按这两条栏的高度自己算位置。
-  function revealCategoryRow(id) {
-    var row = document.querySelector('.mp-cat-row[data-cat-row="' + id + '"]');
-    if (!row) return;
-    var input = row.querySelector(".mp-cat-name");
-    if (input) {
-      try {
-        input.focus({ preventScroll: true });
-      } catch (err) {
-        input.focus();
-      }
-    }
-    var dialog = row.closest ? row.closest(".mp-dialog") : null;
-    if (!dialog) {
-      if (row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
-      return;
-    }
-    var gap = 10;
-    var box = dialog.getBoundingClientRect();
-    var head = dialog.querySelector(".mp-dialog-head");
-    var foot = dialog.querySelector(".mp-dialog-actions");
-    var top = box.top + (head ? head.getBoundingClientRect().height : 0) + gap;
-    var bottom = box.bottom - (foot ? foot.getBoundingClientRect().height : 0) - gap;
-    var rowBox = row.getBoundingClientRect();
-    if (rowBox.top < top) {
-      dialog.scrollTop -= top - rowBox.top;
-    } else if (rowBox.bottom > bottom) {
-      dialog.scrollTop += rowBox.bottom - bottom;
+  var catEditor = {
+    mode: "create",
+    id: null,
+    parentId: null,
+    glyphTouched: false
+  };
+
+  function setCatsView(view) {
+    var panel = $("mapCatsPanel");
+    if (!panel) return;
+    var target = view === "edit" ? "edit" : "list";
+    panel.setAttribute("data-view", target);
+    var listView = $("mapCatsListView");
+    var editView = $("mapCatsEditView");
+    if (listView) listView.setAttribute("aria-hidden", target === "list" ? "false" : "true");
+    if (editView) editView.setAttribute("aria-hidden", target === "edit" ? "false" : "true");
+  }
+
+  function normalizeHexColor(value) {
+    var hex = String(value || "").trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(hex) ? hex : "#0969da";
+  }
+
+  function syncCatColorSwatches(color) {
+    var normalized = normalizeHexColor(color);
+    var matched = false;
+    var swatches = document.querySelectorAll("#mapCatColorSwatches .mp-color-swatch");
+    Array.prototype.forEach.call(swatches, function (btn) {
+      var isHit = normalizeHexColor(btn.getAttribute("data-color")) === normalized;
+      btn.classList.toggle("is-selected", isHit);
+      btn.setAttribute("aria-checked", isHit ? "true" : "false");
+      if (isHit) matched = true;
+    });
+    var customWrap = document.querySelector("#mapCatColorSwatches .mp-color-custom");
+    if (customWrap) customWrap.classList.toggle("is-selected", !matched);
+    var colorInput = $("mapCatEditColor");
+    if (colorInput && colorInput.value.toLowerCase() !== normalized) {
+      colorInput.value = normalized;
     }
   }
 
-  function createCategoryUnder(parentId) {
-    var parent = categoryById(parentId);
-    if (!parent) return;
-    api("/api/map/categories", {
-      method: "POST",
-      body: JSON.stringify({
-        name: "新子类",
-        glyph: parent.glyph || "·",
-        color: parent.color || "#0969da",
-        parent_id: parentId
-      })
-    })
-      .then(function (created) {
-        toast("已添加下级分类，改好后点对勾保存");
-        state.expandedTops.add(parentId);
+  function syncCatPreview() {
+    var nameInput = $("mapCatEditName");
+    var glyphInput = $("mapCatEditGlyph");
+    var colorInput = $("mapCatEditColor");
+    var previewDot = $("mapCatPreviewDot");
+    var previewName = $("mapCatPreviewName");
+    var previewPath = $("mapCatPreviewPath");
+    var name = nameInput ? nameInput.value.trim() : "";
+    var glyph = glyphInput ? glyphInput.value.trim() : "";
+    var color = normalizeHexColor(colorInput ? colorInput.value : "#0969da");
+    if (previewDot) {
+      previewDot.style.setProperty("--cat-color", color);
+      previewDot.textContent = glyph || (name ? name.slice(0, 1) : "·");
+    }
+    if (previewName) {
+      previewName.textContent = name || "未命名分类";
+    }
+    if (previewPath) {
+      var parent = catEditor.parentId ? categoryById(catEditor.parentId) : null;
+      previewPath.textContent = parent
+        ? "子分类 · 隶属于「" + parent.name + "」"
+        : "一级分类 · 将显示在地图标记上";
+    }
+    syncCatColorSwatches(color);
+  }
+
+  function openCatEditor(opts) {
+    opts = opts || {};
+    var errorEl = $("mapCatEditError");
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+    var nameInput = $("mapCatEditName");
+    var glyphInput = $("mapCatEditGlyph");
+    var colorInput = $("mapCatEditColor");
+    var noteInput = $("mapCatEditNote");
+    var titleEl = $("mapCatEditTitle");
+    var submitBtn = $("mapCatEditSubmit");
+    var deleteBtn = $("mapCatEditDelete");
+
+    if (opts.mode === "edit" && opts.cat) {
+      var cat = opts.cat;
+      catEditor.mode = "edit";
+      catEditor.id = cat.id;
+      catEditor.parentId = cat.parent_id || null;
+      var firstChar = String(cat.name || "").trim().slice(0, 1);
+      catEditor.glyphTouched = Boolean(
+        cat.glyph && cat.glyph !== "·" && cat.glyph !== firstChar
+      );
+      if (nameInput) nameInput.value = cat.name || "";
+      if (glyphInput) glyphInput.value = cat.glyph || "";
+      if (colorInput) colorInput.value = normalizeHexColor(cat.color);
+      if (noteInput) noteInput.value = cat.note || "";
+      if (titleEl) titleEl.textContent = "编辑分类";
+      if (submitBtn) submitBtn.textContent = "保存";
+      if (deleteBtn) deleteBtn.hidden = false;
+    } else {
+      var parent = opts.parentId ? categoryById(opts.parentId) : null;
+      catEditor.mode = "create";
+      catEditor.id = null;
+      catEditor.parentId = parent ? parent.id : null;
+      catEditor.glyphTouched = false;
+      if (nameInput) nameInput.value = "";
+      if (glyphInput) glyphInput.value = "";
+      if (colorInput) colorInput.value = normalizeHexColor(parent ? parent.color : "#0969da");
+      if (noteInput) noteInput.value = "";
+      if (titleEl) {
+        titleEl.textContent = parent ? "新增「" + parent.name + "」子分类" : "新增一级分类";
+      }
+      if (submitBtn) submitBtn.textContent = "创建";
+      if (deleteBtn) deleteBtn.hidden = true;
+    }
+    syncCatPreview();
+    setCatsView("edit");
+    if (nameInput) {
+      setTimeout(function () {
+        nameInput.focus();
+        if (catEditor.mode === "edit") nameInput.select();
+      }, 40);
+    }
+  }
+
+  function submitCatEditor(event) {
+    if (event) event.preventDefault();
+    var nameInput = $("mapCatEditName");
+    var glyphInput = $("mapCatEditGlyph");
+    var colorInput = $("mapCatEditColor");
+    var noteInput = $("mapCatEditNote");
+    var errorEl = $("mapCatEditError");
+    var name = nameInput ? nameInput.value.trim() : "";
+    if (!name) {
+      if (errorEl) {
+        errorEl.textContent = "请填写分类名称。";
+        errorEl.hidden = false;
+      }
+      if (nameInput) nameInput.focus();
+      return;
+    }
+    if (errorEl) errorEl.hidden = true;
+    var payload = {
+      name: name,
+      glyph: (glyphInput ? glyphInput.value.trim() : "") || name.slice(0, 1) || "·",
+      color: normalizeHexColor(colorInput ? colorInput.value : "#0969da"),
+      note: noteInput ? noteInput.value.trim() : ""
+    };
+    var req;
+    if (catEditor.mode === "edit" && catEditor.id) {
+      req = api("/api/map/categories/" + catEditor.id, {
+        method: "PATCH",
+        body: JSON.stringify(payload)
+      });
+    } else {
+      if (catEditor.parentId) payload.parent_id = catEditor.parentId;
+      req = api("/api/map/categories", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+    }
+    var parentIdToExpand = catEditor.parentId;
+    var wasCreate = catEditor.mode === "create";
+    req
+      .then(function () {
+        if (parentIdToExpand) state.expandedTops.add(parentIdToExpand);
+        toast(wasCreate ? "分类已创建" : "分类已保存");
         return loadData(false).then(function () {
           renderCatRows();
-          revealCategoryRow(created.id);
+          setCatsView("list");
         });
       })
       .catch(function (err) {
-        toast(err.message);
+        if (errorEl) {
+          errorEl.textContent = err.message || "保存失败";
+          errorEl.hidden = false;
+        }
       });
   }
 
-  function saveCategory(row) {
-    var id = Number(row.getAttribute("data-cat-row"));
-    var payload = {
-      glyph: row.querySelector(".mp-cat-glyph").value.trim() || "·",
-      color: row.querySelector(".mp-cat-color").value,
-      name: row.querySelector(".mp-cat-name").value.trim(),
-      note: row.querySelector(".mp-cat-note").value.trim()
-    };
-    if (!payload.name) {
-      toast("分类名称不能为空");
-      return;
-    }
-    api("/api/map/categories/" + id, { method: "PATCH", body: JSON.stringify(payload) })
-      .then(function () {
-        toast("分类已保存");
-        return loadData(false).then(renderCatRows);
-      })
-      .catch(function (err) {
-        toast(err.message);
-      });
-  }
-
-  function deleteCategory(row) {
-    var id = Number(row.getAttribute("data-cat-row"));
+  function requestDeleteEditedCategory() {
+    if (catEditor.mode !== "edit" || !catEditor.id) return;
+    var id = catEditor.id;
     var cat = categoryById(id);
     if (!cat) return;
-    api("/api/map/categories/" + id, { method: "DELETE" })
-      .then(function () {
-        if (state.categoryFilter === id) state.categoryFilter = null;
-        toast("分类已删除");
-        return loadData(false).then(renderCatRows);
-      })
-      .catch(function (err) {
-        toast(err.message);
-      });
+    askConfirm(
+      "删除分类",
+      "删除分类「" + cat.name + "」后，原有标记会变为未分类，确认删除吗？",
+      "删除",
+      function () {
+        api("/api/map/categories/" + id, { method: "DELETE" })
+          .then(function () {
+            if (state.categoryFilter === id) state.categoryFilter = null;
+            toast("分类已删除");
+            return loadData(false).then(function () {
+              renderCatRows();
+              setCatsView("list");
+            });
+          })
+          .catch(function (err) {
+            toast(err.message);
+          });
+      },
+      { danger: true }
+    );
   }
 
   // ---------- import ----------
@@ -2651,7 +2829,7 @@
       })
     })
       .then(function (result) {
-        closeModal("mapImportModal");
+        if (activeDockPanel === "import") setActiveDockPanel(null);
         $("mapImportText").value = "";
         $("mapImportFile").value = "";
         importFileName = "";
@@ -2694,8 +2872,10 @@
 
   function startPlacing() {
     if (!state.canAdd || state.placing) return;
+    if (activeDockPanel) setActiveDockPanel(null);
     state.placing = true;
     if (pinModeEl) pinModeEl.hidden = false;
+    syncDockNavButtons();
     // 地图移动结束 / 缩放结束时中心点才有意义，这里跟着更新一次即可
     map.on("moveend", syncPinCenter);
     map.on("dragend", syncPinCenter);
@@ -2706,6 +2886,7 @@
     if (!state.placing) return;
     state.placing = false;
     if (pinModeEl) pinModeEl.hidden = true;
+    syncDockNavButtons();
     map.off("moveend", syncPinCenter);
     map.off("dragend", syncPinCenter);
     map.off("zoomend", syncPinCenter);
@@ -2812,13 +2993,9 @@
   var catEntry = $("mapCatBtn");
   if (catEntry) {
     catEntry.addEventListener("click", function () {
-      var pop = $("mapCatPop");
-      var willOpen = Boolean(pop && pop.hidden);
-      if (willOpen) {
-        closeOwnerPicker();
-        renderCatFilter();
-      }
-      setCatPopOpen(willOpen);
+      var willOpen = activeDockPanel !== "cat";
+      if (willOpen) renderCatFilter();
+      setActiveDockPanel(willOpen ? "cat" : null);
     });
   }
 
@@ -2874,29 +3051,25 @@
         renderAll();
         return;
       }
-      var pop = $("mapOwnerPop");
-      var willOpen = Boolean(pop && pop.hidden);
-      if (willOpen) {
-        closeCatPicker();
-        renderOwnerFilter();
-      }
-      setOwnerPopOpen(willOpen);
+      var willOpen = activeDockPanel !== "owner";
+      if (willOpen) renderOwnerFilter();
+      setActiveDockPanel(willOpen ? "owner" : null);
     });
   }
 
-  // 点浮层和入口按钮以外的地方就把浮层收起来（分类与添加者同一套；Escape 另见键盘处理）
+  // 点击地图空白区域自动收起当前展开的左下角功能面板
+  map.on("click", function () {
+    if (activeDockPanel) setActiveDockPanel(null);
+  });
+
+  // 点筛选浮层和导航栏以外的地方就把筛选浮层收起；同时收起右上角地点搜索框
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
-    var ownerPop = $("mapOwnerPop");
-    if (ownerPop && !ownerPop.hidden) {
-      var inOwner = target.closest("#mapOwnerPop") || target.closest("#mapOwnerBtn");
-      if (!inOwner) setOwnerPopOpen(false);
-    }
-    var catPop = $("mapCatPop");
-    if (catPop && !catPop.hidden) {
-      var inCat = target.closest("#mapCatPop") || target.closest("#mapCatBtn");
-      if (!inCat) setCatPopOpen(false);
+    if (activeDockPanel === "owner" || activeDockPanel === "cat") {
+      var inDock =
+        target.closest(".mp-dock-panel") || target.closest("#mapActions");
+      if (!inDock) setActiveDockPanel(null);
     }
     if (state.searchOpen) {
       var searchSlot = document.querySelector(".mp-search-slot");
@@ -3183,7 +3356,11 @@
         toast(NO_PERMISSION_TIP);
         return;
       }
-      closeSidebar();
+      if (state.placing) {
+        stopPlacing();
+        return;
+      }
+      setActiveDockPanel(null);
       startPlacing();
     });
   }
@@ -3195,9 +3372,13 @@
         toast(NO_PERMISSION_TIP);
         return;
       }
-      state.expandedTops.clear();
-      renderCatRows();
-      openModal("mapCatsModal");
+      var willOpen = activeDockPanel !== "cats";
+      if (willOpen) {
+        state.expandedTops.clear();
+        renderCatRows();
+        setCatsView("list");
+      }
+      setActiveDockPanel(willOpen ? "cats" : null);
     });
   }
 
@@ -3208,12 +3389,21 @@
         toast(NO_PERMISSION_TIP);
         return;
       }
-      var errorEl = $("mapImportError");
-      if (errorEl) errorEl.hidden = true;
-      fillImportCategorySelect();
-      openModal("mapImportModal");
+      var willOpen = activeDockPanel !== "import";
+      if (willOpen) {
+        var errorEl = $("mapImportError");
+        if (errorEl) errorEl.hidden = true;
+        fillImportCategorySelect();
+      }
+      setActiveDockPanel(willOpen ? "import" : null);
     });
   }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dock-close]"), function (btn) {
+    btn.addEventListener("click", function () {
+      setActiveDockPanel(null);
+    });
+  });
 
   var catRows = $("mapCatRows");
   if (catRows) {
@@ -3228,27 +3418,16 @@
       }
       var addChild = event.target.closest("[data-add-child]");
       if (addChild) {
-        createCategoryUnder(Number(addChild.getAttribute("data-add-child")));
+        openCatEditor({
+          mode: "create",
+          parentId: Number(addChild.getAttribute("data-add-child"))
+        });
         return;
       }
-      var row = event.target.closest(".mp-cat-row");
-      if (!row) return;
-      if (event.target.closest("[data-cat-save]")) saveCategory(row);
-      else if (event.target.closest("[data-cat-delete]")) deleteCategory(row);
-    });
-    catRows.addEventListener("input", function (event) {
-      // 改分类名时，如果图标还是旧名字首字（自动图标），实时跟随新名字
-      if (event.isComposing) return; // 输入法组字过程中不跟随，等上屏后再说
-      var nameInput = event.target.closest(".mp-cat-name");
-      if (!nameInput) return;
-      var row = nameInput.closest(".mp-cat-row");
-      var glyphInput = row && row.querySelector(".mp-cat-glyph");
-      if (!glyphInput) return;
-      var oldGlyph = (row.getAttribute("data-cat-old-name") || "").trim().slice(0, 1);
-      var nextGlyph = nameInput.value.trim().slice(0, 1);
-      var currentGlyph = glyphInput.value.trim();
-      if (oldGlyph && nextGlyph && (currentGlyph === oldGlyph || !currentGlyph || currentGlyph === "·")) {
-        glyphInput.value = nextGlyph;
+      var editTrigger = event.target.closest("[data-cat-edit]");
+      if (editTrigger) {
+        var cat = categoryById(Number(editTrigger.getAttribute("data-cat-edit")));
+        if (cat) openCatEditor({ mode: "edit", cat: cat });
       }
     });
   }
@@ -3256,20 +3435,73 @@
   var catAdd = $("mapCatAdd");
   if (catAdd) {
     catAdd.addEventListener("click", function () {
-      api("/api/map/categories", {
-        method: "POST",
-        body: JSON.stringify({ name: "新分类", glyph: "新", color: "#0969da" })
-      })
-        .then(function (created) {
-          toast("已新增分类，改好后点对勾保存");
-          return loadData(false).then(function () {
-            renderCatRows();
-            revealCategoryRow(created.id);
-          });
-        })
-        .catch(function (err) {
-          toast(err.message);
-        });
+      openCatEditor({ mode: "create", parentId: null });
+    });
+  }
+
+  var catEditBack = $("mapCatEditBack");
+  if (catEditBack) {
+    catEditBack.addEventListener("click", function () {
+      setCatsView("list");
+    });
+  }
+
+  var catEditCancel = $("mapCatEditCancel");
+  if (catEditCancel) {
+    catEditCancel.addEventListener("click", function () {
+      setCatsView("list");
+    });
+  }
+
+  var catEditForm = $("mapCatEditForm");
+  if (catEditForm) {
+    catEditForm.addEventListener("submit", submitCatEditor);
+  }
+
+  var catEditDelete = $("mapCatEditDelete");
+  if (catEditDelete) {
+    catEditDelete.addEventListener("click", requestDeleteEditedCategory);
+  }
+
+  var catEditName = $("mapCatEditName");
+  if (catEditName) {
+    catEditName.addEventListener("input", function (event) {
+      if (!event.isComposing && !catEditor.glyphTouched) {
+        var glyphInput = $("mapCatEditGlyph");
+        if (glyphInput) glyphInput.value = catEditName.value.trim().slice(0, 1);
+      }
+      syncCatPreview();
+    });
+    catEditName.addEventListener("compositionend", function () {
+      if (!catEditor.glyphTouched) {
+        var glyphInput = $("mapCatEditGlyph");
+        if (glyphInput) glyphInput.value = catEditName.value.trim().slice(0, 1);
+      }
+      syncCatPreview();
+    });
+  }
+
+  var catEditGlyph = $("mapCatEditGlyph");
+  if (catEditGlyph) {
+    catEditGlyph.addEventListener("input", function () {
+      catEditor.glyphTouched = Boolean(catEditGlyph.value.trim());
+      syncCatPreview();
+    });
+  }
+
+  var catEditColor = $("mapCatEditColor");
+  if (catEditColor) {
+    catEditColor.addEventListener("input", syncCatPreview);
+  }
+
+  var catColorSwatches = $("mapCatColorSwatches");
+  if (catColorSwatches) {
+    catColorSwatches.addEventListener("click", function (event) {
+      var swatch = event.target.closest(".mp-color-swatch");
+      if (!swatch) return;
+      var color = swatch.getAttribute("data-color");
+      if (catEditColor && color) catEditColor.value = normalizeHexColor(color);
+      syncCatPreview();
     });
   }
 
@@ -3329,10 +3561,7 @@
     });
   }
 
-   [["mapPlaceClose", "mapPlaceModal"], ["mapPlaceCancel", "mapPlaceModal"],
-    ["mapCatsClose", "mapCatsModal"], ["mapCatsCancel", "mapCatsModal"],
-    ["mapCatsDone", "mapCatsModal"],
-   ["mapImportClose", "mapImportModal"], ["mapImportCancel", "mapImportModal"]].forEach(function (pair) {
+  [["mapPlaceClose", "mapPlaceModal"], ["mapPlaceCancel", "mapPlaceModal"]].forEach(function (pair) {
     var btn = $(pair[0]);
     if (btn) btn.addEventListener("click", function () {
       closeModal(pair[1]);
@@ -3340,7 +3569,7 @@
     });
   });
 
-   ["mapPlaceModal", "mapCatsModal", "mapImportModal"].forEach(function (id) {
+  ["mapPlaceModal"].forEach(function (id) {
     var modal = $(id);
     if (!modal) return;
     modal.addEventListener("click", function (event) {
@@ -3364,18 +3593,10 @@
     return window.matchMedia("(max-width: 860px)").matches;
   }
   function openSidebar() {
-    if (sidebar) sidebar.classList.add("is-open");
-    var app = $("mapApp");
-    if (app) app.classList.add("is-panel-open");
-    // 面板展开时右上角三个按钮会滑出去，别让底图选择面板孤零零留在上面
-    openBasePanel(false);
-    updateToggleForViewport();
+    setActiveDockPanel("search");
   }
   function closeSidebar() {
-    if (sidebar) sidebar.classList.remove("is-open");
-    var app = $("mapApp");
-    if (app) app.classList.remove("is-panel-open");
-    updateToggleForViewport();
+    if (activeDockPanel === "search") setActiveDockPanel(null);
   }
 
   /*
@@ -3435,32 +3656,8 @@
     sidebarHead.addEventListener("touchcancel", endSidebarSwipe);
   }
 
-  function setActionsToggle(collapsed) {
-    if (!actionsToggle) return;
-    actionsToggle.innerHTML = collapsed
-      ? '<i data-lucide="chevron-up"></i>'
-      : '<i data-lucide="chevron-down"></i>';
-    var label = collapsed ? "展开检索区" : "收起检索区";
-    actionsToggle.setAttribute("aria-label", label);
-    actionsToggle.setAttribute("data-tip", label);
-    if (window.lucide && lucide.createIcons) lucide.createIcons();
-  }
   function updateToggleForViewport() {
-    if (!actionsToggle) return;
-    if (isNarrowMap()) {
-      // 手机端：检索卡片收起时显示向上箭头（点击滑出），展开后显示向下箭头（点击收起）
-      var open = Boolean(sidebar && sidebar.classList.contains("is-open"));
-      actionsToggle.innerHTML = open
-        ? '<i data-lucide="chevron-down"></i>'
-        : '<i data-lucide="chevron-up"></i>';
-      var label = open ? "收起检索区" : "展开检索区";
-      actionsToggle.setAttribute("aria-label", label);
-      actionsToggle.setAttribute("data-tip", label);
-      if (window.lucide && lucide.createIcons) lucide.createIcons();
-      return;
-    }
-    var app = $("mapApp");
-    setActionsToggle(app ? app.classList.contains("is-sidebar-collapsed") : false);
+    syncDockNavButtons();
   }
   function syncMapActions() {
     var app = $("mapApp");
@@ -3470,30 +3667,15 @@
       "--mp-actions-h",
       Math.round(actions.getBoundingClientRect().height) + "px"
     );
-    updateToggleForViewport();
+    syncDockNavButtons();
+    syncPopTools();
   }
   if (actionsToggle) {
     actionsToggle.addEventListener("click", function () {
-      if (isNarrowMap()) {
-        if (sidebar && sidebar.classList.contains("is-open")) closeSidebar();
-        else openSidebar();
-        return;
-      }
-      var app = $("mapApp");
-      if (!app) return;
-      setActionsToggle(app.classList.toggle("is-sidebar-collapsed"));
+      setActiveDockPanel(activeDockPanel === "search" ? null : "search");
     });
   }
   window.addEventListener("resize", syncMapActions);
-  // 视口变了，浮层的高度上限（= 检索卡片高度）也要跟着重算
-  window.addEventListener("resize", function () {
-    var openCat = $("mapCatPop");
-    if (openCat && !openCat.hidden) applyPopHeight(openCat);
-    var openOwner = $("mapOwnerPop");
-    if (openOwner && !openOwner.hidden) applyPopHeight(openOwner);
-    // 视口在「手机 / 桌面」之间来回切时，让位状态要跟着重算
-    syncPopTools();
-  });
 
   /*
    * 图标按钮的悬停提示：鼠标放上去显示，点一下就收起来（左下角那排按钮一直是这个手感，
@@ -3532,17 +3714,23 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
+      if (
+        activeDockPanel === "cats" &&
+        $("mapCatsPanel") &&
+        $("mapCatsPanel").getAttribute("data-view") === "edit" &&
+        $("mapConfirmModal") &&
+        $("mapConfirmModal").hidden
+      ) {
+        setCatsView("list");
+        return;
+      }
       stopPlacing();
       closeCatPick();
       closeModal("mapPlaceModal");
-      closeModal("mapCatsModal");
-      closeModal("mapImportModal");
-      setOwnerPopOpen(false);
-      setCatPopOpen(false);
+      setActiveDockPanel(null);
       setMapSearchOpen(false);
       resolveConfirm(false);
       openBasePanel(false);
-      closeSidebar();
     }
   });
 
@@ -3588,9 +3776,8 @@
     return true;
   }
 
-  // 第一帧就按视口把切换按钮的箭头摆正（手机上收起状态是向上箭头），
-  // 不用等地图数据回来才纠正，避免先闪一个「向左箭头」
-  updateToggleForViewport();
+  // 初始化所有左下角面板为关闭态（含 inert 与 aria-hidden），避免焦点落入隐藏面板
+  setActiveDockPanel(null);
   syncPoiButton();
 
   loadData(true)
