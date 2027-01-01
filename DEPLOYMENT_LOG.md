@@ -9410,3 +9410,46 @@ seed：SHA256 = 76c57ac77330655580d658be0951597268cc9a6add656a10dcea23aa2b7d7cce
 测试      -> tests/test_player.py（11/11）与 tests/test_security.py（232/232）全部通过；本地无头浏览器实测通过
 回滚      -> /data/errorjiang-backup/20270101-5157e2f
 ```
+
+## 194. 2027-01-02 01:45 全站磨砂玻璃质感升级与足迹地图底部胶囊重构
+
+来源：发布本地已完成的全站磨砂玻璃表面体系打磨、足迹地图底部磨砂弹簧胶囊与左下角统一面板栈重构、首页私人云音乐新标签页打开修复，并同步更新网站开发日志。
+
+完成内容：
+
+- 足迹地图重构（`static/map.html`、`static/map.css`、`static/map.js`）：底部操作栏改为 21st.dev 风格磨砂弹簧展开胶囊导航（保留分类筛选 / 添加者 / 导入标记 / 分类管理 / 检索区 / 添加标记六枚入口，激活平滑展开文字、生效筛选显示蓝点、选点态切换实心蓝胶囊）；将检索区、分类筛选、添加者筛选、导入标记与分类管理收拢为左下角同宽、同锚点、同动效的统一磨砂面板栈，点地图空白自动收起并隔离隐藏面板键盘焦点；分类管理改为「树形预览列表 ↔ 聚焦单条编辑子页」双视图并内置实时标记预览卡与 10 色色板 + 自定义取色器；同步适配移动端底部居中胶囊与全宽面板。
+- 全站磨砂玻璃升级（`static/site/atmosphere.css`、`static/site/showcase.css`、`static/site/embed.css`、`static/workbench.css`、`apps/player/bridge.css`）：细化日/夜双主题磨砂层次，统一顶部悬浮操作排、Chrome 顶栏/侧栏、卡片内控件、弹窗/抽屉/浮层与播放器引导弹窗的通透磨砂表现；修复歌曲列表在磨砂及嵌入模式下的悬停与播放高亮；工作台状态标签改用 `--flat-warning*` / `--flat-success*` 语义令牌。
+- 首页层叠与云音乐入口（`static/site/site.html`、`tests/test_player.py`）：调整 `atmosphere.css` 至 `auth.css` 之后加载以保证全站磨砂样式层叠顺序正确；`#playerEntry` 补充 `target="_blank" rel="noopener noreferrer"` 新标签页打开并新增单元测试断言。
+
+部署步骤：
+
+```text
+提交：1db3853  feat: unify frosted glass UI and redesign map bottom dock panels
+seed：SHA256 = 78d499c93d6f2dcf16e81bb66d2cc5bc2b4224819a32ed93332f9e9089e25869
+备份：/data/errorjiang-backup/20270102-1db3853
+      （发布前 inventory.db 与 changelog-seed.json）
+流程：stop errorjiang -> 备份
+      -> 服务器直连 github.com DNS 解析超时，改由本地推送 origin/main 后经 git bundle 同步至服务器
+      -> git fetch bundle + git merge --ff-only 1db3853
+      -> chmod -R a+rX apps/player static -> py_compile app.py
+      -> 安装更新后的 changelog-seed.json（SHA256 与本机一致）-> 导入 2027-01-02（新增 1 条）
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx / tailscaled 均为 active
+健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 均同步至 1db3853（本文档提交另记）
+更新日志  -> 2027-01-02 01:44:00（id 868），kind=log，544 字
+            标题「全站磨砂玻璃质感升级与足迹地图底部胶囊重构」；线上 /api/moments?kind=log 首位命中
+线上页面  -> https://zhexiyan.cc/ 命中 #playerEntry target="_blank" 且 atmosphere.css 位于 auth.css 之后；
+            未登录访问 /map 返回 302 跳转 /login?next=/map
+静态资源  -> map.html / map.css / map.js / atmosphere.css / embed.css / showcase.css / workbench.css
+            线上全部返回 200，SHA256 与本地逐一匹配
+日志      -> journalctl -u errorjiang 无异常报错
+测试      -> node --check static/map.js、git diff --check、tests/test_player.py + tests/test_security.py（243/243）全部通过
+回滚      -> /data/errorjiang-backup/20270102-1db3853
+```
