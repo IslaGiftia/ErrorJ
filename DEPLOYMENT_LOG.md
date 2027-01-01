@@ -9319,3 +9319,43 @@ seed：SHA256 = 1a9815f09ee693346c977023cb65cd847e157a303e920bc94f9d3967f81dd7c3
 测试      -> 623 项 unittest 通过
 回滚      -> /data/errorjiang-backup/20261229-2224-335fa83
 ```
+
+## 192. 2027-01-01 18:48 全站 UI 扁平化改造、首页实时展演区与旧页面下线
+
+来源：统一发布全站扁平化视觉系统改造、首页透明变形顶栏与下方实时展演区（足迹 / 起始页 / 下载 / 文档），以及下线 `/references` 参考项目和 `/reporting` 独立举报说明页。
+
+完成内容：
+
+- 色彩与视觉底座收敛：`static/app-tokens.css` 升级为全站统一 GitHub 蓝强调色（浅色 `#0969da`、深色 `#1f6feb` / `#58a6ff`）与中性灰阶，全站退出旧紫色并统一新增 `static/site/atmosphere.css`、`static/site/auth.css`。
+- 首页改版：启用透明变形滚动顶栏（含 GitHub 品牌入口、留言 / 动态 / 财务导航、鲸鲸 Agent 胶囊、日月主题切换、轮廓头像与移动端抽屉），保留受保护的四张核心工作区大卡，下方新增实时展演区（`static/site/showcase.css` 与 `static/site/showcase/*.webp`）以及居中备案 + 右下角邮箱举报页脚。
+- 动效与页面收口：移除全站液态波纹、磁吸与彩色发光，收编书架、歌单、文件、推荐、足迹地图、鲸鲸等页面至统一中性色与磨砂表面；同步替换 `/start` 每日壁纸开关与 `map.js` 默认颜色。
+- 路由下线：移除 `/references`、`/api/references` 与 `/reporting` 活跃路由及对应静态文件（保留 SQLite 历史 `reference_projects` 表不做 `DROP`，保留各内容页单条举报与 `/api/site/reports`）。
+- 同步更新 `tests/test_security.py` 与 `tests/test_errorjiang_agent.py` 中 4 处首页改版相关 UI 断言，并随提交归档设计规范文档 `docs/superpowers/specs/`。
+
+部署步骤：
+
+```text
+提交：ac77d2d  feat: redesign UI with flat palette, homepage showcase, and remove legacy pages
+备份：/data/errorjiang-backup/20270101-ac77d2d
+      （发布前 inventory.db 与 changelog-seed.json）
+流程：stop errorjiang -> 备份 -> git pull --ff-only -> ac77d2d
+      -> 校验新增静态资源读权限 -> py_compile app.py
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()，未更新 changelog-seed.json。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx active
+健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 同步至 ac77d2d（文档提交另记）
+线上页面  -> /、/start、/messages、/moments、/downloads、/login、/register 均返回 200
+静态资源  -> showcase.css、atmosphere.css、auth.css、jingjing-whale.png、
+            showcase/xian-art-light.webp 均返回 200
+下线路由  -> /references、/reporting 返回 302（不再公开提供页面）
+首页标记  -> id="homeTopbar" / id="homeShowcase" / id="agentEntry" / id="homeReportLink" 全部命中
+日志      -> journalctl -u errorjiang 无异常报错
+测试      -> 全量 621 项（修复 4 处首页旧断言后安全与 UI 249 项全部通过）
+回滚      -> /data/errorjiang-backup/20270101-ac77d2d
+```
