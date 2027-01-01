@@ -1,0 +1,60 @@
+# 可选配置：Error酱 + Homedroid (Navidrome) Tailscale 私有反代模板
+#
+# 适用场景：
+#   默认推荐「方案 1（零服务器负担）」：旧手机 Homedroid 开 Cloudflare Tunnel，
+#   浏览器打开 Error酱 /player/ 后直接填入手机的 HTTPS 隧道地址，不经过本服务器。
+#
+#   如果 Cloudflare Tunnel 在你所在网络延迟较高，可按本模板启用「方案 2」：
+#   1. 在阿里云服务器安装官方 Tailscale（个人免费版，内存约 25-40MB）并加入同一 Tailnet；
+#   2. 在旧手机（及可选主力机）的 Homedroid 中启用 Navidrome(4533) 与内置 Tailscale；
+#   3. 将下方两个 location 片段合并进 /etc/nginx/sites-available/errorjiang.conf 的 443 server 块中，
+#      替换 <旧手机TailscaleIP>（如 100.64.0.10）并执行 nginx -t && systemctl reload nginx；
+#   4. 之后在 Error酱 /player/ 中直接填写 https://你的域名/cloud-music-api 即可，
+#      未以 Error酱管理员登录的访问会被直接拦截（401/403）。
+
+# 内部鉴权子请求：复用 Error酱管理员登录态
+location = /_errorjiang_admin_auth {
+    internal;
+    proxy_pass http://127.0.0.1:8000/api/auth/admin-check;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $errorjiang_real_ip;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+# 旧手机 Homedroid Navidrome 反代（仅 Error酱管理员可访问）
+location ^~ /cloud-music-api/ {
+    auth_request /_errorjiang_admin_auth;
+
+    # 替换为你旧手机在 Tailscale 中的虚拟 IP
+    proxy_pass http://<旧手机TailscaleIP>:4533/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $errorjiang_real_ip;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # 流媒体直传，关闭缓冲不占服务器磁盘与内存
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+}
+
+# （可选）主力机临时切源反代：平时关掉主力机 Homedroid 即可，零耗电
+# location ^~ /phone-music-api/ {
+#     auth_request /_errorjiang_admin_auth;
+#     proxy_pass http://<主力机TailscaleIP>:4533/;
+#     proxy_http_version 1.1;
+#     proxy_set_header Host $host;
+#     proxy_set_header X-Real-IP $remote_addr;
+#     proxy_set_header X-Forwarded-For $errorjiang_real_ip;
+#     proxy_set_header X-Forwarded-Proto $scheme;
+#     proxy_buffering off;
+#     proxy_request_buffering off;
+#     proxy_read_timeout 600s;
+#     proxy_send_timeout 600s;
+# }

@@ -1,0 +1,1 @@
+import{j as a}from"./vendor-CB8aRiQb.js";import{ap as s,aq as e,ar as d}from"./radix-Ba6gAkaf.js";import{d as o}from"./index-INorjWOd.js";const r=s,t=e,i=({className:s,children:e,...r})=>a.jsx(d,{className:o("overflow-hidden data-[state=closed]:animate-slide-up data-[state=open]:animate-slide-down",s),...r,children:e});export{r as C,t as a,i as b};

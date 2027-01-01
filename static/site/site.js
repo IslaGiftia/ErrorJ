@@ -315,6 +315,7 @@
     authState.permissions = Array.isArray(status.permissions) ? status.permissions : [];
     authState.guestPages = Array.isArray(status.guest_pages) ? status.guest_pages : [];
     authState.mapAllowed = status.map_dock_allowed !== false;
+    authState.playerConfigured = Boolean(status.player_configured);
     authState.ready = true;
     setAuthUi();
     if (typeof syncLiveShowcasesAuth === "function") {
@@ -598,6 +599,9 @@
       return authState.admin || authState.permissions.indexOf("aa:view") >= 0;
     }
     if (guard === "agent") {
+      return authState.admin;
+    }
+    if (guard === "player") {
       return authState.admin;
     }
     if (guard === "map") {
@@ -950,6 +954,9 @@
         if (kind === "map") {
           return authState.ready && authState.mapAllowed;
         }
+        if (kind === "player") {
+          return authState.ready && authState.admin && authState.playerConfigured;
+        }
         if (kind === "downloads") {
           if (!authState.ready) return false;
           return authState.authenticated || authState.guestPages.indexOf("guest:page:downloads") >= 0;
@@ -988,6 +995,7 @@
           var isDark = document.documentElement.getAttribute("data-theme") === "dark";
           applyThemeToIframe(frame, isDark);
           updateScale();
+          frame.classList.add("is-loaded");
           window.setTimeout(function () {
             applyThemeToIframe(frame, document.documentElement.getAttribute("data-theme") === "dark");
             if (isPrimary) {
@@ -1119,6 +1127,45 @@
 
   window.addEventListener("scroll", syncTopbarState, { passive: true });
   syncTopbarState();
+
+  var homeBackTopBtn = document.getElementById("homeBackTopBtn");
+  if (homeBackTopBtn) {
+    var bottomThreshold = 24;
+    var bottomSyncRaf = 0;
+
+    function syncHomeBackTopGlow() {
+      bottomSyncRaf = 0;
+      var docEl = document.documentElement;
+      var scrollHeight = Math.max(
+        docEl ? docEl.scrollHeight : 0,
+        document.body ? document.body.scrollHeight : 0
+      );
+      var viewHeight = window.innerHeight || (docEl ? docEl.clientHeight : 0);
+      var maxScroll = Math.max(0, scrollHeight - viewHeight);
+      var y = window.scrollY || window.pageYOffset || (docEl ? docEl.scrollTop : 0) || 0;
+      var atBottom = maxScroll > 40 && y >= maxScroll - bottomThreshold;
+      homeBackTopBtn.classList.toggle("is-at-bottom", atBottom);
+    }
+
+    function scheduleHomeBackTopSync() {
+      if (bottomSyncRaf) return;
+      bottomSyncRaf = window.requestAnimationFrame(syncHomeBackTopGlow);
+    }
+
+    homeBackTopBtn.addEventListener("click", function () {
+      var reduceMotion =
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (window.ErrorInertiaScroll && typeof window.ErrorInertiaScroll.cancel === "function") {
+        window.ErrorInertiaScroll.cancel();
+      }
+      window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    });
+
+    window.addEventListener("scroll", scheduleHomeBackTopSync, { passive: true });
+    window.addEventListener("resize", scheduleHomeBackTopSync);
+    window.addEventListener("load", scheduleHomeBackTopSync);
+    syncHomeBackTopGlow();
+  }
 
   function closeMobileDrawer(restoreFocus) {
     if (!homeMobileDrawer || homeMobileDrawer.hidden) return;

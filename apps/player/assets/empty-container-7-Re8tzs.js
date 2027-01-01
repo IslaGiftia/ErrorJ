@@ -1,0 +1,1 @@
+import{j as e}from"./vendor-CB8aRiQb.js";import{d as r}from"./index-INorjWOd.js";function s({children:s,className:n,...o}){return e.jsx("div",{className:r("w-full h-empty-content",n),...o,children:s})}export{s as E};

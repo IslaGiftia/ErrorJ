@@ -66,6 +66,6 @@ data/              运行时数据（不提交）
 
 ## 字体与致谢
 
-本应用使用了 vivo Sans 字体（vivo Sans 官方字体包，Version 1.05），字体文件与许可协议位于 `static/fonts/vivo-sans/`。图标使用了 lucide 与 morphicons（MIT）。
+本应用使用了 vivo Sans 字体（vivo Sans 官方字体包，Version 1.05），字体文件与许可协议位于 `static/fonts/vivo-sans/`。图标使用了 lucide 与 morphicons（MIT）。私人云音乐 Web 播放页集成了开源客户端 [Aonsoku](https://github.com/victoralvesf/aonsoku)（MIT），许可协议见 `apps/player/LICENSE.txt`。
 
 个人项目，源码公开仅供参考。

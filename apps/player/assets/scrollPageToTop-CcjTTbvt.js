@@ -1,0 +1,1 @@
+const e="#main-scroll-area #scroll-viewport";function t(){return document.querySelector(e)}function n(){return document.querySelector(`${e} > div`)}function o(){return document.getElementById("image-header-container")}function r(){const t=document.querySelector(e);t&&t.scrollTo({top:0})}export{n as a,o as b,t as g,r as s};

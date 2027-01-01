@@ -1,0 +1,1 @@
+import{j as r}from"./vendor-CB8aRiQb.js";import{d as s}from"./index-INorjWOd.js";function o({className:o,...a}){return r.jsx("span",{className:s("mx-1 opacity-80 text-foreground",o),...a,children:"•"})}export{o as D};

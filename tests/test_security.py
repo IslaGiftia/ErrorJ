@@ -4120,6 +4120,48 @@ class ComplianceWorkflowTests(unittest.TestCase):
         inner_rule = css[inner_start:inner_end]
         self.assertIn("justify-content: center", inner_rule)
 
+    def test_back_to_top_outline_progress_frosted_glass_and_home_footer_top_glow(self):
+        fonts_css = (app.STATIC_DIR / "fonts.css").read_text(encoding="utf-8")
+        self.assertIn("--back-top-surface: rgba(255, 255, 255, 0.80);", fonts_css)
+        self.assertIn("--back-top-surface: rgba(22, 26, 34, 0.72);", fonts_css)
+        self.assertIn("--back-top-progress: #0969da;", fonts_css)
+        self.assertIn("--back-top-progress: #58a6ff;", fonts_css)
+        self.assertIn("backdrop-filter: blur(12px) saturate(1.3);", fonts_css)
+        self.assertIn(".site-back-top svg:not(.site-back-top-ring)", fonts_css)
+        self.assertIn(".site-back-top > .site-back-top-ring", fonts_css)
+        self.assertIn(".site-back-top.is-pending > .site-back-top-ring", fonts_css)
+
+        back_top_js = (app.STATIC_DIR / "site" / "back-to-top.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("site-back-top-ring", back_top_js)
+        self.assertIn("site-back-top-progress", back_top_js)
+        self.assertIn("buildRoundedRectPath", back_top_js)
+        self.assertIn("updateProgressRing", back_top_js)
+        self.assertIn("scheduleSync", back_top_js)
+
+        home_html = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
+        self.assertIn('id="homeBackTopBtn"', home_html)
+        self.assertIn("home-footer-actions", home_html)
+        self.assertNotIn("/static/site/back-to-top.js", home_html)
+        self.assertLess(
+            home_html.index('id="homeReportLink"'),
+            home_html.index('id="homeBackTopBtn"'),
+        )
+
+        showcase_css = (app.STATIC_DIR / "site" / "showcase.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(".home-footer-top-btn.is-at-bottom", showcase_css)
+        self.assertIn("homeFooterTopGlowLight", showcase_css)
+        self.assertIn("homeFooterTopGlowDark", showcase_css)
+        self.assertIn("homeFooterTopShimmer", showcase_css)
+
+        site_js = (app.STATIC_DIR / "site" / "site.js").read_text(encoding="utf-8")
+        self.assertIn('document.getElementById("homeBackTopBtn")', site_js)
+        self.assertIn('classList.toggle("is-at-bottom", atBottom)', site_js)
+        self.assertIn("window.scrollTo({ top: 0, behavior:", site_js)
+
     def test_public_security_filing_link_and_icon_on_home_and_start(self):
         home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
         start = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")

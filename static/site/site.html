@@ -146,6 +146,7 @@
       <div class="home-mobile-sep" role="separator"></div>
       <div class="home-mobile-list">
         <a class="home-mobile-item" href="#showcase-map"><span>足迹地图</span></a>
+        <a class="home-mobile-item" href="#showcase-player"><span>私人云音乐</span></a>
         <a class="home-mobile-item" href="#showcase-start"><span>浏览器起始页</span></a>
         <a class="home-mobile-item" href="#showcase-downloads">
           <span>下载站内资源</span>
@@ -223,7 +224,7 @@
     </div>
   </section>
 
-  <!-- 下方极简实时展演区：足迹 → 起始页 → 下载 & 文档（左右并排） -->
+  <!-- 下方极简实时展演区：足迹 → 私人云音乐 → 起始页 → 下载 & 文档（左右并排） -->
   <main class="home-showcase" id="homeShowcase">
     <!-- 1. 足迹 -->
     <section class="showcase-section" id="showcase-map" aria-labelledby="showcaseMapTitle">
@@ -258,7 +259,40 @@
       </div>
     </section>
 
-    <!-- 2. 起始页 -->
+    <!-- 2. 私人云音乐 -->
+    <section class="showcase-section" id="showcase-player" aria-labelledby="showcasePlayerTitle">
+      <div class="showcase-inner">
+        <header class="showcase-head">
+          <h2 class="showcase-title" id="showcasePlayerTitle">随时随地的私人云音乐</h2>
+          <p class="showcase-desc">连接自建音乐服务，远程访问手机本地无损曲库、专辑封面与同步滚动歌词，打开浏览器即可沉浸畅听。</p>
+        </header>
+
+        <div class="showcase-perspective">
+          <a
+            class="live-stage live-stage--player live-stage--tilt"
+            id="playerEntry"
+            href="/player/"
+            data-showcase-guard="player"
+            data-live-stage="player"
+            data-virtual-width="1280"
+            data-virtual-height="800"
+            aria-label="进入私人云音乐"
+          >
+            <div class="live-slide is-active" data-frame-src="/player/?embed=1" data-href="/player/">
+              <img
+                class="live-fallback-img"
+                src="/static/site/showcase/player-preview.webp"
+                alt="私人云音乐界面预览"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 起始页 -->
     <section class="showcase-section" id="showcase-start" aria-labelledby="showcaseStartTitle">
       <div class="showcase-inner">
         <header class="showcase-head">
@@ -282,7 +316,7 @@
       </div>
     </section>
 
-    <!-- 3. 下载 + 文档（左右 1:1 合并展示） -->
+    <!-- 4. 下载 + 文档（左右 1:1 合并展示） -->
     <section class="showcase-section" id="showcase-duo" aria-label="下载与知识库">
       <div class="showcase-inner">
         <div class="showcase-duo-grid">
@@ -340,7 +374,7 @@
     </section>
   </main>
 
-  <!-- 页脚：居中备案信息 + 右下角举报入口 -->
+  <!-- 页脚：居中备案信息 + 右下角举报与返回顶部入口 -->
   <footer class="home-footer">
     <div class="home-footer-inner">
       <p class="landing-record">
@@ -349,14 +383,23 @@
         <a class="landing-record-police" href="https://beian.mps.gov.cn/#/query/webSearch?code=61048102000236" rel="noreferrer" target="_blank"><img src="/static/site/gongan-beian.png" alt="" width="16" height="18" decoding="async">陕公网安备61048102000236号</a>
       </p>
 
-      <div class="home-footer-report">
-        <a
-          class="home-footer-report-link"
-          id="homeReportLink"
-          href="mailto:2873523107@qq.com"
-          aria-label="举报，举报邮箱：2873523107@qq.com"
-        >举报</a>
-        <div class="home-footer-report-tip" role="note">举报邮箱：2873523107@qq.com</div>
+      <div class="home-footer-actions">
+        <div class="home-footer-report">
+          <a
+            class="home-footer-report-link"
+            id="homeReportLink"
+            href="mailto:2873523107@qq.com"
+            aria-label="举报，举报邮箱：2873523107@qq.com"
+          >举报</a>
+          <div class="home-footer-report-tip" role="note">举报邮箱：2873523107@qq.com</div>
+        </div>
+        <button
+          class="home-footer-top-btn"
+          id="homeBackTopBtn"
+          type="button"
+          aria-label="返回顶部"
+          title="返回顶部"
+        >顶部</button>
       </div>
     </div>
   </footer>

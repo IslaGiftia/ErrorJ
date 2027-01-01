@@ -1,0 +1,283 @@
+.ej-player-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 96px;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(20, 23, 30, 0.86);
+  color: #f3f6fb;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.ej-player-dock.is-collapsed .ej-dock-items {
+  display: none;
+}
+
+.ej-dock-items {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ej-dock-btn,
+.ej-dock-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eef8;
+  text-decoration: none;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.ej-dock-btn:hover,
+.ej-dock-link:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.ej-dock-btn.is-active {
+  background: #20b358;
+  color: #071b0e;
+  font-weight: 600;
+}
+
+.ej-dock-btn.is-unconfigured {
+  opacity: 0.62;
+}
+
+.ej-dock-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.ej-dock-toggle {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.ej-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(7, 10, 16, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.ej-modal-backdrop[hidden] {
+  display: none;
+}
+
+.ej-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: #141821;
+  color: #eef3fb;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+  padding: 22px 24px 20px;
+}
+
+.ej-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ej-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ej-modal-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #dbe4f3;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ej-modal-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ej-guide-box {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(32, 179, 88, 0.1);
+  border: 1px solid rgba(32, 179, 88, 0.28);
+  color: #cfe9d8;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.ej-guide-box ol {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.ej-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ej-tab {
+  flex: 1;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ej-tab.is-selected {
+  background: rgba(32, 179, 88, 0.18);
+  border-color: rgba(32, 179, 88, 0.55);
+  color: #ffffff;
+}
+
+.ej-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ej-field span {
+  font-size: 12.5px;
+  color: #b7c4d8;
+}
+
+.ej-field input {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.ej-field input:focus {
+  border-color: #20b358;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.ej-field small {
+  font-size: 11.5px;
+  color: #8b9ab2;
+}
+
+.ej-status-msg {
+  min-height: 20px;
+  margin: 8px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #93c5fd;
+}
+
+.ej-status-msg.is-ok {
+  color: #4ade80;
+}
+
+.ej-status-msg.is-err {
+  color: #f87171;
+}
+
+.ej-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ej-action-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ej-btn {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef3fb;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ej-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ej-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ej-btn-primary {
+  border-color: #20b358;
+  background: #20b358;
+  color: #062110;
+  font-weight: 600;
+}
+
+.ej-btn-primary:hover {
+  background: #27c864;
+}
+
+@media (max-width: 640px) {
+  .ej-player-dock {
+    right: 10px;
+    bottom: 84px;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+  }
+}

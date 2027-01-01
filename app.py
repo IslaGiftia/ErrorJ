@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
@@ -53,7 +53,241 @@ mimetypes.add_type("audio/aac", ".aac")
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 KNOWLEDGE_DIR = BASE_DIR / "knowledge"
+PLAYER_DIR = BASE_DIR / "apps" / "player"
 DATA_DIR = BASE_DIR / "data"
+CLOUD_MUSIC_CONFIG_PATH = DATA_DIR / "cloud_music.json"
+CLOUD_MUSIC_CONFIG_LOCK = threading.Lock()
+CLOUD_MUSIC_SERVER_URL = os.environ.get("ERRORJIANG_CLOUD_MUSIC_URL", "").strip()
+CLOUD_MUSIC_HIDE_SERVER = (
+    os.environ.get("ERRORJIANG_CLOUD_MUSIC_HIDE_SERVER", "").strip().lower()
+    in ("1", "true", "yes")
+)
+CLOUD_MUSIC_DEVICE_DEFAULTS = (
+    ("home", "家里旧手机"),
+    ("mobile", "随身主力机"),
+)
+CLOUD_MUSIC_PROXY_SAFE_HEADERS = (
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+    "etag",
+    "last-modified",
+    "cache-control",
+    "content-disposition",
+)
+
+
+def cloud_music_default_config():
+    return {
+        "active_device": "home",
+        "devices": {
+            key: {"label": label, "url": "", "username": "", "password": ""}
+            for key, label in CLOUD_MUSIC_DEVICE_DEFAULTS
+        },
+    }
+
+
+def normalize_cloud_music_url(raw):
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    if "://" not in text:
+        text = "http://" + text
+    parsed = urlsplit(text)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("地址只支持 http:// 或 https:// 协议。")
+    if not parsed.hostname:
+        raise ValueError("请输入有效的手机 IP 或域名（例如 http://100.64.0.10:4533）。")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("端口号格式不正确。") from exc
+    if parsed.hostname.lower() in ("127.0.0.1", "localhost", "::1") and (port or (443 if parsed.scheme == "https" else 80)) == PORT:
+        raise ValueError("不能将 Error酱 自身端口设为音乐服务地址。")
+    clean_path = parsed.path.rstrip("/")
+    netloc = parsed.netloc
+    return urlunsplit((parsed.scheme, netloc, clean_path, "", ""))
+
+
+def load_cloud_music_config():
+    cfg = cloud_music_default_config()
+    with CLOUD_MUSIC_CONFIG_LOCK:
+        if CLOUD_MUSIC_CONFIG_PATH.is_file():
+            try:
+                raw = json.loads(CLOUD_MUSIC_CONFIG_PATH.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                raw = {}
+            if isinstance(raw, dict):
+                active = str(raw.get("active_device") or "home").strip()
+                if active in cfg["devices"]:
+                    cfg["active_device"] = active
+                raw_devices = raw.get("devices")
+                if isinstance(raw_devices, dict):
+                    for key, default_label in CLOUD_MUSIC_DEVICE_DEFAULTS:
+                        item = raw_devices.get(key)
+                        if isinstance(item, dict):
+                            cfg["devices"][key] = {
+                                "label": str(item.get("label") or default_label).strip()[:24] or default_label,
+                                "url": str(item.get("url") or "").strip(),
+                                "username": str(item.get("username") or "").strip(),
+                                "password": str(item.get("password") or ""),
+                            }
+    if not cfg["devices"]["home"]["url"] and CLOUD_MUSIC_SERVER_URL:
+        cfg["devices"]["home"]["url"] = CLOUD_MUSIC_SERVER_URL.rstrip("/")
+    return cfg
+
+
+def save_cloud_music_config(cfg):
+    with CLOUD_MUSIC_CONFIG_LOCK:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = CLOUD_MUSIC_CONFIG_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        tmp.replace(CLOUD_MUSIC_CONFIG_PATH)
+
+
+def update_cloud_music_config(payload):
+    cfg = load_cloud_music_config()
+    if "active_device" in payload:
+        active = str(payload.get("active_device") or "").strip()
+        if active not in cfg["devices"]:
+            raise ValueError("未知的设备标识。")
+        cfg["active_device"] = active
+    raw_devices = payload.get("devices")
+    if isinstance(raw_devices, dict):
+        for key, default_label in CLOUD_MUSIC_DEVICE_DEFAULTS:
+            if key not in raw_devices or not isinstance(raw_devices[key], dict):
+                continue
+            item = raw_devices[key]
+            cur = cfg["devices"][key]
+            label = str(item.get("label") if "label" in item else cur["label"]).strip()[:24] or default_label
+            raw_url = str(item.get("url") if "url" in item else cur["url"]).strip()
+            norm_url = normalize_cloud_music_url(raw_url) if raw_url else ""
+            username = str(item.get("username") if "username" in item else cur["username"]).strip()[:80]
+            if item.get("clear_password"):
+                password = ""
+            elif "password" in item and str(item.get("password") or "") != "":
+                password = str(item.get("password"))
+            else:
+                password = cur["password"]
+            cfg["devices"][key] = {
+                "label": label,
+                "url": norm_url,
+                "username": username,
+                "password": password,
+            }
+    save_cloud_music_config(cfg)
+    return cfg
+
+
+def cloud_music_active_device(cfg=None):
+    cfg = cfg or load_cloud_music_config()
+    active_key = cfg.get("active_device") or "home"
+    dev = (cfg.get("devices") or {}).get(active_key)
+    if not isinstance(dev, dict):
+        return None
+    if not dev.get("url") or not dev.get("username"):
+        return None
+    return {
+        "key": active_key,
+        "label": dev.get("label") or active_key,
+        "url": dev["url"],
+        "username": dev["username"],
+        "password": dev.get("password") or "",
+    }
+
+
+def cloud_music_public_config(cfg=None):
+    cfg = cfg or load_cloud_music_config()
+    devices_out = {}
+    for key, default_label in CLOUD_MUSIC_DEVICE_DEFAULTS:
+        dev = cfg["devices"].get(key) or {}
+        has_url = bool(dev.get("url"))
+        has_user = bool(dev.get("username"))
+        devices_out[key] = {
+            "key": key,
+            "label": dev.get("label") or default_label,
+            "url": dev.get("url") or "",
+            "username": dev.get("username") or "",
+            "has_password": bool(dev.get("password")),
+            "configured": has_url and has_user,
+        }
+    active = cloud_music_active_device(cfg)
+    return {
+        "active_device": cfg.get("active_device") or "home",
+        "configured": bool(active),
+        "devices": devices_out,
+    }
+
+
+def build_subsonic_auth_query(raw_query, username, password):
+    pairs = [
+        (k, v)
+        for k, v in parse_qsl(raw_query or "", keep_blank_values=True)
+        if k not in ("u", "t", "s", "p")
+    ]
+    salt = secrets.token_hex(6)
+    token = hashlib.md5(f"{password}{salt}".encode("utf-8")).hexdigest()
+    pairs.extend([("u", username), ("t", token), ("s", salt)])
+    return urlencode(pairs)
+
+
+def open_cloud_music_connection(parsed_url, timeout=15):
+    host = parsed_url.hostname
+    if parsed_url.scheme == "https":
+        port = parsed_url.port or 443
+        return http.client.HTTPSConnection(host, port, timeout=timeout)
+    port = parsed_url.port or 80
+    return http.client.HTTPConnection(host, port, timeout=timeout)
+
+
+def ping_cloud_music_device(url, username, password, timeout=6):
+    parsed = urlsplit(url)
+    base_path = parsed.path.rstrip("/")
+    query = build_subsonic_auth_query("v=1.16.1&c=ErrorJiang&f=json", username, password)
+    target = f"{base_path}/rest/ping.view?{query}"
+    conn = None
+    try:
+        conn = open_cloud_music_connection(parsed, timeout=timeout)
+        conn.request("GET", target, headers={"User-Agent": "ErrorJiang-CloudMusic/1.0", "Accept": "application/json"})
+        resp = conn.getresponse()
+        body = resp.read(65536).decode("utf-8", errors="replace")
+        if resp.status >= 400:
+            return False, {"message": f"目标服务返回 HTTP {resp.status}，请检查端口与路径。"}
+        data = json.loads(body)
+        sub = data.get("subsonic-response") if isinstance(data, dict) else None
+        if not isinstance(sub, dict):
+            return False, {"message": "目标地址响应不是 Navidrome / Subsonic 接口，请确认端口为 4533。"}
+        if sub.get("status") == "ok":
+            srv_type = sub.get("type") or "Navidrome"
+            srv_ver = sub.get("serverVersion") or sub.get("version") or ""
+            label = f"{srv_type} {srv_ver}".strip()
+            return True, {
+                "message": f"连接成功！已连通 {label}",
+                "server_type": srv_type,
+                "server_version": srv_ver,
+            }
+        err = sub.get("error") if isinstance(sub.get("error"), dict) else {}
+        code = err.get("code")
+        if code == 40:
+            return False, {"message": "Navidrome 用户名或密码错误（code 40）。"}
+        return False, {"message": f"鉴权失败：{err.get('message') or '请检查账号密码'}"}
+    except socket.timeout:
+        return False, {"message": "连接超时：请确认手机 Homedroid 的 Navidrome 和 Tailscale 已开启，且服务器已接入同一 Tailscale 网络。"}
+    except (ConnectionRefusedError, OSError) as exc:
+        return False, {"message": f"无法连接目标地址：{exc}"}
+    except json.JSONDecodeError:
+        return False, {"message": "目标地址返回了非 JSON 内容，请确认填写的是 Navidrome 端口（默认 4533）。"}
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 PROMPTS_SEED_PATH = BASE_DIR / "config" / "prompts-seed.json"
 DEVICE_MODEL_MAP_PATH = BASE_DIR / "config" / "device-models.json.gz"
 DEVICE_MODEL_MAP = None
@@ -575,6 +809,8 @@ PAGE_VIEW_PATHS = {
     "/recommendations",
     "/music",
     "/books",
+    "/player",
+    "/player/",
 }
 PUBLIC_ACTIVITY_LABELS = {
     "message_create": "发表了留言",
@@ -8229,6 +8465,14 @@ def required_permission(path, method):
         return None
     if path == "/agent" or path.startswith("/api/agent/web"):
         return None
+    if (
+        path == "/player"
+        or path.startswith("/player/")
+        or path == "/api/player"
+        or path.startswith("/api/player/")
+        or path == "/api/auth/admin-check"
+    ):
+        return None
     if path.startswith("/api/agent/media/"):
         return ""
     # 「下载 → 文件」是登录账号都能看的公开页，游客另外走 guest:page:files；下载动作在接口里再判登录。
@@ -10975,6 +11219,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 # 地图接口要地图类权限，游客和没有权限的账号必然 401。
                 # 先把结果告诉前端，让它别白跑这次注定失败的请求（浏览器会在控制台留红字）。
                 "map_dock_allowed": self.map_dock_allowed(identity),
+                "player_configured": (
+                    bool(cloud_music_active_device())
+                    if (not enabled or (identity and identity.get("kind") in ("owner", "admin")))
+                    else False
+                ),
                 "pending_users": pending_users,
                 "pending_attachments": pending_attachments,
                 "pending_reports": pending_reports,
@@ -12320,6 +12569,213 @@ class InventoryHandler(BaseHTTPRequestHandler):
             return
         self.send_file_from(root, target)
 
+    def send_player_env_config(self):
+        active = cloud_music_active_device()
+        if active:
+            server_url_js = 'window.location.origin + "/api/player/proxy"'
+            hide_server_js = "true"
+            app_user_js = json.dumps(active.get("username") or "errorjiang", ensure_ascii=False)
+            app_pass_js = '"errorjiang-proxy-managed"'
+            configured_js = "true"
+            active_key_js = json.dumps(active.get("key") or "home", ensure_ascii=False)
+            active_label_js = json.dumps(active.get("label") or "家里旧手机", ensure_ascii=False)
+        else:
+            server_url_js = (
+                json.dumps(CLOUD_MUSIC_SERVER_URL, ensure_ascii=False)
+                if CLOUD_MUSIC_SERVER_URL
+                else "undefined"
+            )
+            hide_server_js = "true" if CLOUD_MUSIC_HIDE_SERVER else "false"
+            app_user_js = "undefined"
+            app_pass_js = "undefined"
+            configured_js = "false"
+            active_key_js = '"home"'
+            active_label_js = '"未连接"'
+        script = (
+            '"use strict";\n'
+            "try {\n"
+            '  var _ejLng = localStorage.getItem("i18nextLng");\n'
+            '  if (!_ejLng || _ejLng === "en" || _ejLng === "en-US" || _ejLng === "zh" || _ejLng === "zh-CN") {\n'
+            '    localStorage.setItem("i18nextLng", "zh-Hans");\n'
+            "  }\n"
+            "} catch (e) {}\n"
+            f"window.SERVER_URL = {server_url_js};\n"
+            f"window.HIDE_SERVER = {hide_server_js};\n"
+            f"window.APP_USER = {app_user_js};\n"
+            f"window.APP_PASSWORD = {app_pass_js};\n"
+            'window.APP_AUTH_TYPE = "token";\n'
+            "window.DISABLE_LRCLIB = false;\n"
+            f"window.ERRORJIANG_PLAYER_CONFIGURED = {configured_js};\n"
+            f"window.ERRORJIANG_PLAYER_ACTIVE = {active_key_js};\n"
+            f"window.ERRORJIANG_PLAYER_LABEL = {active_label_js};\n"
+        )
+        body = script.encode("utf-8")
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
+    def api_player_config_get(self):
+        self.send_json(200, cloud_music_public_config())
+
+    def api_player_config_save(self, payload):
+        if not isinstance(payload, dict):
+            api_error(self, 400, "请求格式不正确。")
+            return
+        try:
+            updated = update_cloud_music_config(payload)
+        except ValueError as exc:
+            api_error(self, 400, str(exc))
+            return
+        self.send_json(200, cloud_music_public_config(updated))
+
+    def api_player_test(self, payload):
+        if not isinstance(payload, dict):
+            api_error(self, 400, "请求格式不正确。")
+            return
+        cfg = load_cloud_music_config()
+        device_key = str(payload.get("device") or cfg.get("active_device") or "home").strip()
+        if device_key not in cfg["devices"]:
+            device_key = "home"
+        saved = cfg["devices"][device_key]
+        raw_url = str(payload.get("url") if "url" in payload else saved.get("url") or "").strip()
+        username = str(payload.get("username") if "username" in payload else saved.get("username") or "").strip()
+        password = str(payload.get("password") or "")
+        if not password:
+            password = str(saved.get("password") or "")
+        try:
+            norm_url = normalize_cloud_music_url(raw_url)
+        except ValueError as exc:
+            self.send_json(200, {"ok": False, "message": str(exc)})
+            return
+        if not norm_url:
+            self.send_json(200, {"ok": False, "message": "请先填写手机 Navidrome 地址（例如 http://100.64.0.10:4533）。"})
+            return
+        if not username:
+            self.send_json(200, {"ok": False, "message": "请先填写 Navidrome 用户名。"})
+            return
+        ok, detail = ping_cloud_music_device(norm_url, username, password)
+        self.send_json(200, {"ok": ok, **detail})
+
+    def api_player_proxy(self, path, raw_query, method="GET"):
+        subpath = path[len("/api/player/proxy") :]
+        if not subpath.startswith("/"):
+            subpath = "/" + subpath
+        if ".." in subpath.split("/"):
+            api_error(self, 403, "非法代理路径。")
+            return
+        active = cloud_music_active_device()
+        if not active:
+            self.send_json(
+                503,
+                {
+                    "subsonic-response": {
+                        "status": "failed",
+                        "version": "1.16.1",
+                        "error": {"code": 0, "message": "尚未配置手机音乐服务"},
+                    }
+                },
+            )
+            return
+        upstream = urlsplit(active["url"])
+        base_path = upstream.path.rstrip("/")
+        target_query = build_subsonic_auth_query(
+            raw_query, active.get("username") or "", active.get("password") or ""
+        )
+        target_path = f"{base_path}{subpath}"
+        if target_query:
+            target_path = f"{target_path}?{target_query}"
+        req_headers = {
+            "User-Agent": "ErrorJiang-CloudMusic/1.0",
+            "Accept": self.headers.get("Accept") or "*/*",
+        }
+        for hdr in ("Range", "If-None-Match", "If-Modified-Since"):
+            val = self.headers.get(hdr)
+            if val:
+                req_headers[hdr] = val
+        req_body = None
+        if method == "POST":
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_REQUEST_BYTES:
+                api_error(self, 413, "请求体过大。")
+                return
+            req_body = self.rfile.read(length) if length > 0 else b""
+            ct = self.headers.get("Content-Type")
+            if ct:
+                req_headers["Content-Type"] = ct
+        conn = None
+        try:
+            conn = open_cloud_music_connection(upstream, timeout=20)
+            conn.request(method, target_path, body=req_body, headers=req_headers)
+            resp = conn.getresponse()
+            self.send_response(resp.status)
+            has_cache_ctl = False
+            for k, v in resp.getheaders():
+                lk = k.lower()
+                if lk in CLOUD_MUSIC_PROXY_SAFE_HEADERS:
+                    self.send_header(k, v)
+                    if lk == "cache-control":
+                        has_cache_ctl = True
+            if not has_cache_ctl:
+                self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if method != "HEAD":
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        except Exception as exc:
+            self.send_json(
+                502,
+                {
+                    "subsonic-response": {
+                        "status": "failed",
+                        "version": "1.16.1",
+                        "error": {"code": 0, "message": f"无法连接手机音乐服务：{exc}"},
+                    }
+                },
+            )
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def send_player_file(self, relative):
+        root = PLAYER_DIR.resolve()
+        relative = relative.lstrip("/")
+        if not relative:
+            relative = "index.html"
+        try:
+            full = (root / relative).resolve()
+            full.relative_to(root)
+        except (ValueError, OSError):
+            self.send_error(403)
+            return
+        if not root.is_dir():
+            self.send_error(404)
+            return
+        if full.is_dir():
+            full = full / "index.html"
+        if not full.is_file():
+            self.send_error(404)
+            return
+        try:
+            target = full.resolve().relative_to(root).as_posix()
+        except (ValueError, OSError):
+            self.send_error(404)
+            return
+        self.send_file_from(root, target)
+
     def maybe_gzip(self, body, content_type):
         """文本类资源按需压缩，返回 (True, 压缩后字节) 或 None。"""
         if len(body) < GZIP_MIN_BYTES or not gzip_type_allowed(content_type):
@@ -12444,6 +12900,13 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.send_file("recommendations.html")
             elif path == "/music":
                 self.send_file("music.html")
+            elif path == "/player":
+                self.redirect("/player/")
+                return
+            elif path == "/player/env-config.js":
+                self.send_player_env_config()
+            elif path.startswith("/player/"):
+                self.send_player_file(path[len("/player/") :])
             elif path == "/books":
                 self.send_file("books.html")
             elif path == "/downloads":
@@ -12468,6 +12931,12 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.send_json(200, {"ok": True})
             elif path == "/api/auth/status":
                 self.api_auth_status()
+            elif path == "/api/auth/admin-check":
+                self.send_json(200, {"ok": True, "admin": True})
+            elif path == "/api/player/config":
+                self.api_player_config_get()
+            elif path.startswith("/api/player/proxy/"):
+                self.api_player_proxy(path, parsed.query, method="GET")
             elif path == "/api/site/upload-limits":
                 self.api_site_upload_limits()
             elif path == "/api/downloads/tabs":
@@ -12659,6 +13128,9 @@ class InventoryHandler(BaseHTTPRequestHandler):
             if re.fullmatch(r"/api/site/music/\d+/stream", path):
                 self.api_site_music_stream(int(path.split("/")[4]), head_only=True)
                 return
+            if path.startswith("/api/player/proxy/"):
+                self.api_player_proxy(path, parsed.query, method="HEAD")
+                return
             self.send_error(404)
         except Exception as exc:
             api_error(self, 500, f"服务器错误：{exc}")
@@ -12669,10 +13141,17 @@ class InventoryHandler(BaseHTTPRequestHandler):
         if not self.guard_request(path, "POST"):
             return
         try:
+            if path.startswith("/api/player/proxy/"):
+                self.api_player_proxy(path, parsed.query, method="POST")
+                return
             payload = get_payload(self)
             if payload is None:
                 return
-            if path == "/api/agent/tool":
+            if path == "/api/player/config":
+                self.api_player_config_save(payload)
+            elif path == "/api/player/test":
+                self.api_player_test(payload)
+            elif path == "/api/agent/tool":
                 self.api_agent_tool(payload, self.agent_request_identity())
             elif path == "/api/agent/web/chat":
                 self.api_agent_web_chat(payload)

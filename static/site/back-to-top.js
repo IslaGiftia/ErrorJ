@@ -59,10 +59,128 @@
   button.hidden = true;
   button.title = "返回顶部";
   button.setAttribute("aria-label", "返回顶部");
-  button.innerHTML = '<i data-lucide="arrow-up"></i>';
+  button.innerHTML =
+    '<svg class="site-back-top-ring" aria-hidden="true" focusable="false">' +
+    '<path class="site-back-top-progress"></path>' +
+    "</svg>" +
+    '<i data-lucide="arrow-up"></i>';
 
   document.head.appendChild(style);
   document.body.appendChild(button);
+
+  var ringSvg = button.querySelector(".site-back-top-ring");
+  var ringPath = button.querySelector(".site-back-top-progress");
+  var ringMetrics = { width: 0, height: 0, radius: 0, length: 0 };
+  var progressRaf = 0;
+  var scrollingToTop = false;
+  var scrollingToTopTimer = 0;
+
+  function buildRoundedRectPath(w, h, r) {
+    var inset = 1;
+    var x0 = inset;
+    var y0 = inset;
+    var x1 = Math.max(inset, w - inset);
+    var y1 = Math.max(inset, h - inset);
+    var iw = Math.max(0, x1 - x0);
+    var ih = Math.max(0, y1 - y0);
+    var cr = Math.max(0, Math.min(r - inset, iw / 2, ih / 2));
+    var cx = w / 2;
+    return [
+      "M", cx, y0,
+      "H", x1 - cr,
+      "A", cr, cr, 0, 0, 1, x1, y0 + cr,
+      "V", y1 - cr,
+      "A", cr, cr, 0, 0, 1, x1 - cr, y1,
+      "H", x0 + cr,
+      "A", cr, cr, 0, 0, 1, x0, y1 - cr,
+      "V", y0 + cr,
+      "A", cr, cr, 0, 0, 1, x0 + cr, y0,
+      "Z",
+    ].join(" ");
+  }
+
+  function syncRingGeometry() {
+    if (!ringSvg || !ringPath) return 0;
+    var w = Math.round(button.offsetWidth) || 48;
+    var h = Math.round(button.offsetHeight) || 58;
+    var computed = window.getComputedStyle ? window.getComputedStyle(button) : null;
+    var radius = computed ? parseFloat(computed.borderTopLeftRadius) || 10 : 10;
+    if (
+      ringMetrics.width === w &&
+      ringMetrics.height === h &&
+      ringMetrics.radius === radius &&
+      ringMetrics.length > 0
+    ) {
+      return ringMetrics.length;
+    }
+    ringSvg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    ringPath.setAttribute("d", buildRoundedRectPath(w, h, radius));
+    var length = 0;
+    if (typeof ringPath.getTotalLength === "function") {
+      try {
+        length = ringPath.getTotalLength();
+      } catch (err) {
+        length = 0;
+      }
+    }
+    if (!length || !isFinite(length)) {
+      var cr = Math.max(0, Math.min(radius - 1, (w - 2) / 2, (h - 2) / 2));
+      length = 2 * ((w - 2) + (h - 2) - 4 * cr) + 2 * Math.PI * cr;
+    }
+    ringMetrics = { width: w, height: h, radius: radius, length: length };
+    ringPath.style.strokeDasharray = length.toFixed(2);
+    return length;
+  }
+
+  function maxScrollTop() {
+    var box = currentContainer();
+    if (box) {
+      return Math.max(0, box.scrollHeight - box.clientHeight);
+    }
+    var docHeight = Math.max(
+      document.documentElement ? document.documentElement.scrollHeight : 0,
+      document.body ? document.body.scrollHeight : 0
+    );
+    var viewHeight =
+      window.innerHeight || (document.documentElement ? document.documentElement.clientHeight : 0);
+    return Math.max(0, docHeight - viewHeight);
+  }
+
+  function scrollProgress() {
+    var max = maxScrollTop();
+    if (max <= 0) return 0;
+    return Math.max(0, Math.min(1, scrollTop() / max));
+  }
+
+  function updateProgressRing() {
+    if (!ringPath) return;
+    var length = syncRingGeometry();
+    if (!length) return;
+    if (pending) {
+      ringPath.style.opacity = "0";
+      ringPath.style.strokeDashoffset = length.toFixed(2);
+      delete button.dataset.progress;
+      return;
+    }
+    var ratio = scrollProgress();
+    var pct = Math.round(ratio * 100);
+    button.dataset.progress = String(pct);
+    if (ratio <= 0.001) {
+      ringPath.style.opacity = "0";
+      ringPath.style.strokeDashoffset = length.toFixed(2);
+      return;
+    }
+    ringPath.style.opacity = "1";
+    ringPath.style.strokeDashoffset = (length * (1 - ratio)).toFixed(2);
+  }
+
+  function clearScrollingToTop() {
+    scrollingToTop = false;
+    if (scrollingToTopTimer) {
+      window.clearTimeout(scrollingToTopTimer);
+      scrollingToTopTimer = 0;
+    }
+  }
 
   function renderMode() {
     if (pending) {
@@ -135,27 +253,49 @@
     button.style.setProperty("--site-back-top-bottom", bottom + "px");
   }
 
-  function hideIfNeeded() {
+  function syncVisibilityAndProgress() {
+    progressRaf = 0;
     // 有新互动时按钮必须常驻，用户才有可能点它跳过去
     if (pending) {
+      clearScrollingToTop();
       positionButton();
       button.hidden = false;
+      updateProgressRing();
       return;
     }
-    if (!overflows() || scrollTop() < 24) {
+    var top = scrollTop();
+    if (!overflows() || top < 24) {
+      clearScrollingToTop();
       button.hidden = true;
+      updateProgressRing();
+      return;
     }
+    if (scrollingToTop) {
+      button.hidden = true;
+      updateProgressRing();
+      return;
+    }
+    positionButton();
+    button.hidden = false;
+    updateProgressRing();
+  }
+
+  function scheduleSync() {
+    if (progressRaf) return;
+    progressRaf = requestAnimationFrame(syncVisibilityAndProgress);
   }
 
   function showIfPossible() {
+    clearScrollingToTop();
     if (!overflows() || scrollTop() < 1) return;
     positionButton();
     button.hidden = false;
+    updateProgressRing();
   }
 
   function refresh() {
     positionButton();
-    hideIfNeeded();
+    syncVisibilityAndProgress();
   }
 
   function onWheel(event) {
@@ -257,6 +397,9 @@
       pending.onActivate();
       return;
     }
+    scrollingToTop = true;
+    if (scrollingToTopTimer) window.clearTimeout(scrollingToTopTimer);
+    scrollingToTopTimer = window.setTimeout(clearScrollingToTop, 1000);
     var box = currentContainer();
     if (box) {
       box.scrollTo({ top: 0, behavior: "smooth" });
@@ -294,7 +437,7 @@
       "scroll",
       function () {
         remember();
-        hideIfNeeded();
+        scheduleSync();
       },
       { passive: true }
     );
