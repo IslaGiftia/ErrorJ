@@ -55,12 +55,14 @@ html.is-embed .rec-header-actions a[href="/"] {
  * 和推荐页左上角的悬浮按钮共用 28px 内缩，左右对称），以及同一套「有新内容就呼吸 + 点击跳过去」的逻辑。
  */
 :root {
-  --embed-btn-accent: #6554d8;
-  --embed-btn-shadow: 0 6px 20px rgba(24, 31, 45, 0.18);
+  color-scheme: light;
+  --embed-btn-accent: var(--back-top-ink, var(--flat-ink, #1f2328));
+  --embed-btn-shadow: 0 6px 20px rgba(24, 31, 45, 0.14);
 }
 
 :root[data-theme="dark"] {
-  --embed-btn-accent: #a78bfa;
+  color-scheme: dark;
+  --embed-btn-accent: var(--back-top-ink, var(--flat-ink, #f0f2f5));
   --embed-btn-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
 }
 
@@ -74,12 +76,12 @@ html.is-embed .site-back-top {
   bottom: calc(var(--site-back-top-bottom, 22px) + 28px);
 }
 
-/* 有新内容时：箭头翻向下、文案换成子页名（歌曲 / 书籍 / 推荐），沿用同一套呼吸 */
+/* 有新内容时：箭头翻向下、文案换成子页名（歌曲 / 书籍 / 推荐），改用中性边框轻脉冲 */
 html.is-embed .site-back-top.is-pending {
   --embed-btn-base: var(--embed-btn-shadow);
-  border-color: color-mix(in srgb, var(--embed-btn-accent) 55%, transparent);
+  border-color: var(--embed-btn-accent);
   color: var(--embed-btn-accent);
-  animation: embedBackTopPulse 3.6s ease-in-out infinite;
+  animation: embedBackTopPulse 3.2s ease-in-out infinite;
 }
 
 @keyframes embedBackTopPulse {
@@ -91,8 +93,7 @@ html.is-embed .site-back-top.is-pending {
   50% {
     box-shadow:
       var(--embed-btn-base),
-      0 0 0 3px color-mix(in srgb, var(--embed-btn-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--embed-btn-accent) 36%, transparent);
+      0 0 0 3px color-mix(in srgb, var(--embed-btn-accent) 16%, transparent);
   }
 }
 
@@ -100,4 +101,22 @@ html.is-embed .site-back-top.is-pending {
   html.is-embed .site-back-top {
     animation: none;
   }
+}
+
+/* 内嵌在下载页 / 首页预览中的卡片统一对齐 atmosphere.css 磨砂玻璃表面 */
+html.is-embed .fl-item,
+html.is-embed .mu-row,
+html.is-embed .rec-card {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+html.is-embed[data-theme="dark"] .fl-item,
+html.is-embed[data-theme="dark"] .mu-row,
+html.is-embed[data-theme="dark"] .rec-card {
+  background: rgba(22, 26, 34, 0.82);
+  border-color: hsla(0, 0%, 100%, 0.09);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
 }

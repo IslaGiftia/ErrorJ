@@ -3,215 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7b68ee">
+  <meta name="theme-color" content="#0969da">
   <title>注册 · Error酱</title>
   <link rel="icon" type="image/png" href="/static/site/error-chan-favicon.png?v=4">
   <link rel="apple-touch-icon" href="/static/site/error-chan-touch.png?v=4">
-  <link rel="stylesheet" href="/static/site/rain.css">
-  <style>
-    :root {
-      color-scheme: light;
-    }
-
-    [data-theme="dark"] {
-      color-scheme: dark;
-    }
-
-    body {
-      box-sizing: border-box;
-      min-height: 100vh;
-      min-height: 100svh;
-      margin: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: var(--rain-top, #ffffff);
-      color: #1f2329;
-      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-      font-size: 14px;
-    }
-
-    [data-theme="dark"] body {
-      color: #f4f4f5;
-    }
-
-    .register-card {
-      position: relative;
-      z-index: 1;
-      box-sizing: border-box;
-      width: min(390px, 100%);
-      padding: 28px 26px 24px;
-      border: 1px solid rgba(127, 127, 145, 0.28);
-      border-radius: var(--radius-xl);
-      background: color-mix(in srgb, var(--rain-top, #ffffff) 86%, transparent);
-      box-shadow: 0 16px 48px rgba(24, 31, 45, 0.18);
-      backdrop-filter: blur(10px);
-      text-align: center;
-    }
-
-    [data-theme="dark"] .register-card {
-      border-color: rgba(161, 161, 170, 0.28);
-      background: rgba(38, 38, 38, 0.86);
-      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
-    }
-
-    .register-card h1 {
-      margin: 0 0 6px;
-      font-size: 22px;
-    }
-
-    .register-card > p {
-      margin: 0 0 20px;
-      color: #697386;
-      font-size: 13px;
-    }
-
-    [data-theme="dark"] .register-card > p {
-      color: #a1a1aa;
-    }
-
-    .register-field {
-      display: block;
-      margin-bottom: 14px;
-      text-align: left;
-    }
-
-    .register-field span {
-      display: block;
-      margin-bottom: 6px;
-      color: #697386;
-      font-size: 13px;
-    }
-
-    [data-theme="dark"] .register-field span {
-      color: #a1a1aa;
-    }
-
-    .register-field small {
-      display: block;
-      margin-top: 6px;
-      color: #8a93a5;
-      font-size: 12px;
-      line-height: 1.5;
-    }
-
-    [data-theme="dark"] .register-field small {
-      color: #71717a;
-    }
-
-    .register-field input {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid rgba(127, 127, 145, 0.36);
-      border-radius: var(--radius);
-      outline: 0;
-      background: rgba(127, 127, 145, 0.08);
-      color: inherit;
-      font: inherit;
-    }
-
-    [data-theme="dark"] .register-field input {
-      border-color: rgba(161, 161, 170, 0.32);
-      background: rgba(161, 161, 170, 0.12);
-    }
-
-    .register-field input::placeholder {
-      color: currentColor;
-      opacity: 0.45;
-    }
-
-    .register-field input:focus {
-      outline: 2px solid #6554d8;
-      outline-offset: -1px;
-    }
-
-    /* 手机上输入框小于 16px 时，iOS 聚焦会自动放大整页（注册页三个框原来都是 14px） */
-    .register-field input {
-      font-size: 16px;
-    }
-
-    /* 手机上把主按钮和返回链接的点击区做大一些 */
-    @media (max-width: 640px) {
-      .register-submit {
-        min-height: 44px;
-      }
-
-      .register-back {
-        display: inline-block;
-        padding: 10px 6px;
-      }
-    }
-
-    [data-theme="dark"] .register-field input:focus,
-    [data-theme="dark"] .register-submit:focus {
-      outline-color: #a78bfa;
-    }
-
-    .register-submit {
-      width: 100%;
-      padding: 11px 16px;
-      border: 0;
-      border-radius: var(--radius);
-      background: #6554d8;
-      color: var(--on-accent);
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    [data-theme="dark"] .register-submit {
-      background: #a78bfa;
-    }
-
-    .register-submit:hover {
-      background: #5546c4;
-    }
-
-    [data-theme="dark"] .register-submit:hover {
-      background: #b8a3ff;
-    }
-
-    .register-submit:disabled {
-      cursor: wait;
-      opacity: 0.6;
-    }
-
-    .register-message {
-      margin-top: 12px;
-      padding: 9px 12px;
-      border-radius: var(--radius);
-      background: rgba(127, 104, 238, 0.1);
-      color: #5d4fd1;
-      font-size: 13px;
-      text-align: left;
-    }
-
-    [data-theme="dark"] .register-message {
-      background: rgba(167, 139, 250, 0.16);
-      color: #c4b5fd;
-    }
-
-    .register-message.is-error {
-      background: rgba(214, 69, 69, 0.12);
-      color: #d64545;
-    }
-
-    [data-theme="dark"] .register-message.is-error {
-      background: rgba(248, 113, 113, 0.16);
-      color: #f87171;
-    }
-
-    .register-back {
-      display: inline-block;
-      margin-top: 18px;
-      color: inherit;
-      font-size: 13px;
-      opacity: 0.72;
-      text-decoration: none;
-    }
-  </style>
   <script>
     (function () {
       try {
@@ -224,17 +19,22 @@
     })();
   </script>
   <script src="/static/site/theme.js"></script>
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/site/rain.css">
   <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/site/auth.css">
+  <link rel="stylesheet" href="/static/site/atmosphere.css">
 </head>
-<body>
+<body class="auth-page has-ds-atmosphere">
   <div class="rain-scene rain-scene--fixed" id="rainScene" aria-hidden="true">
     <div class="rain-layer" id="rainLayer"></div>
     <div class="rain-floor" id="rainFloor"></div>
   </div>
 
-  <form class="register-card" id="registerForm">
+  <form class="auth-card register-card" id="registerForm">
+    <div class="auth-brand">Error酱</div>
     <h1>申请注册</h1>
-    <p>注册后需要管理员批准，批准前无法登录。</p>
+    <p class="auth-subtitle">注册后需要管理员批准，批准前无法登录。</p>
 
     <label class="register-field">
       <span>用户名</span>
@@ -250,14 +50,18 @@
     </label>
 
     <button class="register-submit" id="registerSubmit" type="submit">提交注册申请</button>
-    <div class="register-message" id="registerMessage" hidden></div>
-    <a class="register-back" href="/login">返回登录</a>
+    <div class="register-message" id="registerMessage" role="alert" tabindex="-1" hidden></div>
+    <div class="auth-footer">
+      <a class="register-back" href="/login">返回登录</a>
+    </div>
   </form>
 
   <script src="/static/site/rain.js"></script>
   <script>
     (function () {
       var form = document.getElementById("registerForm");
+      var passwordInput = document.getElementById("password");
+      var confirmInput = document.getElementById("confirmPassword");
       var submit = document.getElementById("registerSubmit");
       var submitting = false;
       var message = document.getElementById("registerMessage");
@@ -266,14 +70,18 @@
         message.textContent = text;
         message.classList.toggle("is-error", Boolean(error));
         message.hidden = false;
+        if (error) message.focus();
       }
 
       form.addEventListener("submit", function (event) {
         event.preventDefault();
+        passwordInput.removeAttribute("aria-invalid");
+        confirmInput.removeAttribute("aria-invalid");
         var username = document.getElementById("username").value.trim();
-        var password = document.getElementById("password").value;
-        var confirmPassword = document.getElementById("confirmPassword").value;
+        var password = passwordInput.value;
+        var confirmPassword = confirmInput.value;
         if (password !== confirmPassword) {
+          confirmInput.setAttribute("aria-invalid", "true");
           showMessage("两次输入的密码不一致。", true);
           return;
         }
@@ -293,7 +101,7 @@
             return data;
           });
         }).then(function () {
-          if (window.ErrorButtons) window.ErrorButtons.success(submit, "申请已提交");
+          if (window.ErrorButtons) window.ErrorButtons.success(submit, { label: "申请已提交" });
           form.querySelectorAll("input, button").forEach(function (node) {
             node.disabled = true;
           });

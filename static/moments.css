@@ -22,9 +22,9 @@ html {
   --mo-faint: #a4acb9;
   --mo-border: #e3e6eb;
   --mo-hover: #eef0f4;
-  --mo-accent: #6554d8;
-  --mo-accent-hover: #5546c4;
-  --mo-accent-soft: #efedff;
+  --mo-accent: #0969da;
+  --mo-accent-hover: #0550ae;
+  --mo-accent-soft: rgba(9, 105, 218, 0.08);
   --mo-danger: #d64545;
   --mo-danger-soft: #fff0f0;
   --mo-shadow: 0 1px 3px rgba(24, 31, 45, 0.06);
@@ -43,9 +43,9 @@ html {
   --mo-faint: #71717a;
   --mo-border: #3f3f46;
   --mo-hover: #323238;
-  --mo-accent: #a78bfa;
-  --mo-accent-hover: #b8a3ff;
-  --mo-accent-soft: #322d4c;
+  --mo-accent: #1f6feb;
+  --mo-accent-hover: #2772e8;
+  --mo-accent-soft: rgba(88, 166, 255, 0.14);
   --mo-danger: #f87171;
   --mo-danger-soft: #3d2020;
   --mo-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
@@ -180,21 +180,21 @@ body .mo-composer #momentContent:focus-visible {
 }
 
 .mo-compose-icon[aria-pressed="true"] {
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  background: var(--flat-selected, var(--mo-hover));
+  color: var(--mo-text);
 }
 
 .mo-compose-icon[aria-expanded="true"] {
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  background: var(--flat-selected, var(--mo-hover));
+  color: var(--mo-text);
 }
 
 .mo-compose-icon[aria-pressed="true"]:hover {
-  color: var(--mo-accent-hover);
+  color: var(--mo-text);
 }
 
 .mo-compose-icon[aria-expanded="true"]:hover {
-  color: var(--mo-accent-hover);
+  color: var(--mo-text);
 }
 
 .mo-compose-toggle[aria-pressed="false"],
@@ -204,7 +204,7 @@ body .mo-composer #momentContent:focus-visible {
 }
 
 .mo-compose-icon:focus-visible {
-  outline: 2px solid var(--mo-accent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: 1px;
 }
 
@@ -387,8 +387,8 @@ body .mo-composer #momentContent:focus-visible {
 
 .mo-link-field:focus-within,
 .mo-edit-link:focus-within {
-  border-color: var(--mo-accent);
-  box-shadow: 0 0 0 2px var(--mo-accent-soft);
+  border-color: var(--mo-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .mo-link-field > i,
@@ -551,17 +551,17 @@ body .mo-composer #momentContent:focus-visible {
 }
 
 .mo-kind-btn.is-active {
-  border-color: color-mix(in srgb, var(--mo-accent) 46%, var(--mo-border));
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  border-color: var(--flat-border-strong, var(--mo-border));
+  background: var(--flat-selected, var(--mo-hover));
+  color: var(--mo-text);
 }
 
 .mo-kind-btn.is-active svg {
-  color: var(--mo-accent);
+  color: var(--mo-text);
 }
 
 .mo-filter-wrap.is-open > .mo-filter-btn {
-  border-color: color-mix(in srgb, var(--mo-accent) 46%, var(--mo-border));
+  border-color: var(--flat-border-strong, var(--mo-border));
 }
 
 .mo-filter-wrap.is-open > .mo-filter-btn svg {
@@ -698,11 +698,12 @@ body .mo-composer #momentContent:focus-visible {
 }
 
 .mo-filter-option:hover {
-  background: var(--mo-accent-soft);
+  background: var(--mo-hover);
 }
 
 .mo-filter-option.is-active {
-  color: var(--mo-accent);
+  background: var(--flat-selected, var(--mo-hover));
+  color: var(--mo-text);
   font-weight: 600;
 }
 
@@ -761,9 +762,10 @@ body .mo-composer #momentContent:focus-visible {
 .mo-pin-badge {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  background: var(--flat-surface-2, var(--mo-hover));
+  color: var(--mo-text);
   font-size: var(--type-caption);
+  font-weight: 600;
 }
 
 .mo-hidden-badge {
@@ -799,7 +801,7 @@ body .mo-composer #momentContent:focus-visible {
 
 .mo-app .inline-link,
 .mo-app .inline-link:visited {
-  color: inherit;
+  color: var(--flat-accent-ink, #0969da);
   text-decoration: none;
   cursor: pointer;
 }
@@ -807,7 +809,7 @@ body .mo-composer #momentContent:focus-visible {
 .mo-app .inline-link:hover,
 .mo-app .inline-link:focus-visible,
 .mo-app .inline-link:active {
-  color: var(--mo-accent);
+  color: var(--flat-accent-ink-hover, var(--mo-accent));
   text-decoration: none;
 }
 
@@ -829,8 +831,8 @@ body .mo-composer #momentContent:focus-visible {
 
 .mo-link-card:hover,
 .mo-link-card:focus-visible {
-  border-color: var(--mo-accent);
-  background: var(--mo-accent-soft);
+  border-color: var(--flat-border-strong, var(--mo-border));
+  background: var(--mo-hover);
   text-decoration: none;
 }
 
@@ -860,7 +862,7 @@ body .mo-composer #momentContent:focus-visible {
 
 .mo-link-card:hover .mo-link-title,
 .mo-link-card:focus-visible .mo-link-title {
-  color: var(--mo-accent);
+  color: var(--mo-text);
 }
 
 .mo-link-desc {
@@ -935,7 +937,7 @@ body .mo-composer #momentContent:focus-visible {
 
 .mo-link-media.is-icon {
   padding: 18px;
-  background: var(--mo-accent-soft);
+  background: var(--flat-surface-2, var(--mo-hover));
 }
 
 .mo-link-media.is-icon img {
@@ -944,8 +946,8 @@ body .mo-composer #momentContent:focus-visible {
 }
 
 .mo-link-media.is-fallback {
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  background: var(--flat-surface-2, var(--mo-hover));
+  color: var(--mo-muted);
 }
 
 .mo-link-media.is-fallback svg {
@@ -1081,8 +1083,8 @@ button.mo-share {
 }
 
 button.mo-share:hover {
-  border-color: var(--mo-accent);
-  background: var(--mo-accent-soft);
+  border-color: var(--flat-border-strong, var(--mo-border));
+  background: var(--mo-hover);
 }
 
 .mo-share.is-missing {
@@ -1097,8 +1099,8 @@ button.mo-share:hover {
   display: grid;
   place-items: center;
   border-radius: var(--radius);
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  background: var(--flat-surface-2, var(--mo-hover));
+  color: var(--mo-muted);
 }
 
 .mo-share-icon svg {
@@ -1143,7 +1145,7 @@ button.mo-share:hover {
 
 .mo-share-open {
   flex: 0 0 auto;
-  color: var(--mo-accent);
+  color: var(--mo-text);
   font-size: 13px;
   font-weight: 650;
 }
@@ -1158,8 +1160,8 @@ button.mo-share:hover {
   border: 0;
   border-radius: var(--radius);
   overflow: hidden;
-  background: var(--mo-accent-soft);
-  color: var(--mo-accent);
+  background: var(--flat-surface-2, var(--mo-hover));
+  color: var(--mo-muted);
   cursor: pointer;
 }
 
@@ -1199,17 +1201,16 @@ button.mo-share:hover {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--mo-accent);
-  color: var(--on-accent);
+  background: var(--flat-badge-bg, var(--mo-text));
+  color: var(--flat-badge-ink, var(--mo-surface));
   font: inherit;
   line-height: 1;
   cursor: pointer;
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition: opacity var(--dur-fast) ease, background var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 
 .mo-share-play:hover {
-  background: var(--mo-accent-hover);
-  color: var(--on-accent);
+  opacity: 0.88;
 }
 
 .mo-share-play svg {
@@ -1217,15 +1218,10 @@ button.mo-share:hover {
   height: 21px;
 }
 
-/*
- * 播放中：封面四周一圈完整的主题色方框（2px，画在封面外侧，不占布局、不会被裁），
- * 并且按「有新内容」的入口按钮那套 3.6s 呼吸节奏一起闪烁；
- * 暂停 / 播完之后 .is-playing 被摘掉，方框和呼吸一起消失。
- */
 .mo-share.is-playing .mo-share-cover {
-  --mo-fresh-base: 0 0 0 2px var(--mo-accent);
+  --mo-fresh-base: 0 0 0 2px var(--mo-text);
   box-shadow: var(--mo-fresh-base);
-  animation: moFreshPulse 3.6s ease-in-out infinite;
+  animation: moFreshPulse 3.2s ease-in-out infinite;
 }
 
 .mo-like {
@@ -1260,12 +1256,12 @@ button.mo-share:hover {
 
 .mo-like-btn:hover {
   background: var(--mo-hover);
-  color: var(--mo-accent);
+  color: var(--mo-text);
 }
 
-/* 已点赞：只把线框描边换成主题色，不做实心填充 */
+/* 已点赞：改用中性高对比主文字色 */
 .mo-like-btn.is-liked {
-  color: var(--mo-accent);
+  color: var(--mo-text);
 }
 
 .mo-like-btn:disabled {
@@ -1275,8 +1271,8 @@ button.mo-share:hover {
 
 /* 定位到「新点赞」时给大拇指一个很轻的放大反馈 */
 .mo-like-btn.is-pop {
-  color: var(--mo-accent);
-  animation: moLikePop 0.5s ease;
+  color: var(--mo-text);
+  animation: moLikePop 0.45s ease;
 }
 
 @keyframes moLikePop {
@@ -1285,7 +1281,7 @@ button.mo-share:hover {
   }
 
   40% {
-    transform: scale(1.24);
+    transform: scale(1.06);
   }
 
   100% {
@@ -1303,7 +1299,7 @@ button.mo-share:hover {
   white-space: nowrap;
 }
 
-/* ---------- 新互动提醒：和首页模块按钮一样的呼吸 ---------- */
+/* ---------- 新互动提醒：中性细边框轻脉冲 ---------- */
 .mo-item.is-fresh {
   --mo-fresh-base: var(--mo-shadow);
   animation: moFreshPulse 1.2s ease-in-out 3;
@@ -1318,8 +1314,7 @@ button.mo-share:hover {
   50% {
     box-shadow:
       var(--mo-fresh-base),
-      0 0 0 3px color-mix(in srgb, var(--mo-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--mo-accent) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--mo-text) 20%, transparent);
   }
 }
 
@@ -1335,11 +1330,11 @@ body[data-notify-module="moments"] .site-back-top {
   bottom: calc(var(--site-back-top-bottom, 22px) + 28px);
 }
 
-/* 有新动态时：箭头翻向下、文案换成「动态」、沿用同一套呼吸 */
+/* 有新动态时：箭头翻向下、文案换成「动态」、中性高对比轻脉冲 */
 body[data-notify-module="moments"] .site-back-top.is-pending {
-  border-color: color-mix(in srgb, var(--mo-accent) 55%, transparent);
-  --mo-fresh-base: 0 6px 20px rgba(24, 31, 45, 0.18);
-  color: var(--mo-accent);
+  border-color: var(--back-top-ink, var(--mo-text));
+  --mo-fresh-base: var(--back-top-shadow, 0 6px 20px rgba(24, 31, 45, 0.14));
+  color: var(--back-top-ink, var(--mo-text));
   animation: moFreshPulse 1.2s ease-in-out 3;
 }
 
@@ -1934,7 +1929,7 @@ body[data-notify-module="moments"] .site-back-top.is-pending {
 .mo-log-node {
   flex: 0 0 auto;
   display: inline-flex;
-  color: var(--mo-accent);
+  color: var(--mo-muted);
   opacity: 0.75;
 }
 
@@ -1984,7 +1979,7 @@ body[data-notify-module="moments"] .site-back-top.is-pending {
 }
 
 .mo-log-toggle:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--mo-accent) 45%, transparent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: 1px;
 }
 

@@ -1,8 +1,5 @@
 .share-overlay {
-  --share-accent: var(
-    --bk-accent,
-    var(--mu-accent, var(--nt-accent, var(--wb-accent, #7b68ee)))
-  );
+  --share-accent: var(--flat-accent, #0969da);
   --share-panel: var(
     --bk-surface,
     var(--mu-surface, var(--nt-surface, var(--wb-surface, #fff)))
@@ -27,8 +24,8 @@
 
 /* 深色模式下即使页面没有定义上面这些变量，也跟随用户选择的暗色 */
 :root[data-theme="dark"] .share-overlay {
-  --share-accent: var(--bk-accent, var(--mu-accent, var(--nt-accent, #a78bfa)));
-  --share-panel: var(--bk-surface, var(--mu-surface, var(--nt-surface, #262626)));
+  --share-accent: var(--flat-accent, #1f6feb);
+  --share-panel: var(--bk-surface, var(--mu-surface, var(--nt-surface, #1d1f23)));
   --share-text: var(--bk-text, var(--mu-text, var(--nt-text, #f4f4f5)));
   --share-muted: var(--bk-muted, var(--mu-muted, var(--nt-muted, #a1a1aa)));
   --share-line: var(--bk-line, var(--mu-line, var(--nt-border, #3f3f46)));
@@ -186,7 +183,8 @@
 
 .share-panel textarea:focus {
   outline: none;
-  border-color: var(--share-accent);
+  border-color: var(--flat-ink, var(--share-text));
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .share-panel .share-btn {
@@ -215,7 +213,7 @@
 }
 
 .share-feedback a {
-  color: var(--share-accent);
+  color: var(--flat-accent-ink, #0969da);
   font-weight: 650;
 }
 
@@ -241,6 +239,11 @@
   color: var(--on-accent);
 }
 
+.share-btn.primary:hover {
+  border-color: var(--flat-accent-hover, #0550ae);
+  background: var(--flat-accent-hover, #0550ae);
+}
+
 .share-btn:disabled {
   cursor: wait;
   opacity: 0.65;
@@ -251,7 +254,7 @@
   padding: 12px;
   border: 1px solid var(--share-line);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--share-accent) 6%, transparent);
+  background: var(--flat-surface-2, var(--share-bg));
 }
 
 .share-result[hidden] {

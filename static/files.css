@@ -1,25 +1,27 @@
 /* 「下载 → 文件」子页：工作台里勾了「公开到下载页」的文件。 */
 
 :root {
+  color-scheme: light;
   --fl-bg: #f5f6f8;
   --fl-surface: #ffffff;
   --fl-line: #e3e6eb;
   --fl-text: #1f2329;
   --fl-muted: #6b7280;
-  --fl-accent: #6554d8;
-  --fl-accent-soft: rgba(101, 84, 216, 0.09);
+  --fl-accent: #0969da;
+  --fl-accent-soft: rgba(9, 105, 218, 0.08);
   --fl-danger: #d9534f;
   --fl-shadow: 0 2px 10px rgba(24, 31, 45, 0.06);
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --fl-bg: #17181b;
   --fl-surface: #232428;
   --fl-line: #3a3b41;
   --fl-text: #f4f4f5;
   --fl-muted: #a1a1aa;
-  --fl-accent: #a78bfa;
-  --fl-accent-soft: rgba(167, 139, 250, 0.14);
+  --fl-accent: #1f6feb;
+  --fl-accent-soft: rgba(88, 166, 255, 0.14);
   --fl-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
@@ -76,7 +78,7 @@ body {
 }
 
 .fl-brand:hover {
-  color: var(--fl-accent);
+  color: var(--fl-text);
 }
 
 .fl-count {
@@ -120,7 +122,7 @@ body {
 }
 
 .fl-btn-primary:hover {
-  background: color-mix(in srgb, var(--fl-accent) 88%, #000);
+  background: var(--fl-accent-hover, #0550ae);
 }
 
 .fl-btn:disabled {
@@ -157,7 +159,7 @@ body {
 
 .fl-item:hover {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--fl-accent) 40%, var(--fl-line));
+  border-color: var(--flat-border-strong, var(--fl-line));
 }
 
 .fl-icon {
@@ -167,8 +169,8 @@ body {
   display: grid;
   place-items: center;
   border-radius: var(--radius-lg, 10px);
-  background: var(--fl-accent-soft);
-  color: var(--fl-accent);
+  background: var(--flat-surface-2, var(--fl-hover, #eef1f5));
+  color: var(--fl-muted);
 }
 
 .fl-icon svg {
@@ -248,7 +250,7 @@ body {
 .fl-action:hover {
   transform: translateY(-1px);
   color: var(--fl-text);
-  background: var(--fl-accent-soft);
+  background: var(--fl-hover, var(--flat-hover, #eef1f5));
 }
 
 .fl-action.is-guest {
@@ -314,7 +316,7 @@ body {
 }
 
 .fl-icon-btn:hover {
-  background: var(--fl-accent-soft);
+  background: var(--fl-hover, var(--flat-hover, #eef1f5));
   color: var(--fl-text);
 }
 
@@ -328,7 +330,7 @@ body {
 }
 
 .fl-file-field:hover {
-  border-color: var(--fl-accent);
+  border-color: var(--flat-border-strong, var(--fl-text));
 }
 
 .fl-file-field input {
@@ -346,7 +348,7 @@ body {
 .fl-file-field svg {
   width: 17px;
   height: 17px;
-  color: var(--fl-accent);
+  color: var(--fl-muted);
 }
 
 .fl-file-field small {
@@ -381,7 +383,8 @@ body {
 
 .fl-field input:focus,
 .fl-field select:focus {
-  border-color: var(--fl-accent);
+  border-color: var(--fl-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .fl-hint {
@@ -436,7 +439,7 @@ html.is-embed .fl-top {
 }
 
 html.is-embed body {
-  background: var(--fl-bg);
+  background: transparent;
 }
 
 html.is-embed .fl-main {

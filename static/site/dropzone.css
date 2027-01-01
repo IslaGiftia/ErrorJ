@@ -2,7 +2,7 @@
 
 .ej-dropzone.is-dragover {
   border-radius: var(--radius);
-  outline: 2px dashed var(--ej-drop-color, #7b68ee);
+  outline: 2px dashed var(--ej-drop-color, var(--flat-ink, #1f2328));
   outline-offset: 3px;
-  background-color: color-mix(in srgb, var(--ej-drop-color, #7b68ee) 9%, transparent);
+  background-color: color-mix(in srgb, var(--ej-drop-color, var(--flat-ink, #1f2328)) 6%, transparent);
 }

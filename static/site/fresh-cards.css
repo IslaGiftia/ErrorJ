@@ -22,8 +22,7 @@
   50% {
     box-shadow:
       var(--mu-fresh-base),
-      0 0 0 3px color-mix(in srgb, var(--mu-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--mu-accent) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--flat-ink, #1f2328) 22%, transparent);
   }
 }
 
@@ -36,8 +35,7 @@
   50% {
     box-shadow:
       var(--bk-fresh-base),
-      0 0 0 3px color-mix(in srgb, var(--bk-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--bk-accent) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--flat-ink, #1f2328) 22%, transparent);
   }
 }
 
@@ -50,8 +48,7 @@
   50% {
     box-shadow:
       var(--rec-fresh-base),
-      0 0 0 3px color-mix(in srgb, var(--rec-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--rec-accent) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--flat-ink, #1f2328) 22%, transparent);
   }
 }
 
@@ -76,7 +73,6 @@
 
   50% {
     box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--primary, #7b68ee) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--primary, #7b68ee) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--flat-ink, #1f2328) 22%, transparent);
   }
 }

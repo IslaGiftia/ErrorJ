@@ -29,8 +29,8 @@
   --sb-faint: #a4acb9;
   --sb-border: #e3e6eb;
   --sb-hover: #eef0f4;
-  --sb-accent: #6554d8;
-  --sb-accent-soft: #efedff;
+  --sb-accent: var(--flat-accent, #0969da);
+  --sb-accent-soft: var(--flat-surface-2, #eef1f5);
   --sb-shadow: 0 1px 3px rgba(24, 31, 45, 0.06);
   color-scheme: light;
 }
@@ -42,8 +42,8 @@
   --sb-faint: #71717a;
   --sb-border: #3f3f46;
   --sb-hover: #323238;
-  --sb-accent: #a78bfa;
-  --sb-accent-soft: #322d4c;
+  --sb-accent: var(--flat-accent, #1f6feb);
+  --sb-accent-soft: var(--flat-surface-2, #25282e);
   --sb-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   color-scheme: dark;
 }
@@ -55,7 +55,7 @@
 
 .relative-time:focus-visible {
   border-radius: 2px;
-  outline: 2px solid var(--sb-accent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: 2px;
 }
 
@@ -275,7 +275,7 @@
   font-size: 1.077em;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--sb-accent);
+  color: var(--sb-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -459,12 +459,12 @@ button.sb-presence::after {
 }
 
 button.sb-presence:hover {
-  border-color: var(--sb-accent);
-  color: var(--sb-accent);
+  border-color: var(--flat-border-strong, var(--sb-border));
+  color: var(--sb-text);
 }
 
 button.sb-presence:focus-visible {
-  outline: 2px solid var(--sb-accent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: 2px;
 }
 
@@ -525,7 +525,8 @@ button.sb-presence:focus-visible {
 }
 
 .sb-presence-menu__item.is-current {
-  color: var(--sb-accent);
+  background: var(--flat-selected, var(--sb-hover));
+  color: var(--sb-text);
   font-weight: 600;
 }
 
@@ -712,8 +713,8 @@ button.sb-presence:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--sb-accent-soft);
-  color: var(--sb-accent);
+  background: var(--flat-surface-2, var(--sb-hover));
+  color: var(--sb-muted);
   opacity: 0.7;
 }
 
@@ -774,7 +775,7 @@ a.sb-log {
 .sb-log__rank {
   flex: 0 0 auto;
   width: 16px;
-  color: var(--sb-accent);
+  color: var(--sb-muted);
   font-size: max(var(--type-caption), 0.923em);
   font-weight: 700;
   /* 序号用斜体 */
@@ -791,8 +792,8 @@ a.sb-log {
   width: 22px;
   height: 22px;
   border-radius: var(--radius-sm);
-  background: var(--sb-accent-soft);
-  color: var(--sb-accent);
+  background: var(--flat-surface-2, var(--sb-hover));
+  color: var(--sb-muted);
 }
 
 .sb-log__icon svg {
@@ -813,7 +814,8 @@ a.sb-log {
 }
 
 .sb-log__label {
-  color: var(--sb-accent);
+  color: var(--sb-text);
+  font-weight: 600;
 }
 
 .sb-log__name {

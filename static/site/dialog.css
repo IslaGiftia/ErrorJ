@@ -145,9 +145,14 @@
 }
 
 .site-dialog-btn.is-primary {
-  border-color: #6d5be8;
-  background: #6d5be8;
-  color: #fff;
+  border-color: var(--flat-accent, #0969da);
+  background: var(--flat-accent, #0969da);
+  color: var(--on-accent, #fff);
+}
+
+.site-dialog-btn.is-primary:hover {
+  border-color: var(--flat-accent-hover, #0550ae);
+  background: var(--flat-accent-hover, #0550ae);
 }
 
 .site-dialog-btn.is-danger {

@@ -249,7 +249,6 @@ GUEST_PAGE_RULES = {
     "/recommendations": "guest:page:recommendations",
     "/music": "guest:page:music",
     "/books": "guest:page:books",
-    "/references": "guest:page:references",
 }
 GUEST_PAGE_PREFIX_RULES = ()
 GUEST_API_RULES = {
@@ -260,7 +259,6 @@ GUEST_API_RULES = {
     "/api/recommendations": "guest:page:recommendations",
     "/api/site/music": "guest:page:music",
     "/api/books": "guest:page:books",
-    "/api/references": "guest:page:references",
 }
 GUEST_DATA_RULES = (
     ("moment_images/", "guest:page:moments"),
@@ -269,14 +267,13 @@ GUEST_DATA_RULES = (
     ("book_covers/", "guest:page:books"),
     ("recommend_images/", "guest:page:recommendations"),
 )
-# 永远公开的基础页：首页、起始页、登录、注册、举报说明、静态资源和登录相关接口
+# 永远公开的基础页：首页、起始页、登录、注册、静态资源和登录相关接口
 ALWAYS_PUBLIC_PAGES = {
     "/",
     "/index.html",
     "/start",
     "/login",
     "/register",
-    "/reporting",
     "/favicon.ico",
 }
 ALWAYS_PUBLIC_APIS = {
@@ -302,7 +299,6 @@ SITE_MEMBER_PAGES = {
     "/recommendations",
     "/music",
     "/books",
-    "/references",
 }
 SITE_MEMBER_APIS = {
     "/api/site/messages",
@@ -312,7 +308,6 @@ SITE_MEMBER_APIS = {
     "/api/books",
     "/api/site/photos",
     "/api/site/links",
-    "/api/references",
 }
 SITE_MEMBER_DATA_PREFIXES = (
     "moment_images/",
@@ -433,7 +428,6 @@ GUEST_PAGE_PERMISSIONS = (
     {"key": "guest:page:recommendations", "label": "内容"},
     {"key": "guest:page:music", "label": "歌单"},
     {"key": "guest:page:books", "label": "书架"},
-    {"key": "guest:page:references", "label": "参考项目"},
 )
 GUEST_PAGE_PERMISSION_KEYS = tuple(item["key"] for item in GUEST_PAGE_PERMISSIONS)
 GUEST_PAGE_LABELS = {item["key"]: item["label"] for item in GUEST_PAGE_PERMISSIONS}
@@ -574,7 +568,6 @@ PAGE_VIEW_PATHS = {
     "/aa",
     "/messages",
     "/workbench",
-    "/references",
     "/moments",
     "/map",
     "/downloads",
@@ -582,7 +575,6 @@ PAGE_VIEW_PATHS = {
     "/recommendations",
     "/music",
     "/books",
-    "/reporting",
 }
 PUBLIC_ACTIVITY_LABELS = {
     "message_create": "发表了留言",
@@ -597,12 +589,6 @@ PUBLIC_ACTIVITY_LABELS = {
     "book_download": "下载了一本电子书",
     "map_place_create": "新增了一个足迹",
 }
-REFERENCE_ITEM_RE = re.compile(
-    r'<article class="reference-item">\s*'
-    r'<a href="([^"]+)"[^>]*>(.*?)</a>\s*'
-    r'<p>(.*?)</p>\s*</article>',
-    re.DOTALL,
-)
 SHARE_RESOURCE_TYPES = {"book", "music", "workbench_asset"}
 DOWNLOAD_RESOURCE_TYPES = {"book", "music"}
 MESSAGE_FILE_MAX_BYTES = 500 * 1024 * 1024
@@ -2649,26 +2635,6 @@ def local_ips():
     return ips
 
 
-def reference_seed_rows():
-    """从静态参考项目页提取首次迁移数据。"""
-    path = STATIC_DIR / "references.html"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return []
-    rows = []
-    for index, match in enumerate(REFERENCE_ITEM_RE.finditer(text)):
-        url = html_unescape(match.group(1).strip())
-        title = re.sub(r"<[^>]+>", "", match.group(2))
-        description = re.sub(r"<[^>]+>", "", match.group(3))
-        title = re.sub(r"\s+", " ", html_unescape(title)).strip()
-        description = re.sub(r"\s+", " ", html_unescape(description)).strip()
-        if not title or not url.startswith(("http://", "https://")):
-            continue
-        rows.append((title[:200], url[:1000], description[:2000], index))
-    return rows
-
-
 def init_db():
     DATA_DIR.mkdir(exist_ok=True)
     BOOKMARK_FAVICON_DIR.mkdir(exist_ok=True)
@@ -4040,224 +4006,6 @@ CREATE INDEX IF NOT EXISTS idx_moment_files_moment ON moment_files(moment_id);
                 "INSERT INTO app_meta (key, value) VALUES ('downloads_guest_page_v1', ?)",
                 (now_text(),),
             )
-        reference_seeded = conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'reference_projects_seeded_v1'"
-        ).fetchone()
-        if not reference_seeded:
-            seed_rows = reference_seed_rows()
-            if seed_rows:
-                stamp = now_text()
-                conn.executemany(
-                    """INSERT INTO reference_projects
-                           (title, url, description, sort_order, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?)""",
-                    [(*row, stamp, stamp) for row in seed_rows],
-                )
-                conn.execute(
-                    "INSERT INTO app_meta (key, value) VALUES ('reference_projects_seeded_v1', ?)",
-                    (stamp,),
-                )
-        reference_pruned = conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'reference_projects_pruned_v2'"
-        ).fetchone()
-        if not reference_pruned:
-            # 2026-10 的几轮重构删掉了小游戏模块与站内电子书阅读器，参考项目清单跟着收敛一次：
-            # 以 static/references.html 为准，删掉已经不在清单里的条目、更新其余条目的文案与顺序。
-            # 只跑一次（带标记），之后页面内新增 / 编辑的条目不会再被动过。
-            seed_rows = reference_seed_rows()
-            keep_titles = {row[0] for row in seed_rows}
-            existing_ids = {
-                row["title"]: row["id"]
-                for row in conn.execute(
-                    "SELECT id, title FROM reference_projects"
-                ).fetchall()
-            }
-            for title, item_id in existing_ids.items():
-                if title not in keep_titles:
-                    conn.execute(
-                        "DELETE FROM reference_projects WHERE id = ?", (item_id,)
-                    )
-            stamp = now_text()
-            for title, url, description, sort_order in seed_rows:
-                item_id = existing_ids.get(title)
-                if item_id:
-                    conn.execute(
-                        """UPDATE reference_projects
-                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
-                           WHERE id = ?""",
-                        (url, description, sort_order, stamp, item_id),
-                    )
-                else:
-                    conn.execute(
-                        """INSERT INTO reference_projects
-                               (title, url, description, sort_order, created_at, updated_at)
-                           VALUES (?, ?, ?, ?, ?, ?)""",
-                        (title, url, description, sort_order, stamp, stamp),
-                    )
-            conn.execute(
-                "INSERT INTO app_meta (key, value) VALUES ('reference_projects_pruned_v2', ?)",
-                (stamp,),
-            )
-        reference_release_synced = conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261130'"
-        ).fetchone()
-        if not reference_release_synced:
-            target_title = "Error酱 2026-11-30 发布记录"
-            target = next(
-                (row for row in reference_seed_rows() if row[0] == target_title),
-                None,
-            )
-            if target:
-                title, url, description, sort_order = target
-                existing = conn.execute(
-                    "SELECT id FROM reference_projects WHERE title = ?",
-                    (title,),
-                ).fetchone()
-                stamp = now_text()
-                if existing:
-                    conn.execute(
-                        """UPDATE reference_projects
-                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
-                           WHERE id = ?""",
-                        (url, description, sort_order, stamp, existing["id"]),
-                    )
-                else:
-                    conn.execute(
-                        """INSERT INTO reference_projects
-                               (title, url, description, sort_order, created_at, updated_at)
-                           VALUES (?, ?, ?, ?, ?, ?)""",
-                        (title, url, description, sort_order, stamp, stamp),
-                    )
-                conn.execute(
-                    """INSERT INTO app_meta
-                           (key, value) VALUES ('reference_projects_release_20261130', ?)""",
-                    (stamp,),
-                )
-        reference_start_synced = conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261211'"
-        ).fetchone()
-        if not reference_start_synced:
-            # 2026-12-11 新增桌面起始页：把模块简介里的这一条同步进「参考项目」，
-            # 只跑一次，之后在站内手工编辑的文案不会再被静态种子覆盖。
-            target_title = "Error酱 / ErrorJ（本站自身）"
-            target = next(
-                (row for row in reference_seed_rows() if row[0] == target_title),
-                None,
-            )
-            if target:
-                title, url, description, sort_order = target
-                existing = conn.execute(
-                    "SELECT id FROM reference_projects WHERE title = ?",
-                    (title,),
-                ).fetchone()
-                if existing:
-                    conn.execute(
-                        """UPDATE reference_projects
-                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
-                           WHERE id = ?""",
-                        (url, description, sort_order, now_text(), existing["id"]),
-                    )
-                conn.execute(
-                    """INSERT INTO app_meta
-                           (key, value) VALUES ('reference_projects_release_20261211', ?)""",
-                    (now_text(),),
-                )
-        reference_start_redesign_synced = conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261213'"
-        ).fetchone()
-        if not reference_start_redesign_synced:
-            # 2026-12-13 起始页改版：把新的模块简介同步进「参考项目」，
-            # 只跑一次，之后在站内手工编辑的文案不会再被静态种子覆盖。
-            target_title = "Error酱 / ErrorJ（本站自身）"
-            target = next(
-                (row for row in reference_seed_rows() if row[0] == target_title),
-                None,
-            )
-            if target:
-                title, url, description, sort_order = target
-                existing = conn.execute(
-                    "SELECT id FROM reference_projects WHERE title = ?",
-                    (title,),
-                ).fetchone()
-                if existing:
-                    conn.execute(
-                        """UPDATE reference_projects
-                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
-                           WHERE id = ?""",
-                        (url, description, sort_order, now_text(), existing["id"]),
-                    )
-                conn.execute(
-                    """INSERT INTO app_meta
-                           (key, value) VALUES ('reference_projects_release_20261213', ?)""",
-                    (now_text(),),
-                )
-        reference_release_20261229_synced = conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'reference_projects_release_20261229'"
-        ).fetchone()
-        if not reference_release_20261229_synced:
-            # 2026-12-29 统一发布：把这次的功能摘要作为独立参考项目记录同步进库。
-            target_title = "Error酱 2026-12-29 发布记录"
-            target = next(
-                (row for row in reference_seed_rows() if row[0] == target_title),
-                None,
-            )
-            if target:
-                title, url, description, sort_order = target
-                existing = conn.execute(
-                    "SELECT id FROM reference_projects WHERE title = ?",
-                    (title,),
-                ).fetchone()
-                stamp = now_text()
-                if existing:
-                    conn.execute(
-                        """UPDATE reference_projects
-                           SET url = ?, description = ?, sort_order = ?, updated_at = ?
-                           WHERE id = ?""",
-                        (url, description, sort_order, stamp, existing["id"]),
-                    )
-                else:
-                    conn.execute(
-                        """INSERT INTO reference_projects
-                               (title, url, description, sort_order, created_at, updated_at)
-                           VALUES (?, ?, ?, ?, ?, ?)""",
-                        (title, url, description, sort_order, stamp, stamp),
-                    )
-                conn.execute(
-                    """INSERT INTO app_meta
-                           (key, value) VALUES ('reference_projects_release_20261229', ?)""",
-                    (stamp,),
-                )
-        reference_release_20261229_followup_synced = conn.execute(
-            "SELECT value FROM app_meta WHERE key = "
-            "'reference_projects_release_20261229_followup'"
-        ).fetchone()
-        if not reference_release_20261229_followup_synced:
-            # 同一发布记录的补充说明：只更新已有条目，不新增参考项目。
-            target_title = "Error酱 2026-12-29 发布记录"
-            target = next(
-                (row for row in reference_seed_rows() if row[0] == target_title),
-                None,
-            )
-            existing = conn.execute(
-                "SELECT id FROM reference_projects WHERE title = ?",
-                (target_title,),
-            ).fetchone()
-            if target and existing:
-                title, url, description, sort_order = target
-                stamp = now_text()
-                conn.execute(
-                    """UPDATE reference_projects
-                       SET url = ?, description = ?, sort_order = ?, updated_at = ?
-                       WHERE id = ?""",
-                    (url, description, sort_order, stamp, existing["id"]),
-                )
-                conn.execute(
-                    """INSERT INTO app_meta
-                           (key, value) VALUES (
-                               'reference_projects_release_20261229_followup', ?
-                           )""",
-                    (stamp,),
-                )
         seed_data(conn)
         conn.commit()
     finally:
@@ -8504,10 +8252,6 @@ def required_permission(path, method):
         return ""
     if path == "/api/site/reports" and method == "GET":
         return ""
-    if path == "/api/references":
-        return "" if method == "GET" else None
-    if re.fullmatch(r"/api/references/\d+", path):
-        return None
     if path == "/api/map/seen" and method == "POST":
         # 记录「已看到标记」是读状态，任何登录账号都可以
         return ""
@@ -12638,10 +12382,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
             self.log_page_view(path)
             self.send_file("register.html")
             return
-        if path == "/reporting":
-            self.log_page_view(path)
-            self.send_file("reporting.html")
-            return
         if path == "/prompts":
             self.send_response(302)
             self.send_header("Location", "/workbench?view=prompts")
@@ -12696,8 +12436,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.send_file("workbench.html")
             elif path == "/agent":
                 self.send_file("agent.html")
-            elif path == "/references":
-                self.send_file("references.html")
             elif path == "/moments":
                 self.send_file("moments.html")
             elif path == "/map":
@@ -12841,8 +12579,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_admin_upload_limits()
             elif path == "/api/admin/guest-message-settings":
                 self.api_admin_guest_message_settings()
-            elif path == "/api/references":
-                self.api_reference_projects()
             elif re.fullmatch(r"/api/recommendations/\d+/icon", path):
                 self.api_recommendation_icon(path)
             elif path == "/api/site/photos":
@@ -13074,8 +12810,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_admin_user_password(path, payload)
             elif path == "/api/recommendations":
                 self.api_recommendation_create(payload)
-            elif path == "/api/references":
-                self.api_reference_create(payload)
             elif path == "/api/recommendations/images":
                 self.api_recommendation_image_upload(payload)
             elif path == "/api/site/photos":
@@ -13197,8 +12931,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_prompt_item(path)
             elif re.fullmatch(r"/api/site/music/\d+", path):
                 self.api_site_music_item(path)
-            elif re.fullmatch(r"/api/references/\d+", path):
-                self.api_reference_item(path)
             else:
                 api_error(self, 404, "接口不存在。")
         except Exception as exc:
@@ -13248,8 +12980,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
                 self.api_site_photo_delete(path)
             elif re.fullmatch(r"/api/site/music/\d+", path):
                 self.api_site_music_item(path)
-            elif re.fullmatch(r"/api/references/\d+", path):
-                self.api_reference_item(path)
             elif re.fullmatch(r"/api/site/links/\d+", path):
                 self.api_site_link_delete(path)
             elif re.fullmatch(r"/api/prompts/\d+", path):
@@ -16736,96 +16466,6 @@ class InventoryHandler(BaseHTTPRequestHandler):
             target_id=moment_id,
         )
         self.send_json(200, {"id": moment_id})
-
-    # ---------- 参考项目 ----------
-
-    def reference_payload(self, payload, current=None):
-        current = current or {}
-        title = str(payload.get("title", current.get("title", "")) or "").strip()[:200]
-        url = str(payload.get("url", current.get("url", "")) or "").strip()[:1000]
-        description = str(
-            payload.get("description", current.get("description", "")) or ""
-        ).strip()[:2000]
-        if not title:
-            raise ValueError("项目名称不能为空。")
-        parsed = urlsplit(url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise ValueError("项目链接必须是有效的 http:// 或 https:// 地址。")
-        try:
-            sort_order = int(payload.get("sort_order", current.get("sort_order", 0)) or 0)
-        except (TypeError, ValueError):
-            raise ValueError("排序值必须是整数。")
-        return title, url, description, sort_order
-
-    def api_reference_projects(self):
-        self.send_json(
-            200,
-            query(
-                """SELECT id, title, url, description, sort_order,
-                          created_at, updated_at
-                   FROM reference_projects
-                   ORDER BY sort_order, id"""
-            ),
-        )
-
-    def api_reference_create(self, payload):
-        try:
-            title, url, description, sort_order = self.reference_payload(payload)
-        except ValueError as exc:
-            api_error(self, 400, str(exc))
-            return
-        stamp = now_text()
-        item_id = execute(
-            """INSERT INTO reference_projects
-                   (title, url, description, sort_order, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (title, url, description, sort_order, stamp, stamp),
-        )
-        self.log_activity(
-            "reference_create",
-            f"新增参考项目：{title}",
-            target_type="reference",
-            target_id=item_id,
-        )
-        self.send_json(200, {"id": item_id})
-
-    def api_reference_item(self, path):
-        item_id = int(path.rsplit("/", 1)[1])
-        current = query_one("SELECT * FROM reference_projects WHERE id = ?", (item_id,))
-        if not current:
-            api_error(self, 404, "参考项目不存在。")
-            return
-        if self.command == "DELETE":
-            execute("DELETE FROM reference_projects WHERE id = ?", (item_id,))
-            self.log_activity(
-                "reference_delete",
-                f"删除参考项目：{current.get('title') or item_id}",
-                target_type="reference",
-                target_id=item_id,
-            )
-            self.send_json(200, {"ok": True})
-            return
-        payload = get_payload(self)
-        if payload is None:
-            return
-        try:
-            title, url, description, sort_order = self.reference_payload(payload, current)
-        except ValueError as exc:
-            api_error(self, 400, str(exc))
-            return
-        execute(
-            """UPDATE reference_projects
-               SET title = ?, url = ?, description = ?, sort_order = ?, updated_at = ?
-               WHERE id = ?""",
-            (title, url, description, sort_order, now_text(), item_id),
-        )
-        self.log_activity(
-            "reference_update",
-            f"编辑参考项目：{title}",
-            target_type="reference",
-            target_id=item_id,
-        )
-        self.send_json(200, {"id": item_id})
 
     # ---------- 限时分享 ----------
 

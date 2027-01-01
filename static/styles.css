@@ -7,25 +7,25 @@
   --ink-2: #4b5563;
   --ink-3: #6b7280;
   --line: #e5e7eb;
-  /* 品牌主色：全站统一用 #7B68EE（浅色）/ #A78BFA（深色），和其余页面一致 */
-  --accent: #6554d8;
-  --accent-soft: #efedff;
-  --accent-ink: #5d4fd1;
-  --warn: #b45309;
-  --warn-soft: #fdeed3;
-  --danger: #b42318;
-  --danger-soft: #fbe4e1;
-  --info: #6554d8;
-  --info-soft: #efedff;
-  --shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 8px 24px rgba(17, 24, 39, 0.06);
-  --topbar-bg: rgba(255, 255, 255, 0.96);
-  --toolbar-bg: rgba(255, 255, 255, 0.94);
-  --bottomnav-bg: rgba(255, 255, 255, 0.97);
-  --backdrop: rgba(17, 24, 39, 0.32);
-  --modal-backdrop: rgba(17, 24, 39, 0.5);
-  --btn-primary-hover: #5546c4;
-  --btn-danger-hover: #9f1f15;
-  --focus-ring: rgba(123, 104, 238, 0.18);
+  /* 主题强调色：与全站 v2.0 规范统一（GitHub 蓝） */
+  --accent: #0969da;
+  --accent-soft: rgba(9, 105, 218, 0.08);
+  --accent-ink: #0969da;
+  --warn: #9a6700;
+  --warn-soft: #fff8c5;
+  --danger: #cf222e;
+  --danger-soft: #ffebe9;
+  --info: #59636e;
+  --info-soft: #eef1f5;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --topbar-bg: #ffffff;
+  --toolbar-bg: #f6f7f9;
+  --bottomnav-bg: #ffffff;
+  --backdrop: rgba(15, 23, 42, 0.36);
+  --modal-backdrop: rgba(15, 23, 42, 0.5);
+  --btn-primary-hover: #0550ae;
+  --btn-danger-hover: #a40e26;
+  --focus-ring: rgba(9, 105, 218, 0.14);
   --topbar-h: 60px;
   --bottom-h: 64px;
   --head-h: 66px;
@@ -41,24 +41,24 @@
   --ink-2: #d4d4d4;
   --ink-3: #a3a3a3;
   --line: #3f3f46;
-  --accent: #a78bfa;
-  --accent-soft: #322d4c;
-  --accent-ink: #c4b5fd;
-  --warn: #fbbf24;
-  --warn-soft: #3b2f14;
-  --danger: #f87171;
-  --danger-soft: #3d1d1b;
-  --info: #a78bfa;
-  --info-soft: #322d4c;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-  --topbar-bg: rgba(38, 38, 38, 0.96);
-  --toolbar-bg: rgba(23, 23, 23, 0.94);
-  --bottomnav-bg: rgba(38, 38, 38, 0.97);
-  --backdrop: rgba(0, 0, 0, 0.5);
-  --modal-backdrop: rgba(0, 0, 0, 0.6);
-  --btn-primary-hover: #b8a3ff;
-  --btn-danger-hover: #c2413a;
-  --focus-ring: rgba(167, 139, 250, 0.24);
+  --accent: #1f6feb;
+  --accent-soft: rgba(88, 166, 255, 0.14);
+  --accent-ink: #58a6ff;
+  --warn: #d29922;
+  --warn-soft: rgba(210, 153, 34, 0.16);
+  --danger: #f85149;
+  --danger-soft: rgba(248, 81, 73, 0.16);
+  --info: #8b949e;
+  --info-soft: #25282e;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.32), 0 10px 28px rgba(0, 0, 0, 0.42);
+  --topbar-bg: #1d1f23;
+  --toolbar-bg: #141517;
+  --bottomnav-bg: #1d1f23;
+  --backdrop: rgba(0, 0, 0, 0.55);
+  --modal-backdrop: rgba(0, 0, 0, 0.68);
+  --btn-primary-hover: #2772e8;
+  --btn-danger-hover: #da3633;
+  --focus-ring: rgba(88, 166, 255, 0.22);
   color-scheme: dark;
 }
 
@@ -151,8 +151,8 @@ select {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 textarea {
@@ -300,7 +300,7 @@ i {
   align-items: center;
   gap: 9px;
   text-decoration: none;
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 
 .site-header .brand-icon {
@@ -337,8 +337,8 @@ i {
 
 .site-header .nav-item:hover,
 .site-header .nav-item.active {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .site-header .header-actions {
@@ -376,14 +376,14 @@ i {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .brand-text {
   font-size: 16px;
   font-weight: 700;
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 
 .main-nav {
@@ -422,8 +422,8 @@ i {
 
 .nav-link.active,
 .bottom-link.active {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -658,7 +658,7 @@ body.head-hidden #page-stock .toolbar {
 }
 
 .stat-label i {
-  color: var(--accent);
+  color: var(--ink-3);
 }
 
 .stat-value {
@@ -692,7 +692,7 @@ body.head-hidden #page-stock .toolbar {
 }
 
 .panel-title i {
-  color: var(--accent);
+  color: var(--ink-3);
 }
 
 .panel-footer {
@@ -765,8 +765,8 @@ body.head-hidden #page-stock .toolbar {
 }
 
 .badge-accent {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 .badge-warn {
@@ -927,8 +927,8 @@ body.head-hidden .location-panel {
 .location-all.active,
 .category-all:hover,
 .category-all.active {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -948,8 +948,8 @@ body.head-hidden .location-panel {
 
 .tree-node:hover,
 .tree-node.active {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .tree-node .twisty {
@@ -1155,7 +1155,7 @@ body.head-hidden .location-panel {
 }
 
 .category-icon {
-  color: var(--accent);
+  color: var(--ink-2);
 }
 
 .category-icon svg {
@@ -1346,8 +1346,8 @@ body.head-hidden .location-panel {
 }
 
 .toast.success {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--toast-bg, #20232a);
+  color: var(--toast-ink, #ffffff);
 }
 
 .toast.error {
@@ -1378,12 +1378,12 @@ body.head-hidden .location-panel {
 }
 
 .theme-float:hover {
-  border-color: var(--accent);
+  border-color: var(--flat-border-strong, var(--ink-3));
 }
 
 /* 点按反馈只留给 :active；没有 hover 能力的设备不要卡住悬停的高亮圈 */
 .theme-float:active {
-  border-color: var(--accent);
+  border-color: var(--flat-border-strong, var(--ink-3));
 }
 
 @media (hover: none) {
@@ -1579,14 +1579,14 @@ body.head-hidden .location-panel {
 
 .dropzone:hover,
 .dropzone.drag {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--ink);
+  background: var(--surface-2);
 }
 
 .dropzone i {
   width: 34px;
   height: 34px;
-  color: var(--accent);
+  color: var(--ink-2);
 }
 
 .dropzone input {
@@ -1659,7 +1659,7 @@ body.head-hidden .location-panel {
 
 .manage-tab.active {
   background: var(--surface);
-  color: var(--accent-ink);
+  color: var(--ink);
   box-shadow: 0 1px 3px rgba(18, 32, 32, 0.12);
 }
 

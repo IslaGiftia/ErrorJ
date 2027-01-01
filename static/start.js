@@ -128,11 +128,6 @@
       re: /^\/recommendations(?:\/|$)/,
       guest: "guest:page:recommendations",
       label: "内容"
-    },
-    {
-      re: /^\/references(?:\/|$)/,
-      guest: "guest:page:references",
-      label: "参考项目"
     }
   ];
 
@@ -573,7 +568,7 @@
   function pageRuleFor(path) {
     if (!path) return null;
     if (path === "/" || path === "/index.html" || path === "/start") return null;
-    if (path === "/login" || path === "/register" || path === "/reporting") {
+    if (path === "/login" || path === "/register") {
       return null;
     }
     if (path === "/docs" || path.indexOf("/docs/") === 0) return null;

@@ -6,16 +6,16 @@
   --pin-faint: #a4acb9;
   --pin-border: #e3e6eb;
   --pin-hover: #eef0f4;
-  --pin-accent: #6554d8;
-  --pin-accent-hover: #5546c4;
-  --pin-accent-soft: #efedff;
-  --pin-active: #6554d8;
-  --pin-active-hover: #5546c4;
-  --pin-danger: #d64545;
-  --pin-danger-soft: #fff0f0;
-  --pin-note-bg: color-mix(in srgb, var(--pin-accent) 11%, var(--pin-surface));
-  --pin-note-text: var(--pin-accent);
-  --pin-note-border: color-mix(in srgb, var(--pin-accent) 45%, var(--pin-border));
+  --pin-accent: #0969da;
+  --pin-accent-hover: #0550ae;
+  --pin-accent-soft: rgba(9, 105, 218, 0.08);
+  --pin-active: #0969da;
+  --pin-active-hover: #0550ae;
+  --pin-danger: #cf222e;
+  --pin-danger-soft: #ffebe9;
+  --pin-note-bg: var(--flat-surface-2, #eef1f5);
+  --pin-note-text: var(--flat-ink-2, #424a53);
+  --pin-note-border: var(--flat-border-strong, #bec7d2);
   --pin-shadow: 0 1px 3px rgba(24, 31, 45, 0.06);
   --pin-modal-backdrop: rgba(24, 28, 38, 0.38);
   color-scheme: light;
@@ -29,11 +29,11 @@
   --pin-faint: #71717a;
   --pin-border: #3f3f46;
   --pin-hover: #323238;
-  --pin-accent: #a78bfa;
-  --pin-accent-hover: #b8a3ff;
-  --pin-accent-soft: #322d4c;
-  --pin-active: #a78bfa;
-  --pin-active-hover: #c4b5fd;
+  --pin-accent: #1f6feb;
+  --pin-accent-hover: #2772e8;
+  --pin-accent-soft: rgba(88, 166, 255, 0.14);
+  --pin-active: #1f6feb;
+  --pin-active-hover: #2772e8;
   --pin-danger: #f87171;
   --pin-danger-soft: #3d2020;
   --pin-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
@@ -122,8 +122,8 @@ svg {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius);
-  background: var(--pin-accent-soft);
-  color: var(--pin-accent);
+  background: var(--flat-icon-bg, var(--pin-hover));
+  color: var(--pin-text);
 }
 
 .pin-brand-icon svg {
@@ -170,8 +170,8 @@ svg {
 }
 
 .pin-search input:focus {
-  border-color: var(--pin-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pin-accent) 18%, transparent);
+  border-color: var(--pin-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
   background: var(--pin-surface);
 }
 
@@ -295,8 +295,9 @@ svg {
 }
 
 .pin-view-toggle button.active {
-  background: var(--pin-accent);
-  color: var(--on-accent);
+  background: var(--flat-selected, var(--pin-hover));
+  color: var(--pin-text);
+  font-weight: 600;
 }
 
 .pin-layout {
@@ -344,28 +345,28 @@ svg {
 }
 
 .pin-folder-row.active {
-  background: var(--pin-active);
-  border-left-color: var(--pin-active-hover);
-  color: var(--on-accent);
+  background: var(--flat-selected, var(--pin-hover));
+  border-left-color: var(--pin-text);
+  color: var(--pin-text);
   font-weight: 600;
 }
 
 .pin-folder-row.active svg,
 .pin-folder-row.active .pin-folder-count,
 .pin-folder-row.active .pin-folder-actions button {
-  color: #fff;
+  color: var(--pin-text);
 }
 
 .pin-folder-row.active .pin-folder-count {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--pin-surface);
 }
 
 .pin-folder-row.drop-before {
-  box-shadow: inset 0 3px 0 var(--pin-accent);
+  box-shadow: inset 0 3px 0 var(--pin-text);
 }
 
 .pin-folder-row.drop-after {
-  box-shadow: inset 0 -3px 0 var(--pin-accent);
+  box-shadow: inset 0 -3px 0 var(--pin-text);
 }
 
 .pin-folder-toggle,
@@ -396,12 +397,12 @@ svg {
 }
 
 .pin-folder-row.active .pin-folder-toggle {
-  color: #fff;
+  color: var(--pin-text);
 }
 
 .pin-folder-row.drag-over {
-  background: color-mix(in srgb, var(--pin-accent) 18%, var(--pin-surface));
-  border-left-color: var(--pin-accent);
+  background: var(--flat-selected, var(--pin-hover));
+  border-left-color: var(--pin-text);
 }
 
 .pin-folder-row svg {
@@ -412,7 +413,7 @@ svg {
 }
 
 .pin-folder-row.active svg {
-  color: var(--pin-accent);
+  color: var(--pin-text);
 }
 
 .pin-folder-name {
@@ -482,9 +483,9 @@ svg {
 }
 
 .pin-new-folder:hover {
-  border-color: var(--pin-accent);
-  background: var(--pin-accent-soft);
-  color: var(--pin-accent);
+  border-color: var(--flat-border-strong, var(--pin-muted));
+  background: var(--pin-hover);
+  color: var(--pin-text);
 }
 
 .pin-content {
@@ -538,9 +539,10 @@ svg {
 }
 
 .pin-sort-bar button.active {
-  border-color: var(--pin-accent);
-  background: var(--pin-accent);
-  color: var(--on-accent);
+  border-color: var(--flat-border-strong, var(--pin-border));
+  background: var(--flat-selected, var(--pin-hover));
+  color: var(--pin-text);
+  font-weight: 600;
 }
 
 .pin-sort-bar .pin-broken-filter {
@@ -636,7 +638,7 @@ svg {
 }
 
 .pin-grid-section.drag-over {
-  box-shadow: 0 0 0 2px var(--pin-accent), var(--pin-shadow);
+  box-shadow: 0 0 0 2px var(--pin-text), var(--pin-shadow);
 }
 
 .pin-grid-section-toggle {
@@ -648,7 +650,7 @@ svg {
 .pin-grid-section-head > svg {
   width: 16px;
   height: 16px;
-  color: var(--pin-accent);
+  color: var(--pin-muted);
 }
 
 .pin-grid-section-title {
@@ -692,7 +694,7 @@ svg {
 }
 
 .pin-bookmark-card:hover {
-  background: color-mix(in srgb, var(--pin-accent) 9%, var(--pin-surface));
+  background: var(--pin-hover);
 }
 
 .pin-bookmark-card.dragging,
@@ -705,11 +707,11 @@ svg {
 }
 
 .pin-bookmark-card.drop-before {
-  box-shadow: inset 0 2px 0 var(--pin-accent);
+  box-shadow: inset 0 2px 0 var(--pin-text);
 }
 
 .pin-bookmark-card.drop-after {
-  box-shadow: inset 0 -2px 0 var(--pin-accent);
+  box-shadow: inset 0 -2px 0 var(--pin-text);
 }
 
 .pin-favicon-wrap {
@@ -739,8 +741,8 @@ svg {
   align-items: center;
   justify-content: center;
   border-radius: 3px;
-  background: var(--pin-accent-soft);
-  color: var(--pin-accent);
+  background: var(--flat-surface-2, var(--pin-hover));
+  color: var(--pin-muted);
   font-size: 9px;
   font-weight: 800;
 }
@@ -816,7 +818,7 @@ svg {
 }
 
 .pin-link-status.checking {
-  color: var(--pin-accent);
+  color: var(--pin-muted);
   animation: pin-spin 0.9s linear infinite;
 }
 
@@ -855,7 +857,7 @@ svg {
 .pin-list-title svg {
   width: 17px;
   height: 17px;
-  color: var(--pin-accent);
+  color: var(--pin-muted);
 }
 
 .pin-list-title span {
@@ -918,13 +920,14 @@ svg {
 }
 
 .pin-list-row.selected {
-  background: var(--pin-accent-soft);
+  background: var(--flat-selected, var(--pin-hover));
 }
 
 .pin-list-check {
   width: 16px;
   height: 16px;
   margin: 0;
+  accent-color: var(--flat-accent, var(--pin-accent));
 }
 
 .pin-list-title-link {
@@ -988,7 +991,7 @@ svg {
 .pin-empty svg {
   width: 34px;
   height: 34px;
-  color: var(--pin-accent);
+  color: var(--pin-muted);
 }
 
 .pin-modal-overlay {
@@ -1064,8 +1067,8 @@ svg {
 .pin-modal-body input:focus,
 .pin-modal-body select:focus,
 .pin-modal-body textarea:focus {
-  border-color: var(--pin-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pin-accent) 18%, transparent);
+  border-color: var(--pin-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .pin-modal-actions {

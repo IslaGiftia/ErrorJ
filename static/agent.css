@@ -1,7 +1,7 @@
 .agent-page {
-  --agent-accent: var(--primary, #7b68ee);
-  --agent-accent-strong: var(--primary-strong, #5d4fd1);
-  --agent-soft: color-mix(in srgb, var(--agent-accent) 10%, var(--panel));
+  --agent-accent: var(--flat-accent, #0969da);
+  --agent-accent-strong: var(--flat-accent-hover, #0550ae);
+  --agent-soft: var(--flat-surface-2, var(--bg-soft));
   --agent-radius-sm: 8px;
   --agent-radius: 12px;
   --agent-control-height: 40px;
@@ -230,9 +230,10 @@
 }
 
 .agent-console-nav a.is-active {
-  border-color: color-mix(in srgb, var(--agent-accent) 24%, var(--line));
-  background: var(--agent-soft);
-  color: var(--agent-accent-strong);
+  border-color: var(--flat-border-strong, var(--line));
+  background: var(--flat-selected, var(--bg-soft));
+  color: var(--text);
+  font-weight: 600;
 }
 
 .agent-console-nav a:active {
@@ -313,7 +314,7 @@
 }
 
 .agent-console-intro > div:first-child > span {
-  color: var(--agent-accent-strong);
+  color: var(--muted);
   font-size: var(--agent-text-xs);
   font-weight: 600;
 }
@@ -372,10 +373,10 @@
   width: 32px;
   height: 32px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--agent-accent) 20%, var(--line));
+  border: 1px solid var(--line);
   border-radius: var(--agent-radius-sm);
-  background: var(--agent-soft);
-  color: var(--agent-accent-strong);
+  background: var(--flat-icon-bg, var(--bg-soft));
+  color: var(--text);
 }
 
 .agent-section-icon svg {
@@ -515,7 +516,7 @@
 }
 
 .agent-switch input:focus-visible + span {
-  outline: 2px solid color-mix(in srgb, var(--agent-accent) 58%, transparent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: 2px;
 }
 
@@ -543,8 +544,8 @@
 .agent-console-section input:not([type="checkbox"]):focus,
 .agent-console-section select:focus,
 .agent-console-section textarea:focus {
-  border-color: color-mix(in srgb, var(--agent-accent) 55%, var(--line));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-accent) 10%, transparent);
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .agent-console-section .agent-section-filter input,
@@ -655,7 +656,7 @@
 }
 
 .agent-idle-actions button:hover {
-  border-color: var(--primary);
+  border-color: var(--flat-border-strong, var(--line));
 }
 
 .agent-idle-actions button:disabled {
@@ -697,13 +698,13 @@
 }
 
 .agent-idle-limits button:hover {
-  border-color: var(--primary);
+  border-color: var(--flat-border-strong, var(--line));
 }
 
 .agent-idle-preview {
   margin-top: 12px;
   padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--line));
+  border: 1px solid var(--line);
   border-radius: var(--agent-radius);
   background: var(--bg-soft);
   font-size: var(--agent-text-sm);
@@ -725,7 +726,7 @@
 }
 
 .agent-idle-run-status {
-  color: var(--primary);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -1141,7 +1142,7 @@
   height: 7px;
   margin-top: 6px;
   border-radius: 50%;
-  background: var(--agent-accent);
+  background: var(--muted);
 }
 
 .agent-timeline-item.is-done .agent-timeline-dot {
@@ -1257,7 +1258,7 @@
 
 .agent-reflection-block.is-dream {
   padding-left: 12px;
-  border-left: 2px solid color-mix(in srgb, var(--agent-accent) 28%, transparent);
+  border-left: 2px solid var(--flat-border-strong, var(--line));
 }
 
 .agent-reflection-block ul {
@@ -1289,7 +1290,7 @@
 }
 
 .agent-important-date-grid strong {
-  color: var(--agent-accent);
+  color: var(--text);
   font-size: var(--agent-text-xs);
 }
 
@@ -1525,7 +1526,7 @@
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--agent-accent) 26%, var(--line));
+  border: 1px solid var(--line);
   border-radius: var(--agent-radius);
   background: var(--agent-soft);
 }
@@ -1670,7 +1671,7 @@
 .agent-sticker-category-form {
   grid-template-columns: minmax(0, 1fr) auto auto;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--agent-accent) 28%, var(--line));
+  border: 1px solid var(--line);
   border-radius: var(--agent-radius);
   background: var(--agent-soft);
 }
@@ -1710,10 +1711,10 @@
   justify-content: center;
   gap: 8px;
   padding: 0 16px;
-  border: 1px solid color-mix(in srgb, var(--agent-accent) 48%, var(--line));
+  border: 1px solid var(--flat-border-strong, var(--line));
   border-radius: var(--agent-radius-sm);
   background: var(--agent-soft);
-  color: var(--agent-accent-strong);
+  color: var(--text);
   font-size: var(--agent-text-sm);
   font-weight: 500;
   cursor: pointer;
@@ -1804,7 +1805,7 @@
 .agent-sticker-bulk {
   grid-template-columns: 1fr;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--agent-accent) 30%, var(--line));
+  border: 1px solid var(--line);
   border-radius: var(--agent-radius);
   background: var(--agent-soft);
 }
@@ -1819,7 +1820,7 @@
 .agent-sticker-bulk-metadata {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
   padding-top: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--agent-accent) 20%, var(--line));
+  border-top: 1px solid var(--line);
 }
 
 .agent-sticker-bulk-library {
@@ -1827,7 +1828,7 @@
 }
 
 .agent-sticker-bulk-row > span {
-  color: var(--agent-accent-strong);
+  color: var(--text);
   font-size: var(--agent-text-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -2011,9 +2012,9 @@
   }
 
   .agent-console-nav a.is-active:hover {
-    border-color: color-mix(in srgb, var(--agent-accent) 24%, var(--line));
-    background: var(--agent-soft);
-    color: var(--agent-accent-strong);
+    border-color: var(--flat-border-strong, var(--line));
+    background: var(--flat-selected, var(--bg-soft));
+    color: var(--text);
   }
 
   .agent-primary-action:hover,
@@ -2024,8 +2025,8 @@
   .agent-memory-item button:hover,
   .agent-member-actions button:hover,
   .agent-timeline-actions button:hover {
-    border-color: color-mix(in srgb, var(--agent-accent) 35%, var(--line));
-    color: var(--agent-accent-strong);
+    border-color: var(--flat-border-strong, var(--line));
+    color: var(--text);
   }
 }
 

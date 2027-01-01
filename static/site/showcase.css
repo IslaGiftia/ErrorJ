@@ -1,0 +1,617 @@
+/*
+ * 首页 v4.0 极简无边框实时展演区（足迹 / 起始页 / 下载+文档并排）与页脚样式
+ * 原则：无窗口边框、无顶栏圆点、无切换按钮、无暂停键、无底部 CTA 钮，
+ * 仅保留原生视网膜清晰度实时渲染画面与极克制悬停微浮点击进入交互。
+ */
+
+/* 首屏无文字大号级联双折线流光向下箭头 */
+.hero-scroll-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  margin: 42px auto 0;
+  border-radius: 50%;
+  color: var(--flat-ink-2, var(--muted));
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 240ms ease-out,
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hero-scroll-arrow:hover {
+  color: var(--flat-ink, var(--text));
+  transform: translateY(4px);
+}
+
+[data-theme="dark"] .hero-scroll-arrow {
+  color: hsla(0, 0%, 100%, 0.72);
+}
+
+[data-theme="dark"] .hero-scroll-arrow:hover {
+  color: #ffffff;
+}
+
+.hero-scroll-arrow svg {
+  width: 36px;
+  height: 42px;
+  overflow: visible;
+}
+
+.hero-chevron {
+  opacity: 0.24;
+  animation: heroChevronCascade 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.hero-chevron--2 {
+  animation-delay: 0.28s;
+}
+
+@keyframes heroChevronCascade {
+  0% {
+    opacity: 0.2;
+    transform: translateY(-2px);
+  }
+  45% {
+    opacity: 0.92;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateY(8px);
+  }
+}
+
+/* 展演主容器：透明铺于全页固定雨幕之上，零视觉断层 */
+.home-showcase {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+}
+
+.showcase-section {
+  position: relative;
+  padding: 112px 0;
+  overflow: visible;
+}
+
+.showcase-section:first-child {
+  padding-top: 88px;
+}
+
+.showcase-inner {
+  position: relative;
+  z-index: 2;
+  width: min(100% - 48px, 1140px);
+  margin: 0 auto;
+}
+
+@media (min-width: 1024px) {
+  .showcase-inner {
+    width: min(100% - 144px, 1140px);
+  }
+}
+
+@media (min-width: 1560px) {
+  .showcase-inner {
+    width: min(100% - 160px, 1280px);
+  }
+}
+
+/* 滚动显现动效（仅 JS 启用后生效） */
+body.has-showcase-reveal .showcase-section {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 680ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.has-showcase-reveal .showcase-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 极简居中标题区（无多余胶囊标签、无冗余装饰） */
+.showcase-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.showcase-title {
+  margin: 0;
+  color: var(--flat-ink, var(--text));
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.showcase-desc {
+  margin: 0;
+  max-width: 620px;
+  color: var(--flat-muted, var(--muted));
+  font-size: 16px;
+  line-height: 1.72;
+}
+
+[data-theme="dark"] .showcase-desc {
+  color: hsla(0, 0%, 100%, 0.56);
+}
+
+.showcase-updating {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--flat-ink-2, var(--text));
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .showcase-updating {
+  color: hsla(0, 0%, 100%, 0.78);
+}
+
+/* 足迹展区专属：西安羽化线稿低透明度艺术底纹（登录有权限实时地图模式下在背后若隐若现） */
+.showcase-map-backdrop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: min(1160px, 118vw);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -52%);
+  pointer-events: none;
+  opacity: 0.14;
+  transition: opacity 400ms ease;
+}
+
+[data-theme="dark"] .showcase-map-backdrop {
+  opacity: 0.2;
+}
+
+.showcase-section.is-map-guest .showcase-map-backdrop {
+  opacity: 0;
+}
+
+.showcase-map-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 3D 透视容器（足迹 / 起始页随滚动完全展示时轻微向后仰，悬停平滑回正） */
+.showcase-perspective {
+  width: 100%;
+  max-width: 1040px;
+  margin: 44px auto 0;
+  perspective: 1400px;
+  perspective-origin: center center;
+}
+
+.showcase-perspective .live-stage {
+  margin-top: 0;
+}
+
+/* 居中全宽无边框实时渲染舞台（足迹 / 起始页） */
+.live-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 1040px;
+  aspect-ratio: 16 / 10;
+  margin: 44px auto 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--flat-surface, var(--panel));
+  box-shadow: 0 24px 68px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  text-decoration: none;
+  cursor: pointer;
+  transform: translateZ(0) scale(1);
+  transition:
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.live-stage--tilt {
+  transform: rotateX(var(--tilt-x, 0deg)) translateZ(0) scale(1);
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"] .live-stage {
+  background: #101215;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.44);
+}
+
+.live-stage:hover,
+.live-stage:focus-visible {
+  transform: translateZ(0) scale(1.012);
+  box-shadow: 0 32px 84px rgba(15, 23, 42, 0.16);
+}
+
+.live-stage--tilt:hover,
+.live-stage--tilt:focus-visible {
+  transform: rotateX(0deg) translateZ(0) scale(1.012);
+}
+
+[data-theme="dark"] .live-stage:hover,
+[data-theme="dark"] .live-stage:focus-visible {
+  box-shadow: 0 36px 96px rgba(0, 0, 0, 0.62);
+}
+
+/* 足迹游客态：直接用透明羽化西安线稿融于画布（无实底盒、无阴影盒、无边框） */
+.live-stage--map.is-guest-art {
+  max-width: 680px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.live-stage--map.is-guest-art:hover,
+.live-stage--map.is-guest-art:focus-visible {
+  transform: rotateX(0deg) translateZ(0) scale(1.022);
+  box-shadow: none;
+}
+
+.live-stage-guest-art {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.live-stage--map.is-guest-art .live-stage-guest-art {
+  display: flex;
+}
+
+.live-stage--map.is-guest-art .live-slide {
+  display: none;
+}
+
+.live-stage-guest-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 实时 iframe 画面层（禁用内部交互，原生分辨率等比缩放） */
+.live-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s 680ms;
+}
+
+.live-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+.live-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  background: transparent;
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 回退图片（仅用于游客被禁用下载页时自动优雅降级，或 iframe 首帧载入前垫底） */
+.live-fallback-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+}
+
+/* 浅/深双套图自动跟随主题 */
+.theme-art--dark {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-art--light {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-art--dark {
+  display: block;
+}
+
+/* 下载 + 文档 左右 1:1 并排展演区（无冗余总标题） */
+.showcase-duo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+  align-items: stretch;
+}
+
+.showcase-duo-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+
+.showcase-duo-col .showcase-head {
+  gap: 10px;
+}
+
+.showcase-duo-col .showcase-title {
+  font-size: 30px;
+}
+
+.showcase-duo-col .showcase-desc {
+  max-width: 480px;
+  font-size: 15px;
+  min-height: 52px;
+}
+
+.showcase-duo-col .live-stage {
+  max-width: none;
+  margin-top: 28px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+[data-theme="dark"] .showcase-duo-col .live-stage {
+  background: rgba(14, 22, 36, 0.46);
+  border-color: hsla(0, 0%, 100%, 0.09);
+}
+
+/* 页面最底部页脚：透明铺于雨幕之上，居中备案号 + 右下角举报入口 */
+.home-footer {
+  position: relative;
+  z-index: 2;
+  border-top: 1px solid var(--flat-border-soft, var(--line));
+  background: transparent;
+}
+
+.home-footer-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100% - 48px, 1140px);
+  min-height: 76px;
+  margin: 0 auto;
+  padding: 20px 0 max(22px, env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .home-footer-inner {
+    width: min(100% - 144px, 1140px);
+  }
+}
+
+@media (min-width: 1560px) {
+  .home-footer-inner {
+    width: min(100% - 160px, 1280px);
+  }
+}
+
+.home-footer .landing-record {
+  opacity: 0.66;
+}
+
+.home-footer-report {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.home-footer-report-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 100px;
+  color: var(--flat-muted, var(--muted));
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.home-footer-report-link:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--flat-ink, var(--text));
+}
+
+[data-theme="dark"] .home-footer-report-link:hover {
+  background: hsla(0, 0%, 100%, 0.1);
+  color: #ffffff;
+}
+
+.home-footer-report-tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  padding: 6px 10px;
+  border: 1px solid var(--flat-border, var(--line));
+  border-radius: var(--flat-radius-control, 6px);
+  background: var(--flat-surface, var(--panel));
+  color: var(--flat-ink-2, var(--muted));
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: var(--flat-shadow-pop, var(--shadow));
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out,
+    visibility 150ms ease-out;
+}
+
+.home-footer-report:hover .home-footer-report-tip,
+.home-footer-report:focus-within .home-footer-report-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+@media (max-width: 900px) {
+  .showcase-duo-grid {
+    grid-template-columns: 1fr;
+    gap: 72px;
+  }
+
+  .showcase-duo-col .showcase-desc {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .showcase-section {
+    padding: 72px 0;
+  }
+
+  .showcase-section:first-child {
+    padding-top: 56px;
+  }
+
+  .showcase-inner {
+    width: calc(100% - 28px);
+  }
+
+  .showcase-title,
+  .showcase-duo-col .showcase-title {
+    font-size: 27px;
+  }
+
+  .showcase-desc,
+  .showcase-duo-col .showcase-desc {
+    font-size: 14.5px;
+  }
+
+  .live-stage,
+  .showcase-perspective,
+  .showcase-duo-col .live-stage {
+    margin-top: 26px;
+    border-radius: 12px;
+  }
+
+  .showcase-perspective {
+    border-radius: 0;
+  }
+
+  .showcase-perspective .live-stage {
+    margin-top: 0;
+  }
+
+  .live-stage--map.is-guest-art {
+    max-width: 340px;
+  }
+
+  .home-footer-inner {
+    flex-direction: column;
+    gap: 10px;
+    width: calc(100% - 28px);
+  }
+
+  .home-footer-report {
+    position: relative;
+    right: auto;
+    top: auto;
+    transform: none;
+  }
+
+  .home-footer-report-tip {
+    right: 50%;
+    transform: translate(50%, 4px);
+  }
+
+  .home-footer-report:hover .home-footer-report-tip,
+  .home-footer-report:focus-within .home-footer-report-tip {
+    transform: translate(50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-chevron {
+    animation: none;
+    opacity: 0.65;
+  }
+
+  body.has-showcase-reveal .showcase-section,
+  .live-stage,
+  .live-slide,
+  .home-footer-report-tip {
+    transition: none;
+  }
+
+  body.has-showcase-reveal .showcase-section {
+    opacity: 1;
+    transform: none;
+  }
+
+  .live-stage--tilt {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-scroll-arrow {
+    margin-top: 28px;
+  }
+}
+
+@media (min-width: 1020px) {
+  .hero-scroll-arrow {
+    margin-top: 56px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .hero-scroll-arrow {
+    margin-top: 64px;
+  }
+}
+
+@media (min-width: 2100px) {
+  .hero-scroll-arrow {
+    margin-top: 74px;
+  }
+}
+
+@media (min-width: 3000px) {
+  .hero-scroll-arrow {
+    margin-top: 84px;
+  }
+}

@@ -37,7 +37,7 @@
   }
 
   function lum(hex) {
-    var n = parseInt(String(hex || "#7b68ee").replace("#", ""), 16);
+    var n = parseInt(String(hex || "#0969da").replace("#", ""), 16);
     if (isNaN(n)) return 1;
     var rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
       v /= 255;
@@ -183,7 +183,10 @@
     return null;
   }
 
+  var isHomePreview = /(?:^|[?&])home_preview=1(?:&|$)/.test(location.search);
+
   function saveView() {
+    if (isHomePreview) return;
     var center = dataLatLng(map.getCenter().lat, map.getCenter().lng);
     try {
       localStorage.setItem(
@@ -288,6 +291,9 @@
     return isDarkTheme() ? "dark" : "light";
   }
   function savedBaseForTheme() {
+    if (isHomePreview) {
+      return isDarkTheme() ? "esriDark" : "osm";
+    }
     try {
       var id = localStorage.getItem(BASE_STORAGE_PREFIX + themeKey());
       if (id && BASE_LAYERS[id]) return id;
@@ -374,7 +380,7 @@
       "is-darkmap-amap",
       isDarkTheme() && id === "amap"
     );
-    if (opts.remember) {
+    if (opts.remember && !isHomePreview) {
       try {
         localStorage.setItem(BASE_STORAGE_PREFIX + themeKey(), id);
       } catch (err) {}
@@ -473,7 +479,7 @@
     if (value.indexOf("购物") >= 0) return "#d89a31";
     if (value.indexOf("住宿") >= 0 || value.indexOf("酒店") >= 0) return "#527ac8";
     if (value.indexOf("风景") >= 0 || value.indexOf("景点") >= 0) return "#4d9671";
-    return "#7b68ee";
+    return "#0969da";
   }
 
   function merchantRadius() {
@@ -660,7 +666,7 @@
 
   function placeColor(place) {
     var cat = categoryById(place.category_id);
-    return cat && cat.color ? cat.color : "#7b68ee";
+    return cat && cat.color ? cat.color : "#0969da";
   }
 
   function placeGlyph(place) {
@@ -1874,10 +1880,10 @@
       if (input) input.blur();
       return;
     }
-    // 展开后自动聚焦，光标直接落在输入框里
-    if (input) {
+    // 展开后自动聚焦，光标直接落在输入框里（内嵌预览 iframe 时不抢夺父页面焦点与滚动位置）
+    if (input && window.self === window.top) {
       window.setTimeout(function () {
-        input.focus();
+        input.focus({ preventScroll: true });
       }, 60);
     }
   }
@@ -2200,7 +2206,7 @@
       esc(cat.glyph || "·") +
       '" aria-label="分类字">' +
       '<input class="mp-cat-color" type="color" value="' +
-      esc(cat.color || "#7b68ee") +
+      esc(cat.color || "#0969da") +
       '" aria-label="分类颜色">' +
       '<input class="mp-cat-name" type="text" maxlength="60" value="' +
       esc(cat.name) +
@@ -2291,7 +2297,7 @@
       body: JSON.stringify({
         name: "新子类",
         glyph: parent.glyph || "·",
-        color: parent.color || "#7b68ee",
+        color: parent.color || "#0969da",
         parent_id: parentId
       })
     })
@@ -3252,7 +3258,7 @@
     catAdd.addEventListener("click", function () {
       api("/api/map/categories", {
         method: "POST",
-        body: JSON.stringify({ name: "新分类", glyph: "新", color: "#7b68ee" })
+        body: JSON.stringify({ name: "新分类", glyph: "新", color: "#0969da" })
       })
         .then(function (created) {
           toast("已新增分类，改好后点对勾保存");

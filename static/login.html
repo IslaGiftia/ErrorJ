@@ -1,197 +1,44 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7b68ee">
+  <meta name="theme-color" content="#0969da">
   <title>登录 · Error酱</title>
   <link rel="icon" type="image/png" href="/static/site/error-chan-favicon.png?v=4">
   <link rel="apple-touch-icon" href="/static/site/error-chan-touch.png?v=4">
-  <link rel="stylesheet" href="/static/site/rain.css">
-  <style>
-    :root {
-      color-scheme: light;
-    }
-
-    [data-theme="dark"] {
-      color-scheme: dark;
-    }
-
-    body {
-      margin: 0;
-      box-sizing: border-box;
-      min-height: 100vh;
-      min-height: 100svh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: var(--rain-top, #ffffff);
-      color: #1f2329;
-      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-      font-size: 14px;
-    }
-
-    [data-theme="dark"] body {
-      color: #f4f4f5;
-    }
-
-    .login-card {
-      position: relative;
-      z-index: 1;
-      box-sizing: border-box;
-      width: min(380px, 100%);
-      padding: 28px 26px 24px;
-      border: 1px solid rgba(127, 127, 145, 0.28);
-      border-radius: var(--radius-xl);
-      background: color-mix(in srgb, var(--rain-top, #ffffff) 86%, transparent);
-      box-shadow: 0 16px 48px rgba(24, 31, 45, 0.18);
-      backdrop-filter: blur(10px);
-      text-align: center;
-    }
-
-    [data-theme="dark"] .login-card {
-      background: rgba(38, 38, 38, 0.86);
-    }
-
-    .login-card h1 {
-      margin: 0 0 6px;
-      font-size: 20px;
-    }
-
-    .login-card p {
-      margin: 0 0 20px;
-      font-size: 13px;
-      opacity: 0.7;
-    }
-
-    .login-field {
-      display: block;
-      text-align: left;
-      margin-bottom: 14px;
-    }
-
-    .login-field span {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 13px;
-      opacity: 0.72;
-    }
-
-    .login-field input {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid rgba(127, 127, 145, 0.36);
-      border-radius: var(--radius);
-      background: rgba(127, 127, 145, 0.08);
-      color: inherit;
-      font: inherit;
-    }
-
-    .login-field input:focus {
-      outline: 2px solid #6554d8;
-      outline-offset: -1px;
-    }
-
-    .login-remember {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      font-size: 13px;
-      opacity: 0.85;
-    }
-
-    .login-remember input {
-      width: 15px;
-      height: 15px;
-      accent-color: #6554d8;
-    }
-
-    .login-submit {
-      --fx-glow-color: #6554d8;
-      width: 100%;
-      padding: 11px 16px;
-      border: 0;
-      border-radius: var(--radius);
-      background: #6554d8;
-      color: var(--on-accent);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    [data-theme="dark"] .login-submit {
-      --fx-glow-color: #a78bfa;
-      background: #a78bfa;
-    }
-
-    .login-submit:hover {
-      background: #5546c4;
-    }
-
-    [data-theme="dark"] .login-submit:hover {
-      background: #b8a3ff;
-    }
-
-    .login-submit:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .login-error {
-      margin-top: 12px;
-      padding: 8px 12px;
-      border-radius: var(--radius);
-      background: rgba(214, 69, 69, 0.12);
-      color: #d64545;
-      font-size: 13px;
-    }
-
-    .login-error[hidden] {
-      display: none;
-    }
-
-    .login-back {
-      display: inline-block;
-      margin-top: 18px;
-      font-size: 13px;
-      color: inherit;
-      opacity: 0.7;
-      text-decoration: none;
-    }
-
-    .login-back:hover {
-      opacity: 1;
-      text-decoration: underline;
-    }
-  </style>
   <script>
     (function () {
       try {
-        var pref = localStorage.getItem("errorSiteTheme") || "light";
-        var dark = pref === "dark";
+        var pref = localStorage.getItem("errorSiteTheme") || "auto";
+        var dark =
+          pref === "dark" ||
+          (pref === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
       } catch (err) {}
     })();
   </script>
+  <script src="/static/site/theme.js"></script>
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/site/rain.css">
   <link rel="stylesheet" href="/static/fonts.css">
-  <script src="/static/site/button-effects.js"></script>
+  <link rel="stylesheet" href="/static/site/auth.css">
+  <link rel="stylesheet" href="/static/site/atmosphere.css">
 </head>
-<body>
+<body class="auth-page has-ds-atmosphere">
   <div class="rain-scene rain-scene--fixed" id="rainScene" aria-hidden="true">
     <div class="rain-layer" id="rainLayer"></div>
     <div class="rain-floor" id="rainFloor"></div>
   </div>
 
-  <form class="login-card" id="loginForm">
-    <h1>Error酱</h1>
-    <p>管理员可留空用户名；普通账号填写已批准的用户名</p>
+  <form class="auth-card login-card" id="loginForm">
+    <div class="auth-brand">Error酱</div>
+    <h1>登录</h1>
+    <p class="auth-subtitle">管理员可留空用户名；普通账号填写已批准的用户名</p>
 
     <label class="login-field">
       <span>用户名</span>
-      <input type="text" id="username" autocomplete="username" placeholder="管理员可留空" autofocus>
+      <input type="text" id="username" autocomplete="username" placeholder="管理员可留空">
     </label>
 
     <label class="login-field">
@@ -205,17 +52,30 @@
     </label>
 
     <button class="login-submit" type="submit" id="submitBtn">登录</button>
-    <div class="login-error" id="error" hidden></div>
-    <a class="login-back" href="/register">申请注册账号</a>
+    <div class="login-error" id="error" role="alert" tabindex="-1" hidden></div>
+    <div class="auth-footer">
+      <a class="login-back" href="/register">申请注册账号</a>
+    </div>
   </form>
 
   <script src="/static/site/rain.js"></script>
   <script>
     (function () {
       var form = document.getElementById("loginForm");
+      var usernameInput = document.getElementById("username");
+      var passwordInput = document.getElementById("password");
       var button = document.getElementById("submitBtn");
       var errorBox = document.getElementById("error");
       var next = new URLSearchParams(location.search).get("next") || "/";
+
+      // 仅桌面精细指针设备自动聚焦，移动端避免打开页面自动弹出输入法。
+      if (
+        usernameInput &&
+        window.matchMedia &&
+        window.matchMedia("(hover: hover) and (pointer: fine)").matches
+      ) {
+        usernameInput.focus();
+      }
 
       // 服务端（含 nginx 白名单）返回的不是 JSON 时，也要把真实原因显示出来
       function loginError(response, text, data) {
@@ -230,15 +90,16 @@
       form.addEventListener("submit", function (event) {
         event.preventDefault();
         errorBox.hidden = true;
+        passwordInput.removeAttribute("aria-invalid");
         button.disabled = true;
         if (window.ErrorButtons) window.ErrorButtons.busy(button, "正在登录");
-        var account = document.getElementById("username").value.trim();
+        var account = usernameInput.value.trim();
         fetch(account ? "/api/member/login" : "/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             username: account,
-            password: document.getElementById("password").value,
+            password: passwordInput.value,
             remember: document.getElementById("remember").checked,
           }),
         }).then(function (response) {
@@ -248,14 +109,6 @@
               data = JSON.parse(text);
             } catch (err) {}
             if (!response.ok) throw new Error(loginError(response, text, data));
-            /*
-             * ?next= 只允许跳站内。前缀判断不够：浏览器对 http(s) 会把反斜杠规范化成斜杠，
-             * '/\evil.com' 这种值能通过 startsWith("/") && !startsWith("//")，
-             * 赋值给 location.href 后却会跑到 //evil.com 去（登录后的钓鱼跳板）。
-             * 解析成绝对地址比 origin，然后用绝对地址跳转：如果只取 pathname，
-             * '/..//evil.com' 解析出来的 pathname 正好是 '//evil.com'，
-             * 再赋给 location.href 又会被当成协议相对地址。
-             */
             var target = "/";
             try {
               var parsed = new URL(next, location.origin);
@@ -272,8 +125,10 @@
           });
         }).catch(function (err) {
           if (window.ErrorButtons) window.ErrorButtons.fail(button);
+          passwordInput.setAttribute("aria-invalid", "true");
           errorBox.textContent = err.message;
           errorBox.hidden = false;
+          errorBox.focus();
           button.disabled = false;
         });
       });

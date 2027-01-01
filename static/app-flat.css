@@ -3,7 +3,7 @@
  *
  * 只被 index.html、notes.html、workbench.html 加载。
  * 视觉方向参照 GitHub Primer：灰底、白面、细边框、少阴影，
- * 主色仍沿用站内的紫色；正文、表单和按钮统一到同一套尺度。
+ * 强调色按 v4.3 规范极简收紧至 GitHub 蓝；正文、表单和按钮统一到同一套尺度。
  * 这里不重写业务交互，只覆盖颜色、层级、圆角和控件外观。
  */
 
@@ -23,11 +23,12 @@
   --accent-soft: var(--flat-accent-soft);
   --accent-ink: var(--flat-accent-ink);
   --warn: var(--flat-warning);
-  --warn-soft: color-mix(in srgb, var(--flat-warning) 14%, transparent);
+  --warn-soft: var(--flat-warning-soft);
   --danger: var(--flat-danger);
   --danger-soft: var(--flat-danger-soft);
-  --info: var(--flat-accent);
-  --info-soft: var(--flat-accent-soft);
+  --info: var(--flat-muted);
+  --info-soft: var(--flat-surface-2);
+  --focus-ring: var(--flat-accent-soft);
   --shadow: none;
   --topbar-bg: var(--flat-surface);
   --toolbar-bg: var(--flat-surface);
@@ -90,11 +91,12 @@
   --accent-soft: var(--flat-accent-soft);
   --accent-ink: var(--flat-accent-ink);
   --warn: var(--flat-warning);
-  --warn-soft: color-mix(in srgb, var(--flat-warning) 14%, transparent);
+  --warn-soft: var(--flat-warning-soft);
   --danger: var(--flat-danger);
   --danger-soft: var(--flat-danger-soft);
-  --info: var(--flat-accent);
-  --info-soft: var(--flat-accent-soft);
+  --info: var(--flat-muted);
+  --info-soft: var(--flat-surface-2);
+  --focus-ring: var(--flat-accent-soft);
   --shadow: none;
   --topbar-bg: var(--flat-surface);
   --toolbar-bg: var(--flat-surface);
@@ -236,6 +238,7 @@
 }
 
 #app .app-sidebar .nav-link {
+  position: relative;
   min-height: 36px;
   padding: 0 10px;
   gap: 9px;
@@ -243,6 +246,9 @@
   color: var(--flat-ink-2);
   font-size: 13px;
   font-weight: 500;
+  transition:
+    background-color var(--dur-fast, 150ms) ease-out,
+    color var(--dur-fast, 150ms) ease-out;
 }
 
 #app .app-sidebar .nav-link i,
@@ -264,9 +270,20 @@
   font-weight: 600;
 }
 
+#app .app-sidebar .nav-link.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--flat-ink);
+}
+
 #app .app-sidebar .nav-link.active i,
 #app .app-sidebar .nav-link.active svg {
-  color: var(--flat-ink-2);
+  color: var(--flat-ink);
 }
 
 #app .bottom-link.active {
@@ -294,6 +311,16 @@
   min-height: 36px;
   border-radius: var(--flat-radius-control);
   font-weight: 500;
+  transition:
+    background-color var(--dur-fast, 150ms) ease-out,
+    border-color var(--dur-fast, 150ms) ease-out,
+    color var(--dur-fast, 150ms) ease-out;
+}
+
+#app .btn:hover:not(.btn-primary):not(.btn-danger),
+.btn:hover:not(.btn-primary):not(.btn-danger) {
+  border-color: var(--flat-border-strong);
+  background: var(--flat-hover);
 }
 
 #app .btn.btn-sm {
@@ -304,12 +331,14 @@
 .btn-primary {
   background: var(--flat-accent);
   border-color: var(--flat-accent);
+  color: var(--on-accent);
 }
 
 #app .btn-primary:hover,
 .btn-primary:hover {
   background: var(--flat-accent-hover);
   border-color: var(--flat-accent-hover);
+  color: var(--on-accent);
 }
 
 /* 仓库页的输入框：包含主页面、抽屉和弹窗里的控件。 */
@@ -326,6 +355,30 @@
   border-radius: var(--flat-radius-control);
   border-color: var(--flat-border);
   background: var(--flat-surface);
+  transition:
+    border-color var(--dur-fast, 150ms) ease-out,
+    box-shadow var(--dur-fast, 150ms) ease-out;
+}
+
+#app input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
+.modal input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
+.drawer input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
+#app select:hover:not(:disabled),
+.modal select:hover:not(:disabled),
+.drawer select:hover:not(:disabled),
+#app textarea:hover:not(:disabled),
+.modal textarea:hover:not(:disabled),
+.drawer textarea:hover:not(:disabled) {
+  border-color: var(--flat-border-strong);
+}
+
+#app input[type="checkbox"],
+#app input[type="radio"],
+.modal input[type="checkbox"],
+.modal input[type="radio"],
+.drawer input[type="checkbox"],
+.drawer input[type="radio"] {
+  accent-color: var(--flat-accent);
 }
 
 #app input:not([type="checkbox"]):not([type="radio"]),
@@ -335,17 +388,17 @@
   height: 36px;
 }
 
-#app input:focus,
+#app input:not([type="checkbox"]):not([type="radio"]):focus,
 #app select:focus,
 #app textarea:focus,
-.modal input:focus,
+.modal input:not([type="checkbox"]):not([type="radio"]):focus,
 .modal select:focus,
 .modal textarea:focus,
-.drawer input:focus,
+.drawer input:not([type="checkbox"]):not([type="radio"]):focus,
 .drawer select:focus,
 .drawer textarea:focus {
-  border-color: var(--flat-accent);
-  box-shadow: none;
+  border-color: var(--flat-ink);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral);
 }
 
 #app .stat-card,
@@ -380,7 +433,9 @@
 #app .stat-label > svg,
 #app .panel-title > i,
 #app .panel-title > svg {
-  display: none;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
 }
 
 #app .stat-label,
@@ -427,8 +482,39 @@
   font-weight: 500;
 }
 
+#app .badge-accent,
+#app .badge-info {
+  background: var(--flat-surface-2);
+  color: var(--flat-ink-2);
+}
+
+#app .location-all,
+#app .category-all,
+#app .tree-node {
+  border-radius: var(--flat-radius-control);
+  transition:
+    background-color var(--dur-fast, 150ms) ease-out,
+    color var(--dur-fast, 150ms) ease-out;
+}
+
+#app .location-all:hover,
+#app .category-all:hover,
+#app .tree-node:hover {
+  background: var(--flat-hover);
+  color: var(--flat-ink);
+}
+
+#app .location-all.active,
+#app .category-all.active,
+#app .tree-node.active {
+  background: var(--flat-selected);
+  color: var(--flat-ink);
+  font-weight: 600;
+}
+
 #app .manage-tabs {
   border-radius: var(--flat-radius-control);
+  border: 1px solid var(--flat-border-soft);
 }
 
 #app .manage-tab {
@@ -437,8 +523,23 @@
 }
 
 #app .manage-tab.active {
+  background: var(--flat-surface);
   color: var(--flat-ink);
-  box-shadow: none;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.modal-overlay {
+  backdrop-filter: none;
+}
+
+.drawer {
+  border-left: 1px solid var(--flat-border);
+  box-shadow: var(--flat-shadow-pop);
+}
+
+#app .page-head {
+  backdrop-filter: none;
 }
 
 #app .dropzone {
@@ -530,7 +631,8 @@
 }
 
 .nt-search:focus-within {
-  border-color: var(--flat-accent);
+  border-color: var(--flat-ink);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral);
   background: var(--flat-surface);
 }
 
@@ -662,7 +764,7 @@
 .nt-minimap-content .nt-markdown h1,
 .nt-minimap-content .nt-markdown h2,
 .nt-minimap-content .nt-markdown h3 {
-  color: var(--flat-accent-ink);
+  color: var(--flat-ink);
 }
 
 .nt-minimap-content .nt-markdown p,
@@ -692,8 +794,8 @@
   left: 3px;
   min-height: 16px;
   border-radius: 999px;
-  background: var(--flat-accent);
-  opacity: 0.72;
+  background: var(--flat-muted);
+  opacity: 0.65;
 }
 
 .nt-minimap-viewport {
@@ -702,15 +804,15 @@
   left: 2px;
   right: calc(var(--nt-scrollbar-w) + 2px);
   min-height: 16px;
-  border: 1px solid color-mix(in srgb, var(--flat-accent) 38%, transparent);
+  border: 1px solid var(--flat-border-strong);
   border-radius: 3px;
-  background: color-mix(in srgb, var(--flat-accent) 8%, transparent);
+  background: color-mix(in srgb, var(--flat-ink) 6%, transparent);
   pointer-events: none;
 }
 
 .nt-read-progress:hover .nt-minimap-viewport,
 .nt-read-progress:focus-visible .nt-minimap-viewport {
-  border-color: color-mix(in srgb, var(--flat-accent) 55%, transparent);
+  border-color: var(--flat-ink-2);
 }
 
 .nt-read-progress:hover .nt-minimap-thumb,

@@ -101,7 +101,6 @@
     "[data-cat-delete]",
     "[data-photo-remove]",
     "[data-music-delete]",
-    "[data-reference-delete]",
     "[data-delete-asset]",
     "[data-delete-repair]",
     "[data-word-delete]",
@@ -237,7 +236,6 @@
     el.classList.add("fx-is-done");
     el.removeAttribute("aria-busy");
     el.setAttribute("aria-label", options.label || "已完成");
-    burst(el);
 
     var state = ensureState(el);
     state.resetTimer = window.setTimeout(function () {
@@ -266,48 +264,9 @@
     }, 330);
   }
 
-  function burst(el) {
-    if (!el || reducedMotion.matches || !el.getBoundingClientRect) return;
-    var rect = el.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return;
-
-    var layer = document.createElement("span");
-    layer.className = "fx-burst-layer";
-    layer.setAttribute("aria-hidden", "true");
-    layer.style.left = rect.left + rect.width / 2 + "px";
-    layer.style.top = rect.top + rect.height / 2 + "px";
-
-    var colors = ["#7b68ee", "#a78bfa", "#c4b5fd", "#8b7cf6"];
-    var count = 12;
-    for (var i = 0; i < count; i += 1) {
-      var particle = document.createElement("span");
-      var angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
-      var edgeX = Math.cos(angle) * rect.width * 0.46;
-      var edgeY = Math.sin(angle) * rect.height * 0.46;
-      var distance = 19 + Math.random() * 22;
-      var size = 3 + Math.random() * 3;
-      particle.className = "fx-burst-particle";
-      particle.style.setProperty("--fx-sx", edgeX.toFixed(1) + "px");
-      particle.style.setProperty("--fx-sy", edgeY.toFixed(1) + "px");
-      particle.style.setProperty(
-        "--fx-tx",
-        (edgeX + Math.cos(angle) * distance).toFixed(1) + "px"
-      );
-      particle.style.setProperty(
-        "--fx-ty",
-        (edgeY + Math.sin(angle) * distance - 7).toFixed(1) + "px"
-      );
-      particle.style.setProperty("--fx-size", size.toFixed(1) + "px");
-      particle.style.setProperty("--fx-color", colors[i % colors.length]);
-      particle.style.setProperty("--fx-delay", Math.round(Math.random() * 45) + "ms");
-      particle.style.setProperty("--fx-rotate", Math.round(90 + Math.random() * 220) + "deg");
-      layer.appendChild(particle);
-    }
-
-    document.body.appendChild(layer);
-    window.setTimeout(function () {
-      layer.remove();
-    }, 780);
+  // v2 扁平规范：保留兼容 API，不再扩散成功粒子。
+  function burst() {
+    return;
   }
 
   function isFilledButton(el) {
@@ -397,23 +356,6 @@
     var el = pressedEl;
     pressedEl = null;
     el.classList.remove("is-pressing");
-    if (!canAnimate(el)) return;
-    var style = window.getComputedStyle(el);
-    var pressScale = parseFloat(style.getPropertyValue("--fx-press-scale"));
-    var overshoot = parseFloat(style.getPropertyValue("--fx-press-overshoot"));
-    if (!Number.isFinite(pressScale)) pressScale = 0.96;
-    if (!Number.isFinite(overshoot)) overshoot = 1.012;
-    el.animate(
-      [
-        { scale: String(pressScale) },
-        { scale: String(overshoot), offset: 0.56 },
-        { scale: "1" },
-      ],
-      {
-        duration: 430,
-        easing: "cubic-bezier(0.22, 0.82, 0.28, 1.2)",
-      }
-    );
   }
 
   function resetMagnetic(el) {
@@ -603,8 +545,6 @@
     }
     if (el.matches(ACTION_SELECTOR) && el.getAttribute("data-no-button-fx") === null) {
       el.classList.add("fx-press");
-      if (el.matches(LIQUID_SELECTOR)) el.classList.add("fx-liquid-host");
-      if (el.matches(MAGNETIC_SELECTOR)) el.classList.add("fx-magnetic");
     }
     if (el.matches(HOLD_SELECTOR)) bindHold(el);
   }
@@ -653,23 +593,6 @@
     document.addEventListener("pointerdown", holdPointerDown, true);
     document.addEventListener("pointerup", holdPointerEnd, true);
     document.addEventListener("pointercancel", holdPointerEnd, true);
-    document.addEventListener("pointermove", magneticMove, { passive: true });
-    document.addEventListener("pointerout", function (event) {
-      if (!magneticEl) return;
-      if (!magneticEl.contains(event.relatedTarget)) {
-        resetMagnetic(magneticEl);
-        magneticEl = null;
-      }
-    });
-    document.addEventListener(
-      "click",
-      function (event) {
-        var el = closestMatch(event.target, LIQUID_SELECTOR);
-        if (!el || isMotionExcluded(el) || el.disabled || el.getAttribute("data-no-button-fx") !== null) return;
-        liquid(event, el);
-      },
-      true
-    );
   }
 
   window.ErrorButtons = {

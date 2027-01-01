@@ -12,29 +12,27 @@
     try {
       localStorage.setItem("errorSiteTheme", pref);
     } catch (err) {}
-    var glyph = document.getElementById("themeGlyph");
-    if (glyph) {
-      /*
-       * 图标跟的是「最终是深色还是浅色」，不是偏好本身：
-       * 「跟随系统」+ 系统深色时 pref 是 auto、主题却是深色，按 pref 判断会亮成太阳，
-       * 等 morphicons 模块加载完再被改回月亮 —— 刷新时看到的那一下闪就是这个。
-       */
-      var iconName = dark ? "moon" : "sun";
-      if (!(window.ErrorMorph && window.ErrorMorph.morph(glyph, iconName))) {
-        glyph.textContent = dark ? "☾" : "☀";
-      }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#1f6feb" : "#0969da");
+    try {
+      localStorage.setItem("vitepress-theme-appearance", dark ? "dark" : "light");
+    } catch (err) {}
+    if (typeof syncLiveIframeThemes === "function") {
+      syncLiveIframeThemes(dark);
     }
     var toggle = document.getElementById("themeToggle");
     if (toggle) {
-      toggle.setAttribute("title", "外观：" + (pref === "auto" ? "跟随系统" : pref === "dark" ? "深色" : "浅色"));
+      var modeLabel = pref === "auto" ? "跟随系统" : dark ? "深色" : "浅色";
+      toggle.setAttribute("title", "外观：" + modeLabel + "（点击切换）");
+      toggle.setAttribute("aria-label", dark ? "切换到浅色外观" : "切换到深色外观");
     }
   }
 
   var themeToggle = document.getElementById("themeToggle");
   if (themeToggle) {
     themeToggle.addEventListener("click", function () {
-      var next = themePref === "dark" ? "light" : "dark";
-      applyTheme(next);
+      var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      applyTheme(isDark ? "light" : "dark");
     });
   }
 
@@ -108,6 +106,8 @@
     owner: false,
     admin: false,
     permissions: [],
+    guestPages: [],
+    mapAllowed: true,
   };
   function setText(id, text) {
     var node = document.getElementById(id);
@@ -145,23 +145,23 @@
     document.body.setAttribute("data-auth-enabled", authState.enabled ? "1" : "0");
     document.body.setAttribute("data-authenticated", authState.authenticated ? "1" : "0");
     document.body.setAttribute("data-auth-role", authState.role);
-    var agentEntry = document.getElementById("agentEntry");
-    if (agentEntry) agentEntry.hidden = !authState.admin;
-    if (!button || !text) return;
+    if (!button) return;
     button.classList.toggle("is-authenticated", authState.authenticated);
-    if (!authState.authenticated) {
-      text.textContent = "游客";
-    } else if (!authState.enabled) {
-      text.textContent = "本地模式";
-    } else if (authState.owner) {
-      text.textContent = "管理员";
-    } else {
-      text.textContent = authState.nickname || authState.username || "普通用户";
+    var displayName = "游客";
+    if (authState.authenticated) {
+      if (!authState.enabled) {
+        displayName = "本地模式";
+      } else if (authState.owner) {
+        displayName = authState.nickname || "管理员";
+      } else {
+        displayName = authState.nickname || authState.username || "普通用户";
+      }
     }
+    if (text) text.textContent = displayName;
     if (menuUser) {
       menuUser.textContent = authState.owner
         ? (authState.enabled ? "管理员已登录" : "本地模式")
-        : ("已登录：" + (authState.nickname || authState.username || "普通用户"));
+        : ("已登录：" + displayName);
     }
     var nicknameBtn = document.getElementById("nicknameBtn");
     if (nicknameBtn) {
@@ -169,7 +169,13 @@
     }
     button.setAttribute(
       "aria-label",
-      authState.authenticated ? "已登录，点击打开账号菜单" : "游客，点击登录"
+      authState.authenticated
+        ? ("已登录：" + displayName + "，点击打开账号菜单")
+        : "游客，点击登录"
+    );
+    button.setAttribute(
+      "title",
+      authState.authenticated ? (displayName + " · 账号菜单") : "游客 · 点击登录"
     );
     button.setAttribute("aria-haspopup", authState.authenticated ? "menu" : "dialog");
     if (!authState.authenticated && menu) menu.hidden = true;
@@ -197,17 +203,38 @@
     }
   }
 
+  var navPendingCounts = { messages: 0, moments: 0, downloads: 0 };
+
+  function syncMobileMenuDot() {
+    var dot = document.getElementById("homeMenuDot");
+    if (!dot) return;
+    var total = navPendingCounts.messages + navPendingCounts.moments + navPendingCounts.downloads;
+    dot.hidden = total <= 0;
+  }
+
   function applyMessagesBadge(count) {
-    applyModuleBadge("messagesEntry", "messagesPending", count);
+    var value = Number(count) || 0;
+    navPendingCounts.messages = value;
+    applyModuleBadge("messagesEntry", "messagesPending", value);
+    applyModuleBadge("messagesMobileEntry", "messagesMobilePending", value);
+    syncMobileMenuDot();
   }
 
   function applyMomentsBadge(count) {
-    applyModuleBadge("momentsEntry", "momentsPending", count);
+    var value = Number(count) || 0;
+    navPendingCounts.moments = value;
+    applyModuleBadge("momentsEntry", "momentsPending", value);
+    applyModuleBadge("momentsMobileEntry", "momentsMobilePending", value);
+    syncMobileMenuDot();
   }
 
-  // 「推荐」入口把歌曲 / 书籍 / 推荐内容的未读合成一个数字
+  // 「下载」入口把歌曲 / 书籍 / 推荐内容的未读合成一个数字，并同步到移动端汉堡菜单与圆点
   function applyDownloadsBadge(count) {
-    applyModuleBadge("downloadsEntry", "downloadsPending", count);
+    var value = Number(count) || 0;
+    navPendingCounts.downloads = value;
+    applyModuleBadge("downloadsEntry", "downloadsPending", value);
+    applyModuleBadge("downloadsMobileEntry", "downloadsMobilePending", value);
+    syncMobileMenuDot();
   }
 
   var notificationSummaryBusy = false;
@@ -286,8 +313,13 @@
     authState.owner = Boolean(status.owner) || (!status.enabled && authState.authenticated);
     authState.admin = Boolean(status.admin) || authState.owner;
     authState.permissions = Array.isArray(status.permissions) ? status.permissions : [];
+    authState.guestPages = Array.isArray(status.guest_pages) ? status.guest_pages : [];
+    authState.mapAllowed = status.map_dock_allowed !== false;
     authState.ready = true;
     setAuthUi();
+    if (typeof syncLiveShowcasesAuth === "function") {
+      syncLiveShowcasesAuth();
+    }
     loadNotificationSummary();
     if (authState.authenticated) {
       loadPrivateLandingData();
@@ -547,18 +579,595 @@
       var moduleName = entry.getAttribute("data-private-module") || "";
       if (canViewModule(moduleName)) return;
       event.preventDefault();
-      showLandingToast("该模块仅管理员可以访问。");
+      showLandingToast(authState.authenticated ? "当前账号无权访问该模块。" : "请登录后操作。");
     });
   });
 
+  // 全站入口对所有用户展示，点击无权限项时拦截跳转并提示登录或无权访问
+  function checkGuardAllowed(guard) {
+    if (guard === "messages") {
+      return authState.authenticated || authState.guestPages.indexOf("guest:page:messages") >= 0;
+    }
+    if (guard === "moments") {
+      return authState.authenticated || authState.guestPages.indexOf("guest:page:moments") >= 0;
+    }
+    if (guard === "downloads") {
+      return authState.authenticated || authState.guestPages.indexOf("guest:page:downloads") >= 0;
+    }
+    if (guard === "finance") {
+      return authState.admin || authState.permissions.indexOf("aa:view") >= 0;
+    }
+    if (guard === "agent") {
+      return authState.admin;
+    }
+    if (guard === "map") {
+      return authState.mapAllowed;
+    }
+    return true;
+  }
+
+  document.querySelectorAll("[data-nav-guard], [data-showcase-guard]").forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      if (!authState.ready) return;
+      var guard = link.getAttribute("data-nav-guard") || link.getAttribute("data-showcase-guard") || "";
+      if (checkGuardAllowed(guard)) return;
+      event.preventDefault();
+      showLandingToast(authState.authenticated ? "当前账号无权访问该模块。" : "请登录后操作。");
+    });
+  });
+
+  // 实时渲染产品展演引擎（原生视网膜 iframe 缩放 + 权限隔离降级 + 主题实时同步 + 静默自动轮播 + 拟真交互演示 + 滚动 3D 后仰）
+  var HOME_DOCS_PREVIEW_CSS =
+    ":root{" +
+    "--vp-c-bg:transparent!important;" +
+    "--vp-c-bg-alt:rgba(255,255,255,0.56)!important;" +
+    "--vp-c-bg-elv:rgba(255,255,255,0.78)!important;" +
+    "--vp-c-bg-soft:rgba(255,255,255,0.68)!important;" +
+    "--vp-nav-bg-color:rgba(255,255,255,0.42)!important;" +
+    "--vp-sidebar-bg-color:rgba(255,255,255,0.34)!important;" +
+    "}" +
+    ":root.dark,:root[data-theme='dark']{" +
+    "--vp-c-bg:transparent!important;" +
+    "--vp-c-bg-alt:rgba(18,24,36,0.54)!important;" +
+    "--vp-c-bg-elv:rgba(20,26,38,0.76)!important;" +
+    "--vp-c-bg-soft:rgba(22,28,42,0.64)!important;" +
+    "--vp-nav-bg-color:rgba(14,20,32,0.44)!important;" +
+    "--vp-sidebar-bg-color:rgba(14,20,32,0.36)!important;" +
+    "}" +
+    "html,body,#app,.Layout,.VPContent,.VPHome,.VPDoc,.VPNav,.VPNavBar,.VPNavBar .content-body,.VPFooter,.VPLocalNav{" +
+    "background:transparent!important;background-color:transparent!important;}" +
+    ".VPSidebar{background:var(--vp-sidebar-bg-color)!important;}" +
+    ".VPFeature{background:var(--vp-c-bg-soft)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}" +
+    ".curtain{display:none!important;}";
+
+  function applyDocsPreviewSurface(doc) {
+    if (!doc) return;
+    var existing = doc.getElementById("homePreviewDocsSurface");
+    if (existing) return;
+    var style = doc.createElement("style");
+    style.id = "homePreviewDocsSurface";
+    style.textContent = HOME_DOCS_PREVIEW_CSS;
+    (doc.head || doc.documentElement).appendChild(style);
+  }
+
+  function applyThemeToIframe(frame, isDark) {
+    try {
+      var doc = frame && frame.contentDocument;
+      if (!doc || !doc.documentElement) return;
+      doc.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+      doc.documentElement.style.colorScheme = isDark ? "dark" : "light";
+      doc.documentElement.classList.toggle("dark", isDark);
+      if (frame.getAttribute("data-stage-kind") === "docs") {
+        applyDocsPreviewSurface(doc);
+      }
+    } catch (err) {}
+  }
+
+  function syncLiveIframeThemes(isDark) {
+    var dark = typeof isDark === "boolean"
+      ? isDark
+      : document.documentElement.getAttribute("data-theme") === "dark";
+    document.querySelectorAll(".live-frame").forEach(function (frame) {
+      applyThemeToIframe(frame, dark);
+    });
+  }
+
+  var liveStageControllers = [];
+
+  function syncLiveShowcasesAuth() {
+    liveStageControllers.forEach(function (ctrl) {
+      ctrl.onAuthReady();
+    });
+  }
+
+  // 滚动 3D 后仰联动：足迹与起始页在视口完全展示时轻微向后仰（最大 4.5deg），悬停时由 CSS 平滑回正
+  (function initScrollTilt() {
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var stages = Array.prototype.slice.call(document.querySelectorAll(".live-stage--tilt"));
+    if (reducedMotion || !stages.length) return;
+    var ticking = false;
+
+    function updateTilts() {
+      ticking = false;
+      var vh = window.innerHeight || 900;
+      stages.forEach(function (stage) {
+        if (stage.classList.contains("is-guest-art")) {
+          stage.style.setProperty("--tilt-x", "0deg");
+          return;
+        }
+        var rect = stage.getBoundingClientRect();
+        if (rect.bottom < -80 || rect.top > vh + 80) {
+          stage.style.setProperty("--tilt-x", "0deg");
+          return;
+        }
+        var visiblePx = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
+        var ratio = rect.height > 0 ? Math.min(1, visiblePx / rect.height) : 0;
+        var centerDist = Math.abs((rect.top + rect.height / 2) - vh / 2) / (vh * 0.72);
+        var prominence = Math.max(0, Math.min(1, ratio * (1.15 - centerDist * 0.45)));
+        var deg = (prominence * 4.5).toFixed(2);
+        stage.style.setProperty("--tilt-x", deg + "deg");
+      });
+    }
+
+    function requestTiltUpdate() {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(updateTilts);
+    }
+
+    window.addEventListener("scroll", requestTiltUpdate, { passive: true });
+    window.addEventListener("resize", requestTiltUpdate, { passive: true });
+    requestTiltUpdate();
+  })();
+
+  // 实时 iframe 交互自动编排器（仅在舞台可见且未打开弹窗时安静循环运行，不抢夺父页焦点）
+  function createIframeChoreographer(kind, getFrame, isVisibleFn) {
+    var timers = [];
+    var running = false;
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function clearAll() {
+      timers.forEach(function (id) {
+        window.clearTimeout(id);
+      });
+      timers = [];
+    }
+
+    function later(ms, fn) {
+      var id = window.setTimeout(function () {
+        if (!running || document.hidden || !isVisibleFn()) return;
+        if (document.querySelector(".auth-modal:not([hidden])")) {
+          later(1200, fn);
+          return;
+        }
+        try {
+          fn();
+        } catch (err) {}
+      }, ms);
+      timers.push(id);
+    }
+
+    function getDoc() {
+      var frame = getFrame();
+      try {
+        return frame && frame.contentDocument ? frame.contentDocument : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function runMapCycle() {
+      var doc = getDoc();
+      if (!doc) {
+        later(1000, runMapCycle);
+        return;
+      }
+      var toggleBtn = doc.getElementById("mapActionsToggle");
+      var searchBtn = doc.getElementById("mapSearchBtn");
+      var poiInput = doc.getElementById("mapPoiSearch");
+      var appEl = doc.getElementById("mapApp");
+      var searchPanel = doc.getElementById("mapSearchPanel");
+
+      // 确保起步态干净：检索区收起、搜索框关闭
+      if (searchPanel && searchPanel.classList.contains("is-open") && searchBtn) {
+        if (poiInput) poiInput.value = "";
+        searchBtn.click();
+      }
+      if (appEl && !appEl.classList.contains("is-sidebar-collapsed") && toggleBtn) {
+        toggleBtn.click();
+      }
+
+      // 1) 展开左下角检索区 → 停留展示 → 收起
+      later(1300, function () {
+        if (toggleBtn && appEl && appEl.classList.contains("is-sidebar-collapsed")) {
+          toggleBtn.click();
+        }
+        later(2500, function () {
+          if (toggleBtn && appEl && !appEl.classList.contains("is-sidebar-collapsed")) {
+            toggleBtn.click();
+          }
+          // 2) 展开右上角搜索地点输入框 → 轻轻键入“大雁塔” → 清空并收起
+          later(1000, function () {
+            if (searchBtn && searchPanel && !searchPanel.classList.contains("is-open")) {
+              searchBtn.click();
+            }
+            var chars = ["大", "大雁", "大雁塔"];
+            chars.forEach(function (text, idx) {
+              later(450 + idx * 260, function () {
+                if (poiInput) poiInput.value = text;
+              });
+            });
+            later(2700, function () {
+              if (poiInput) poiInput.value = "";
+              if (searchBtn && searchPanel && searchPanel.classList.contains("is-open")) {
+                searchBtn.click();
+              }
+              later(1600, runMapCycle);
+            });
+          });
+        });
+      });
+    }
+
+    function runStartCycle() {
+      var doc = getDoc();
+      if (!doc) {
+        later(1000, runStartCycle);
+        return;
+      }
+      var stageEl = doc.getElementById("spStage");
+      var queryInput = doc.getElementById("spQuery");
+      var boardEl = doc.getElementById("spShortcutBoard");
+
+      // 确保起步态干净
+      if (queryInput) {
+        queryInput.value = "";
+        queryInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (stageEl) {
+        stageEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      }
+
+      // 1) 模拟单击右键展开全屏所有捷径 → 停留展示 → 再次单击隐藏
+      later(1300, function () {
+        if (stageEl && (!boardEl || boardEl.hidden)) {
+          stageEl.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        }
+        later(2600, function () {
+          if (stageEl) {
+            stageEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+          }
+          // 2) 进入搜索框输入“大雁塔”展现搜索态与实时联想 → 清空并退出搜索态 → 循环
+          later(1100, function () {
+            if (queryInput) {
+              queryInput.dispatchEvent(new FocusEvent("focus", { bubbles: false }));
+            }
+            var chars = ["大", "大雁", "大雁塔"];
+            chars.forEach(function (text, idx) {
+              later(480 + idx * 280, function () {
+                if (!queryInput) return;
+                queryInput.value = text;
+                queryInput.dispatchEvent(new Event("input", { bubbles: true }));
+              });
+            });
+            later(3200, function () {
+              if (queryInput) {
+                queryInput.value = "";
+                queryInput.dispatchEvent(new Event("input", { bubbles: true }));
+                queryInput.dispatchEvent(new FocusEvent("blur", { bubbles: false }));
+              }
+              if (stageEl) {
+                stageEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+              }
+              later(1700, runStartCycle);
+            });
+          });
+        });
+      });
+    }
+
+    return {
+      sync: function () {
+        if (reducedMotion || (kind !== "map" && kind !== "start")) return;
+        var shouldRun = !document.hidden && isVisibleFn() && Boolean(getFrame());
+        if (shouldRun && !running) {
+          running = true;
+          clearAll();
+          if (kind === "map") later(1200, runMapCycle);
+          else if (kind === "start") later(1200, runStartCycle);
+        } else if (!shouldRun && running) {
+          running = false;
+          clearAll();
+        }
+      },
+    };
+  }
+
+  (function initLiveShowcases() {
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var sections = document.querySelectorAll(".showcase-section");
+    if (!reducedMotion && "IntersectionObserver" in window && sections.length) {
+      document.body.classList.add("has-showcase-reveal");
+      var sectionObserver = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-visible");
+              sectionObserver.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
+      );
+      sections.forEach(function (section) {
+        sectionObserver.observe(section);
+      });
+    }
+
+    document.querySelectorAll("[data-live-stage]").forEach(function (stage) {
+      var kind = stage.getAttribute("data-live-stage") || "";
+      var slides = Array.prototype.slice.call(stage.querySelectorAll(".live-slide"));
+      var virtualW = Number(stage.getAttribute("data-virtual-width")) || 1280;
+      var virtualH = Number(stage.getAttribute("data-virtual-height")) || 800;
+      var cycleMs = Number(stage.getAttribute("data-live-cycle")) || 0;
+      var section = stage.closest(".showcase-section");
+      var mounted = false;
+      var inRange = false;
+      var visible = false;
+      var currentIdx = 0;
+      var cycleTimer = null;
+      var primaryFrame = null;
+
+      var choreographer = createIframeChoreographer(
+        kind,
+        function () {
+          return primaryFrame;
+        },
+        function () {
+          return visible;
+        }
+      );
+
+      function updateScale() {
+        var w = stage.clientWidth;
+        if (!w) return;
+        var scale = w / virtualW;
+        stage.querySelectorAll(".live-frame").forEach(function (frame) {
+          frame.style.width = virtualW + "px";
+          frame.style.height = virtualH + "px";
+          frame.style.transform = "scale(" + scale.toFixed(5) + ")";
+        });
+      }
+
+      if ("ResizeObserver" in window) {
+        var ro = new ResizeObserver(updateScale);
+        ro.observe(stage);
+      } else {
+        window.addEventListener("resize", updateScale);
+      }
+
+      function canMountLive() {
+        if (kind === "map") {
+          return authState.ready && authState.mapAllowed;
+        }
+        if (kind === "downloads") {
+          if (!authState.ready) return false;
+          return authState.authenticated || authState.guestPages.indexOf("guest:page:downloads") >= 0;
+        }
+        return true;
+      }
+
+      function applyMapGuestArtMode() {
+        if (kind !== "map" || !authState.ready) return;
+        var isGuestArt = !authState.mapAllowed;
+        stage.classList.toggle("is-guest-art", isGuestArt);
+        if (section) section.classList.toggle("is-map-guest", isGuestArt);
+      }
+
+      function applyDownloadsFallbackIfBlocked() {
+        if (kind !== "downloads" || !authState.ready) return;
+        var allowed = authState.authenticated || authState.guestPages.indexOf("guest:page:downloads") >= 0;
+        stage.querySelectorAll(".live-fallback-img").forEach(function (img) {
+          img.hidden = allowed;
+        });
+      }
+
+      function mountSlideIframe(slide, isPrimary) {
+        if (!slide || slide.querySelector(".live-frame")) return;
+        var src = slide.getAttribute("data-frame-src");
+        if (!src) return;
+        var frame = document.createElement("iframe");
+        frame.className = "live-frame";
+        frame.setAttribute("data-stage-kind", kind);
+        frame.src = src;
+        frame.tabIndex = -1;
+        frame.setAttribute("aria-hidden", "true");
+        frame.setAttribute("loading", "eager");
+        frame.setAttribute("scrolling", "no");
+        frame.addEventListener("load", function () {
+          var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+          applyThemeToIframe(frame, isDark);
+          updateScale();
+          window.setTimeout(function () {
+            applyThemeToIframe(frame, document.documentElement.getAttribute("data-theme") === "dark");
+            if (isPrimary) {
+              primaryFrame = frame;
+              choreographer.sync();
+            }
+          }, 180);
+        });
+        slide.appendChild(frame);
+        updateScale();
+      }
+
+      function tryMount() {
+        applyMapGuestArtMode();
+        applyDownloadsFallbackIfBlocked();
+        if (mounted || !inRange || !canMountLive()) return;
+        mounted = true;
+        mountSlideIframe(slides[0], true);
+        if (slides.length > 1) {
+          window.setTimeout(function () {
+            for (var i = 1; i < slides.length; i += 1) {
+              mountSlideIframe(slides[i], false);
+            }
+          }, 600);
+        }
+        syncCycle();
+      }
+
+      function setActiveSlide(idx) {
+        currentIdx = ((idx % slides.length) + slides.length) % slides.length;
+        slides.forEach(function (slide, i) {
+          slide.classList.toggle("is-active", i === currentIdx);
+        });
+        var href = slides[currentIdx] && slides[currentIdx].getAttribute("data-href");
+        if (href) stage.setAttribute("href", href);
+      }
+
+      function syncCycle() {
+        window.clearTimeout(cycleTimer);
+        choreographer.sync();
+        if (reducedMotion || !cycleMs || slides.length < 2 || !mounted || !visible || document.hidden) {
+          return;
+        }
+        cycleTimer = window.setTimeout(function () {
+          setActiveSlide(currentIdx + 1);
+          syncCycle();
+        }, cycleMs);
+      }
+
+      document.addEventListener("visibilitychange", syncCycle);
+
+      if ("IntersectionObserver" in window) {
+        var mountObserver = new IntersectionObserver(
+          function (entries) {
+            if (entries[0] && entries[0].isIntersecting) {
+              inRange = true;
+              tryMount();
+              mountObserver.unobserve(stage);
+            }
+          },
+          { rootMargin: "420px 0px" }
+        );
+        mountObserver.observe(stage);
+
+        var visObserver = new IntersectionObserver(
+          function (entries) {
+            visible = Boolean(entries[0] && entries[0].isIntersecting);
+            syncCycle();
+          },
+          { threshold: 0.15 }
+        );
+        visObserver.observe(stage);
+      } else {
+        inRange = true;
+        visible = true;
+        tryMount();
+      }
+
+      liveStageControllers.push({
+        onAuthReady: function () {
+          tryMount();
+        },
+      });
+    });
+  })();
+
+  // DeepSeek Harness 风格变形滚动顶栏：
+  // 向下滚动（>40px）常驻毛玻璃胶囊并展开「留言」「动态」「财务」「Agent」「主题」；
+  // 向上滚回顶部（<=24px）自动恢复初始透明态；悬停绑定在外层固定宽 #homeTopbar 上，彻底杜绝边缘抽搐。
+  var topbarWrap = document.getElementById("homeTopbar");
+  var topbarBar = document.getElementById("homeTopbarBar");
+  var homeMenuBtn = document.getElementById("homeMenuBtn");
+  var homeMobileDrawer = document.getElementById("homeMobileDrawer");
   var authButton = document.getElementById("authStatusBtn");
   var authMenu = document.getElementById("authMenu");
+
+  var scrollExpanded = false;
+  var hoverExpanded = false;
+
+  function isTopbarLockedOpen() {
+    var authOpen = Boolean(authMenu && !authMenu.hidden);
+    var drawerOpen = Boolean(homeMobileDrawer && !homeMobileDrawer.hidden);
+    return authOpen || drawerOpen;
+  }
+
+  function syncTopbarState() {
+    if (!topbarBar) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    if (y > 40) scrollExpanded = true;
+    else if (y <= 24) scrollExpanded = false;
+    var expanded = scrollExpanded || hoverExpanded || isTopbarLockedOpen();
+    topbarBar.classList.toggle("is-scrolled", expanded);
+  }
+
+  if (topbarWrap) {
+    topbarWrap.addEventListener("pointerenter", function (event) {
+      if (event.pointerType === "mouse") {
+        hoverExpanded = true;
+        syncTopbarState();
+      }
+    });
+    topbarWrap.addEventListener("pointerleave", function (event) {
+      if (event.pointerType === "mouse") {
+        hoverExpanded = false;
+        syncTopbarState();
+      }
+    });
+  }
+
+  window.addEventListener("scroll", syncTopbarState, { passive: true });
+  syncTopbarState();
+
+  function closeMobileDrawer(restoreFocus) {
+    if (!homeMobileDrawer || homeMobileDrawer.hidden) return;
+    homeMobileDrawer.hidden = true;
+    if (homeMenuBtn) {
+      homeMenuBtn.classList.remove("is-open");
+      homeMenuBtn.setAttribute("aria-expanded", "false");
+      homeMenuBtn.setAttribute("aria-label", "展开导航菜单");
+      if (restoreFocus) homeMenuBtn.focus();
+    }
+    syncTopbarState();
+  }
+
+  function toggleMobileDrawer() {
+    if (!homeMobileDrawer || !homeMenuBtn) return;
+    var opening = homeMobileDrawer.hidden;
+    if (opening && authMenu) authMenu.hidden = true;
+    homeMobileDrawer.hidden = !opening;
+    homeMenuBtn.classList.toggle("is-open", opening);
+    homeMenuBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+    homeMenuBtn.setAttribute("aria-label", opening ? "收起导航菜单" : "展开导航菜单");
+    syncTopbarState();
+  }
+
+  if (homeMenuBtn) {
+    homeMenuBtn.addEventListener("click", function (event) {
+      event.stopPropagation();
+      toggleMobileDrawer();
+    });
+  }
+
+  if (homeMobileDrawer) {
+    homeMobileDrawer.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
+      anchor.addEventListener("click", function () {
+        closeMobileDrawer(false);
+      });
+    });
+  }
+
   if (authButton) {
     authButton.addEventListener("click", function (event) {
       event.stopPropagation();
+      closeMobileDrawer(false);
       if (!authState.ready) return;
       if (authState.authenticated) {
-        if (authMenu) authMenu.hidden = !authMenu.hidden;
+        if (authMenu) {
+          authMenu.hidden = !authMenu.hidden;
+          syncTopbarState();
+        }
       } else {
         openAuthModal();
       }
@@ -566,8 +1175,12 @@
   }
 
   document.addEventListener("click", function (event) {
-    if (authMenu && !event.target.closest("#authMenu") && !event.target.closest("#authStatusBtn")) {
+    if (authMenu && !authMenu.hidden && !event.target.closest("#authMenu") && !event.target.closest("#authStatusBtn")) {
       authMenu.hidden = true;
+      syncTopbarState();
+    }
+    if (homeMobileDrawer && !event.target.closest("#homeMobileDrawer") && !event.target.closest("#homeMenuBtn")) {
+      closeMobileDrawer(false);
     }
   });
 
@@ -656,7 +1269,11 @@
     if (event.key === "Escape") {
       closeAuthModal();
       closeNicknameModal();
-      if (authMenu) authMenu.hidden = true;
+      closeMobileDrawer(true);
+      if (authMenu && !authMenu.hidden) {
+        authMenu.hidden = true;
+        syncTopbarState();
+      }
     }
   });
 
@@ -746,5 +1363,6 @@
     .catch(function () {
       authState.ready = true;
       setAuthUi();
+      syncLiveShowcasesAuth();
     });
 })();

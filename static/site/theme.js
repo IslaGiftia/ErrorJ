@@ -22,6 +22,11 @@
     document.head.appendChild(script);
   })();
 
+  function syncThemeColor(dark) {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#1f6feb" : "#0969da");
+  }
+
   function applyTheme() {
     try {
       var pref = localStorage.getItem(KEY) || "auto";
@@ -29,8 +34,11 @@
         pref === "dark" ||
         (pref === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      syncThemeColor(dark);
     } catch (err) {}
   }
+
+  syncThemeColor(document.documentElement.getAttribute("data-theme") === "dark");
 
   window.ErrorTheme = { key: KEY, apply: applyTheme };
 

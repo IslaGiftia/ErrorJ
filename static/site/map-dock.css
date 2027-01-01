@@ -66,7 +66,7 @@
 }
 
 .map-dock:focus-visible {
-  outline: 2px solid var(--primary, #7b68ee);
+  outline: 2px solid var(--flat-accent-ink, var(--primary, #0969da));
   outline-offset: 4px;
 }
 
@@ -125,10 +125,10 @@
   min-width: 1.7em;
   height: 1.7em;
   padding: 0 0.45em;
-  border: 2px solid rgba(255, 255, 255, 0.9);
+  border: 2px solid var(--flat-surface, #ffffff);
   border-radius: var(--radius-pill);
-  background: var(--primary, #7b68ee);
-  color: #fff;
+  background: var(--flat-accent, var(--primary, #0969da));
+  color: var(--on-accent, #fff);
   font-size: 0.85em;
   font-weight: 800;
   line-height: 1;
@@ -165,34 +165,37 @@
 }
 
 .dock-hud-label {
-  color: var(--primary, #7b68ee);
+  color: var(--flat-muted, var(--muted));
   font-weight: 400;
 }
 
 .dock-hud-value {
-  color: var(--primary, #7b68ee);
-  font-weight: 400;
+  color: var(--flat-accent-ink, var(--primary, #0969da));
+  font-weight: 500;
 }
 
 .dock-hud-value[data-level="ok"] {
-  color: var(--ok, #4caf7d);
+  color: var(--ok, #1a7f37);
 }
 
 .dock-hud-value[data-level="warn"] {
-  color: var(--warn, #f2b544);
+  color: var(--warn, #9a6700);
 }
 
 .dock-hud-value[data-level="bad"] {
-  color: #d64545;
+  color: var(--flat-danger, #cf222e);
 }
 
 .dock-hud-value[data-level="deep"] {
   color: #2e6b4f;
 }
 
-[data-theme="dark"] .dock-hud-label,
+[data-theme="dark"] .dock-hud-label {
+  color: var(--flat-muted, var(--muted));
+}
+
 [data-theme="dark"] .dock-hud-value {
-  color: var(--accent, #a78bfa);
+  color: var(--flat-accent-ink, #58a6ff);
 }
 
 [data-theme="dark"] .dock-hud-value[data-level="ok"] {

@@ -10,6 +10,10 @@
   --ea-appbar-h: 56px;
 }
 
+html {
+  scroll-padding-top: calc(var(--ea-appbar-h) + 12px);
+}
+
 .ea-appbar {
   display: flex;
   align-items: center;
@@ -160,7 +164,7 @@
 }
 
 .ea-module-menu a.active svg {
-  color: var(--flat-ink-2);
+  color: var(--flat-accent-ink);
 }
 
 .ea-appbar-meta {

@@ -19,9 +19,9 @@ html {
   --mg-faint: #a4acb9;
   --mg-border: #e3e6eb;
   --mg-hover: #eef0f4;
-  --mg-accent: #6554d8;
-  --mg-accent-hover: #5546c4;
-  --mg-accent-soft: #efedff;
+  --mg-accent: #0969da;
+  --mg-accent-hover: #0550ae;
+  --mg-accent-soft: rgba(9, 105, 218, 0.08);
   --mg-danger: #d64545;
   --mg-danger-soft: #fff0f0;
   --mg-shadow: 0 1px 3px rgba(24, 31, 45, 0.06);
@@ -36,9 +36,9 @@ html {
   --mg-faint: #71717a;
   --mg-border: #3f3f46;
   --mg-hover: #323238;
-  --mg-accent: #a78bfa;
-  --mg-accent-hover: #b8a3ff;
-  --mg-accent-soft: #322d4c;
+  --mg-accent: #1f6feb;
+  --mg-accent-hover: #2772e8;
+  --mg-accent-soft: rgba(88, 166, 255, 0.14);
   --mg-danger: #f87171;
   --mg-danger-soft: #3d2020;
   --mg-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
@@ -235,12 +235,12 @@ body #messageComposerPanel #msgContent:focus-visible {
 }
 
 .mg-compose-icon[aria-pressed="true"] {
-  background: var(--mg-accent-soft);
-  color: var(--mg-accent);
+  background: var(--flat-selected, var(--mg-hover));
+  color: var(--mg-text);
 }
 
 .mg-compose-icon[aria-pressed="true"]:hover {
-  color: var(--mg-accent-hover);
+  color: var(--mg-text);
 }
 
 .mg-compose-toggle[aria-pressed="false"],
@@ -250,7 +250,7 @@ body #messageComposerPanel #msgContent:focus-visible {
 }
 
 .mg-compose-icon:focus-visible {
-  outline: 2px solid var(--mg-accent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: 1px;
 }
 
@@ -487,7 +487,7 @@ body #messageComposerPanel #msgContent:focus-visible {
  * 打开筛选菜单时不该跟着亮出紫色边框（和动态页「写动态」的行为对齐）。
  */
 .mg-filter-dock.is-open .mg-filter-btn:not(.mg-send-float) {
-  border-color: color-mix(in srgb, var(--mg-accent) 46%, var(--mg-border));
+  border-color: var(--flat-border-strong, var(--mg-border));
 }
 
 .mg-filter-dock.is-open .mg-filter-btn svg {
@@ -568,16 +568,17 @@ body #messageComposerPanel #msgContent:focus-visible {
 }
 
 .mg-filter-option:hover {
-  background: var(--mg-accent-soft);
+  background: var(--mg-hover);
 }
 
 .mg-filter-option.is-active {
-  color: var(--mg-accent);
+  background: var(--flat-selected, var(--mg-hover));
+  color: var(--mg-text);
   font-weight: 600;
 }
 
 .mg-filter-option.is-active:hover {
-  background: var(--mg-accent-soft);
+  background: var(--flat-selected, var(--mg-hover));
 }
 
 .mg-filter-check {
@@ -627,7 +628,7 @@ body #messageComposerPanel #msgContent:focus-visible {
 
 .mg-app .inline-link,
 .mg-app .inline-link:visited {
-  color: inherit;
+  color: var(--flat-accent-ink, #0969da);
   text-decoration: none;
   cursor: pointer;
 }
@@ -635,7 +636,7 @@ body #messageComposerPanel #msgContent:focus-visible {
 .mg-app .inline-link:hover,
 .mg-app .inline-link:focus-visible,
 .mg-app .inline-link:active {
-  color: var(--mg-accent);
+  color: var(--flat-accent-ink-hover, var(--mg-accent));
   text-decoration: none;
 }
 
@@ -798,8 +799,8 @@ button.mg-file {
 .mg-file-view-tag {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background: var(--mg-accent-soft);
-  color: var(--mg-accent);
+  background: var(--flat-surface-2, var(--mg-hover));
+  color: var(--mg-text);
   font-size: var(--type-caption);
   font-weight: 700;
 }
@@ -976,12 +977,12 @@ button.mg-file {
 
 .mg-like-btn:hover {
   background: var(--mg-hover);
-  color: var(--mg-accent);
+  color: var(--mg-text);
 }
 
-/* 已点赞：只把线框描边换成主题色，不做实心填充；不再有点赞人数 */
+/* 已点赞：改用中性高对比主文字色，收紧蓝色范围 */
 .mg-like-btn.is-liked {
-  color: var(--mg-accent);
+  color: var(--mg-text);
 }
 
 .mg-like-btn:disabled {
@@ -1006,8 +1007,8 @@ button.mg-file {
 
 /* 定位到「新点赞」时给大拇指一个很轻的放大反馈，不抢戏 */
 .mg-like-btn.is-pop {
-  color: var(--mg-accent);
-  animation: mgLikePop 0.5s ease;
+  color: var(--mg-text);
+  animation: mgLikePop 0.45s ease;
 }
 
 @keyframes mgLikePop {
@@ -1016,7 +1017,7 @@ button.mg-file {
   }
 
   40% {
-    transform: scale(1.24);
+    transform: scale(1.06);
   }
 
   100% {
@@ -1024,7 +1025,7 @@ button.mg-file {
   }
 }
 
-/* ---------- 新互动提醒：和首页模块按钮一样的呼吸 ---------- */
+/* ---------- 新互动提醒：中性细边框轻脉冲 ---------- */
 .mg-item.is-fresh {
   --mg-fresh-base: var(--mg-shadow);
   animation: mgFreshPulse 1.2s ease-in-out 3;
@@ -1039,8 +1040,7 @@ button.mg-file {
   50% {
     box-shadow:
       var(--mg-fresh-base),
-      0 0 0 3px color-mix(in srgb, var(--mg-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--mg-accent) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--mg-text) 20%, transparent);
   }
 }
 
@@ -1423,11 +1423,11 @@ body[data-notify-module="messages"] .site-back-top {
   bottom: calc(var(--site-back-top-bottom, 22px) + 28px);
 }
 
-/* 有新点赞时：箭头翻向下、文案换成「点赞」、沿用同一套呼吸 */
+/* 有新点赞时：箭头翻向下、文案换成「点赞」、中性高对比轻脉冲 */
 body[data-notify-module="messages"] .site-back-top.is-pending {
-  border-color: color-mix(in srgb, var(--mg-accent) 55%, transparent);
-  --mg-fresh-base: 0 6px 20px rgba(24, 31, 45, 0.18);
-  color: var(--mg-accent);
+  border-color: var(--back-top-ink, var(--mg-text));
+  --mg-fresh-base: var(--back-top-shadow, 0 6px 20px rgba(24, 31, 45, 0.14));
+  color: var(--back-top-ink, var(--mg-text));
   animation: mgFreshPulse 1.2s ease-in-out 3;
 }
 

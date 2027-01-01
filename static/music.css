@@ -9,9 +9,9 @@
   --mu-faint: #a4acb9;
   --mu-line: #e3e6eb;
   --mu-hover: #eef0f4;
-  --mu-accent: #6554d8;
-  --mu-accent-hover: #5546c4;
-  --mu-accent-soft: #efedff;
+  --mu-accent: #0969da;
+  --mu-accent-hover: #0550ae;
+  --mu-accent-soft: rgba(9, 105, 218, 0.08);
   --mu-danger: #d64545;
   --mu-shadow: 0 12px 32px rgba(24, 31, 45, 0.16);
   color-scheme: light;
@@ -26,9 +26,9 @@
   --mu-faint: #71717a;
   --mu-line: #3f3f46;
   --mu-hover: #323238;
-  --mu-accent: #a78bfa;
-  --mu-accent-hover: #b8a3ff;
-  --mu-accent-soft: #322d4c;
+  --mu-accent: #1f6feb;
+  --mu-accent-hover: #2772e8;
+  --mu-accent-soft: rgba(88, 166, 255, 0.14);
   --mu-danger: #f87171;
   --mu-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -178,12 +178,12 @@ body {
 }
 
 .mu-row:focus-visible {
-  outline: 2px solid var(--mu-accent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
   outline-offset: -2px;
 }
 
 .mu-row.is-active {
-  background: var(--mu-accent-soft);
+  background: var(--flat-selected, var(--mu-hover));
 }
 
 .mu-row.is-hidden {
@@ -201,7 +201,8 @@ body {
 }
 
 .mu-row.is-active .mu-row-index {
-  color: var(--mu-accent);
+  color: var(--mu-text);
+  font-weight: 600;
 }
 
 .mu-eq {
@@ -216,7 +217,7 @@ body {
   width: 3px;
   height: 100%;
   border-radius: 2px;
-  background: var(--mu-accent);
+  background: var(--mu-text);
   transform: scaleY(0.35);
   transform-origin: bottom center;
   animation: mu-eq 0.9s ease-in-out infinite;
@@ -255,12 +256,8 @@ body {
   overflow: hidden;
   border: 0;
   border-radius: var(--radius);
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--mu-accent) 24%, var(--mu-surface-2)),
-    var(--mu-surface-2)
-  );
-  color: color-mix(in srgb, var(--mu-accent) 72%, var(--mu-text));
+  background: var(--mu-surface-2);
+  color: var(--mu-muted);
 }
 
 /* 封面就是播放键：点它开始播放，再点一次暂停 */
@@ -270,18 +267,15 @@ button.mu-row-cover {
 }
 
 button.mu-row-cover:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mu-accent) 30%, transparent);
+  outline: 2px solid var(--focus-ring, var(--flat-accent-ink, #0969da));
+  outline-offset: 2px;
 }
 
-/*
- * 播放中：封面外圈一整圈主题色方框，并按「有新内容」的入口按钮那套 3.6s 呼吸节奏闪烁
- * （和动态页分享卡上的歌曲封面完全一致）；暂停 / 播完方框和呼吸一起消失。
- */
+/* 播放中：中性高对比方框 + 柔和中性脉冲 */
 .mu-row.is-playing .mu-row-cover {
-  --mu-cover-ring: 0 0 0 2px var(--mu-accent);
+  --mu-cover-ring: 0 0 0 2px var(--mu-text);
   box-shadow: var(--mu-cover-ring);
-  animation: muCoverPulse 3.6s ease-in-out infinite;
+  animation: muCoverPulse 3.2s ease-in-out infinite;
 }
 
 @keyframes muCoverPulse {
@@ -293,8 +287,7 @@ button.mu-row-cover:focus-visible {
   50% {
     box-shadow:
       var(--mu-cover-ring),
-      0 0 0 3px color-mix(in srgb, var(--mu-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--mu-accent) 36%, transparent);
+      0 0 0 3px color-mix(in srgb, var(--mu-text) 18%, transparent);
   }
 }
 
@@ -332,7 +325,7 @@ button.mu-row-cover:focus-visible {
 }
 
 .mu-row.is-active .mu-row-title {
-  color: var(--mu-accent);
+  color: var(--mu-text);
 }
 
 .mu-row-artist {
@@ -426,8 +419,8 @@ button.mu-row-cover:focus-visible {
 }
 
 .mu-icon-btn.is-on {
-  background: var(--mu-accent-soft);
-  color: var(--mu-accent);
+  background: var(--flat-selected, var(--mu-hover));
+  color: var(--mu-text);
 }
 
 .mu-icon-btn svg {
@@ -564,7 +557,8 @@ button.mu-row-cover:focus-visible {
 }
 
 .mu-field input:focus {
-  border-color: var(--mu-accent);
+  border-color: var(--mu-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .mu-field-row {
@@ -614,7 +608,7 @@ button.mu-row-cover:focus-visible {
 }
 
 .mu-file-field:hover > span {
-  border-color: var(--mu-accent);
+  border-color: var(--flat-border-strong, var(--mu-text));
 }
 
 .mu-file-field small {
@@ -631,7 +625,7 @@ button.mu-row-cover:focus-visible {
 }
 
 .mu-dialog .pg-rows {
-  --pg-accent: var(--mu-accent);
+  --pg-accent: var(--mu-text);
   margin: 4px 0 12px;
 }
 

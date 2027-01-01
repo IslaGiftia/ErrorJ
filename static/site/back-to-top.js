@@ -48,8 +48,7 @@
      * .site-back-top 管。两边刻意不碰同一个属性：字体样式表是静态加载的，本脚本注入的
      * 样式挂在它后面，同权重会盖掉它，所以各管一半最省事。
      */
-    ".site-back-top{position:fixed;right:22px;bottom:var(--site-back-top-bottom,22px);z-index:39;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;opacity:1;transform:none;transition:bottom var(--dur-fast, 160ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),opacity var(--dur-fast, 160ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),transform var(--dur-fast, 160ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),visibility var(--dur-fast, 160ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1))}",
-    ".site-back-top:hover{transform:translateY(-2px)}",
+    ".site-back-top{position:fixed;right:22px;bottom:var(--site-back-top-bottom,22px);z-index:39;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;opacity:1;transform:none;transition:bottom var(--dur-fast, 150ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),opacity var(--dur-fast, 150ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),transform var(--dur-fast, 150ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),visibility var(--dur-fast, 150ms) var(--ease-out-strong, cubic-bezier(0.23,1,0.32,1)),border-color var(--dur-fast, 150ms) ease-out,background-color var(--dur-fast, 150ms) ease-out}",
     ".site-back-top[hidden]{display:inline-flex!important;visibility:hidden;opacity:0;transform:translateY(4px);pointer-events:none}",
     "@media(max-width:640px){.site-back-top{right:14px}}",
     "@media(prefers-reduced-motion:reduce){.site-back-top{transition:none}}",

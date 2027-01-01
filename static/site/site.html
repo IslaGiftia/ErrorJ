@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7b68ee">
+  <meta name="theme-color" content="#0969da">
   <title>Error酱</title>
   <link rel="icon" type="image/png" href="/static/site/error-chan-favicon.png?v=4">
   <link rel="apple-touch-icon" href="/static/site/error-chan-touch.png?v=4">
-<link rel="stylesheet" href="/static/site/site.css">
-<link rel="stylesheet" href="/static/site/rain.css">
-<link rel="stylesheet" href="/static/site/map-dock.css">
-<link rel="stylesheet" href="/static/site/activity.css">
+  <link rel="stylesheet" href="/static/app-tokens.css">
+  <link rel="stylesheet" href="/static/site/site.css">
+  <link rel="stylesheet" href="/static/site/showcase.css">
+  <link rel="stylesheet" href="/static/site/rain.css">
+  <link rel="stylesheet" href="/static/site/atmosphere.css">
   <script>
     (function () {
       try {
@@ -21,33 +22,148 @@
     })();
   </script>
   <script src="/static/site/theme.js"></script>
-<link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/site/auth.css">
 </head>
-<body data-page="home">
-  <!-- 左上角搜索入口：与右上角主题按钮同尺寸、同间距，点开独立的 /start 起始页 -->
-  <a class="home-search-entry" id="startEntry" href="/start" title="起始页" aria-label="打开起始页">
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-  </a>
-
-  <div class="home-controls">
-    <a class="agent-avatar-entry" id="agentEntry" href="/agent" title="鲸鲸" aria-label="打开鲸鲸" hidden>
-      <img src="/static/site/error-chan-avatar.png?v=1" alt="" decoding="async">
-    </a>
-    <button class="auth-status-btn" id="authStatusBtn" type="button" aria-haspopup="dialog">
-      <span class="auth-status-dot" id="authStatusDot"></span>
-      <span id="authStatusText">游客</span>
-    </button>
-    <!--
-      字形占位符由 CSS 按 html[data-theme] 选（首页 <head> 里那段内联脚本在解析 body 之前
-      就把主题定下来了），所以首屏第一帧画出来就是当前主题对应的那个图标，
-      不会先闪一下别的字形；JS / morphicons 随后把它换成同一个图标的 SVG 版本。
-    -->
-    <button class="theme-float icon-btn" id="themeToggle" aria-label="切换外观" title="外观：跟随系统">
-      <span class="theme-glyph" id="themeGlyph"
-        ><span class="theme-glyph__sun">☀</span><span class="theme-glyph__moon">☾</span></span
-      >
-    </button>
+<body data-page="home" class="has-ds-atmosphere">
+  <!-- 全页贯穿固定雨幕层：从首屏延伸至整张页面底部 -->
+  <div class="rain-scene rain-scene--fixed" id="rainScene" aria-hidden="true">
+    <div class="rain-layer" id="rainLayer"></div>
+    <div class="rain-floor" id="rainFloor"></div>
   </div>
+
+  <!-- DeepSeek Harness 风格加大版变形滚动顶栏：顶部初始透明（左 GitHub+Error酱 + 右头像）；向下滚动后收紧为毛玻璃胶囊常驻并展开「留言」「动态」「财务」「Agent」「主题」，滚回顶部恢复初始态 -->
+  <header class="home-topbar" id="homeTopbar">
+    <div class="home-topbar-bar" id="homeTopbarBar">
+      <div class="home-topbar-left">
+        <a
+          class="home-brand"
+          id="githubEntry"
+          href="https://github.com/IslaGiftia/ErrorJ"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Error酱 GitHub 仓库"
+          aria-label="Error酱 GitHub 仓库"
+        >
+          <svg class="home-brand-github" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg>
+          <span>Error酱</span>
+        </a>
+
+        <nav class="home-nav" aria-label="快捷导航">
+          <a class="home-nav-link" href="/messages" id="messagesEntry" data-nav-guard="messages">
+            <span class="home-nav-label">留言</span>
+            <em class="home-nav-badge" id="messagesPending" hidden></em>
+          </a>
+          <a class="home-nav-link" href="/moments" id="momentsEntry" data-nav-guard="moments">
+            <span class="home-nav-label">动态</span>
+            <em class="home-nav-badge" id="momentsPending" hidden></em>
+          </a>
+          <a class="home-nav-link" href="/finance" id="aaEntry" data-nav-guard="finance">
+            <span class="home-nav-label">财务</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- 右侧控制组：默认只露登录头像；滚动/移入顶栏后淡入 DeepSeek 同款鲸鲸 Agent 胶囊按钮 + 日月主题键 -->
+      <div class="home-controls">
+        <div class="home-reveal-actions">
+          <a
+            class="home-agent-pill"
+            id="agentEntry"
+            href="/agent"
+            data-nav-guard="agent"
+            title="鲸鲸 Agent"
+            aria-label="鲸鲸 Agent"
+          >
+            <span class="home-agent-pill-content">
+              <span class="home-agent-icon" aria-hidden="true"></span>
+              <span>Agent</span>
+            </span>
+          </a>
+
+          <button
+            class="home-icon-btn theme-float ds-radial-btn"
+            id="themeToggle"
+            type="button"
+            aria-label="切换外观"
+            title="外观：跟随系统"
+          >
+            <span class="theme-icon-stack" aria-hidden="true">
+              <svg class="theme-icon theme-icon--sun" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
+              <svg class="theme-icon theme-icon--moon" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+            </span>
+          </button>
+        </div>
+
+        <button
+          class="home-icon-btn auth-avatar-btn ds-radial-btn"
+          id="authStatusBtn"
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="游客，点击登录"
+          title="游客 · 点击登录"
+        >
+          <svg class="auth-avatar-icon" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+            <circle class="auth-avatar-dot" cx="12" cy="18.2" r="2.2" stroke="none"></circle>
+          </svg>
+          <span class="sr-only" id="authStatusText">游客</span>
+        </button>
+
+        <button
+          class="home-icon-btn home-menu-btn ds-radial-btn"
+          id="homeMenuBtn"
+          type="button"
+          aria-label="展开导航菜单"
+          aria-expanded="false"
+          aria-controls="homeMobileDrawer"
+        >
+          <span class="home-menu-icon-stack" aria-hidden="true">
+            <svg class="home-menu-icon home-menu-icon--bars" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>
+            <svg class="home-menu-icon home-menu-icon--close" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+          </span>
+          <span class="home-menu-dot" id="homeMenuDot" hidden aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 移动端 / 窄屏展开菜单 -->
+    <nav class="home-mobile-drawer" id="homeMobileDrawer" aria-label="移动端导航" hidden>
+      <div class="home-mobile-list">
+        <a class="home-mobile-item" href="/messages" id="messagesMobileEntry" data-nav-guard="messages">
+          <span>留言</span>
+          <em class="home-nav-badge" id="messagesMobilePending" hidden></em>
+        </a>
+        <a class="home-mobile-item" href="/moments" id="momentsMobileEntry" data-nav-guard="moments">
+          <span>动态</span>
+          <em class="home-nav-badge" id="momentsMobilePending" hidden></em>
+        </a>
+        <a class="home-mobile-item" href="/finance" id="aaMobileEntry" data-nav-guard="finance">
+          <span>财务</span>
+        </a>
+      </div>
+      <div class="home-mobile-sep" role="separator"></div>
+      <div class="home-mobile-list">
+        <a class="home-mobile-item" href="#showcase-map"><span>足迹地图</span></a>
+        <a class="home-mobile-item" href="#showcase-start"><span>浏览器起始页</span></a>
+        <a class="home-mobile-item" href="#showcase-downloads">
+          <span>下载站内资源</span>
+          <em class="home-nav-badge" id="downloadsMobilePending" hidden></em>
+        </a>
+        <a class="home-mobile-item" href="#showcase-docs"><span>浏览站内知识库</span></a>
+      </div>
+      <div class="home-mobile-sep" id="homeMobileAgentSep" role="separator"></div>
+      <div class="home-mobile-list">
+        <a class="home-mobile-item" href="/agent" id="agentMobileEntry" data-nav-guard="agent">
+          <span class="home-mobile-item-main">
+            <span class="home-agent-icon home-mobile-whale" aria-hidden="true"></span>
+            <span>Agent</span>
+          </span>
+        </a>
+      </div>
+    </nav>
+  </header>
 
   <div class="auth-menu" id="authMenu" hidden>
     <strong id="authMenuUser">已登录</strong>
@@ -55,30 +171,8 @@
     <button type="button" id="logoutBtn">退出登录</button>
   </div>
 
-  <div class="dock-hud" id="dockHud" aria-hidden="true">
-    <span class="dock-hud-label">PING</span>
-    <span class="dock-hud-value" id="hudPing">--</span>
-    <span class="dock-hud-label">FPS</span>
-    <span class="dock-hud-value" id="hudFps">--</span>
-  </div>
-
-  <a class="map-dock" id="mapDock" href="/map" aria-label="打开足迹" title="足迹">
-    <span class="map-dock-pulse" aria-hidden="true">
-      <img class="map-dock-art map-dock-art-light" src="/static/site/map-dock-light.png" width="512" height="512" alt="" decoding="async">
-      <img class="map-dock-art map-dock-art-dark" src="/static/site/map-dock-dark.png" width="512" height="512" alt="" decoding="async">
-    </span>
-    <span class="map-dock-count" id="mapDockCount" hidden>足迹</span>
-    <span class="map-dock-badge" id="mapDockBadge" hidden aria-hidden="true">0</span>
-  </a>
-
-  <aside class="activity-panel" id="activityPanel" aria-label="首页动态" title="单击展开，双击隐藏" hidden>
-    <div class="activity-feed" id="activityFeed">
-      <div class="activity-feed-track" id="activityFeedTrack"></div>
-    </div>
-  </aside>
-
-  <main class="landing landing-three rain-scene" id="rainScene">
-    <div class="rain-layer" id="rainLayer" aria-hidden="true"></div>
+  <!-- 首屏：四大核心模块入口，透明铺于全页雨幕之上 -->
+  <section class="landing landing-three">
     <div class="landing-inner">
       <div class="landing-main">
         <h1 class="landing-title"><span id="landingTitleText">使用Error酱工作和学习</span></h1>
@@ -119,45 +213,153 @@
           </a>
         </div>
 
-        <div class="landing-module-actions" aria-label="工作台功能入口">
-          <a class="landing-module-btn" href="/messages" id="messagesEntry" data-guest-page="guest:page:messages">
-            <span class="landing-module-text">留言</span>
-            <em class="landing-module-badge" id="messagesPending" hidden></em>
-          </a>
-          <a class="landing-module-btn" href="/moments" id="momentsEntry" data-guest-page="guest:page:moments">
-            <span class="landing-module-text">动态</span>
-            <em class="landing-module-badge" id="momentsPending" hidden></em>
-          </a>
-          <a class="landing-module-btn" href="/downloads" id="downloadsEntry" data-guest-page="guest:page:downloads">
-            <span class="landing-module-text">下载</span>
-            <em class="landing-module-badge" id="downloadsPending" hidden></em>
-          </a>
-          <a class="landing-module-btn" href="/docs/standards/" id="docsEntry">
-            <span class="landing-module-text">文档</span>
-          </a>
-          <a class="landing-module-btn" href="/finance" id="aaEntry" data-permission-any="aa:view" hidden>
-            <span class="landing-module-text">财务</span>
+        <a class="hero-scroll-arrow" href="#showcase-map" aria-label="向下浏览">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 42" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="hero-chevron hero-chevron--1" d="M6 8 18 20 30 8"></path>
+            <path class="hero-chevron hero-chevron--2" d="M6 20 18 32 30 20"></path>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 下方极简实时展演区：足迹 → 起始页 → 下载 & 文档（左右并排） -->
+  <main class="home-showcase" id="homeShowcase">
+    <!-- 1. 足迹 -->
+    <section class="showcase-section" id="showcase-map" aria-labelledby="showcaseMapTitle">
+      <div class="showcase-map-backdrop" aria-hidden="true">
+        <img class="theme-art--light" src="/static/site/showcase/xian-art-light.webp" alt="" loading="lazy" decoding="async">
+        <img class="theme-art--dark" src="/static/site/showcase/xian-art-dark.webp" alt="" loading="lazy" decoding="async">
+      </div>
+      <div class="showcase-inner">
+        <header class="showcase-head">
+          <h2 class="showcase-title" id="showcaseMapTitle">点亮走过的每一处坐标</h2>
+          <p class="showcase-desc">在交互地图上按分类标记去过的地方，记录打卡时间与旅途故事，慢慢拼出属于自己的足迹版图。</p>
+        </header>
+
+        <div class="showcase-perspective">
+          <a
+            class="live-stage live-stage--map live-stage--tilt"
+            id="mapEntry"
+            href="/map"
+            data-showcase-guard="map"
+            data-live-stage="map"
+            data-virtual-width="1280"
+            data-virtual-height="800"
+            aria-label="进入足迹地图"
+          >
+            <div class="live-stage-guest-art" aria-hidden="true">
+              <img class="theme-art--light" src="/static/site/showcase/xian-art-light.webp" alt="西安足迹线稿（浅色）" loading="lazy" decoding="async">
+              <img class="theme-art--dark" src="/static/site/showcase/xian-art-dark.webp" alt="西安足迹线稿（深色）" loading="lazy" decoding="async">
+            </div>
+            <div class="live-slide is-active" data-frame-src="/map?home_preview=1" data-href="/map"></div>
           </a>
         </div>
-
-        <nav class="landing-links" aria-label="项目相关链接">
-          <a href="/references" data-guest-page="guest:page:references">参考项目</a>
-          <a href="/reporting">举报与投诉</a>
-          <a href="https://github.com/IslaGiftia/ErrorJ" target="_blank" rel="noopener noreferrer">Error酱源码</a>
-        </nav>
       </div>
+    </section>
 
-      <div class="landing-credit-spacer" aria-hidden="true"></div>
-    </div>
-    <div class="landing-credit-block">
+    <!-- 2. 起始页 -->
+    <section class="showcase-section" id="showcase-start" aria-labelledby="showcaseStartTitle">
+      <div class="showcase-inner">
+        <header class="showcase-head">
+          <h2 class="showcase-title" id="showcaseStartTitle">清爽专注的浏览器起始页</h2>
+          <p class="showcase-desc">聚合必应、百度、谷歌与 Yandex 多引擎搜索，搭配自定义常用网站快捷入口与高清壁纸，适合设为浏览器默认主页。</p>
+        </header>
+
+        <div class="showcase-perspective">
+          <a
+            class="live-stage live-stage--tilt"
+            id="startEntry"
+            href="/start"
+            data-live-stage="start"
+            data-virtual-width="1280"
+            data-virtual-height="800"
+            aria-label="打开起始页"
+          >
+            <div class="live-slide is-active" data-frame-src="/start" data-href="/start"></div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 下载 + 文档（左右 1:1 合并展示） -->
+    <section class="showcase-section" id="showcase-duo" aria-label="下载与知识库">
+      <div class="showcase-inner">
+        <div class="showcase-duo-grid">
+          <!-- 左：下载 -->
+          <div class="showcase-duo-col" id="showcase-downloads">
+            <header class="showcase-head">
+              <h2 class="showcase-title" id="showcaseDownloadsTitle">下载站内资源</h2>
+              <p class="showcase-desc">集中收纳歌曲、书籍、文件、精选网页与站内分享，自动轮播预览并随时点击浏览下载。</p>
+            </header>
+
+            <a
+              class="live-stage"
+              id="downloadsEntry"
+              href="/downloads?tab=books"
+              data-showcase-guard="downloads"
+              data-live-stage="downloads"
+              data-live-cycle="4500"
+              data-virtual-width="1040"
+              data-virtual-height="650"
+              aria-label="进入下载页面"
+            >
+              <div class="live-slide is-active" data-frame-src="/books?embed=1" data-href="/downloads?tab=books">
+                <img class="live-fallback-img theme-art--dark" src="/static/site/showcase/downloads-books-dark.webp" alt="" loading="lazy" decoding="async" hidden>
+                <img class="live-fallback-img theme-art--light" src="/static/site/showcase/downloads-books-light.webp" alt="" loading="lazy" decoding="async" hidden>
+              </div>
+              <div class="live-slide" data-frame-src="/recommendations?embed=1&view=web" data-href="/downloads?tab=web"></div>
+              <div class="live-slide" data-frame-src="/recommendations?embed=1&view=resource" data-href="/downloads?tab=resource"></div>
+              <div class="live-slide" data-frame-src="/music?embed=1" data-href="/downloads?tab=music"></div>
+            </a>
+          </div>
+
+          <!-- 右：文档 -->
+          <div class="showcase-duo-col" id="showcase-docs">
+            <header class="showcase-head">
+              <h2 class="showcase-title" id="showcaseDocsTitle">浏览站内知识库</h2>
+              <p class="showcase-desc">收录 GB/T 1.1、GB/T 2423、GB/T 4208、GB/T 2828.1 等常用国标与工程规范速查。</p>
+            </header>
+
+            <a
+              class="live-stage"
+              id="docsEntry"
+              href="/docs/standards/"
+              data-live-stage="docs"
+              data-live-cycle="5200"
+              data-virtual-width="1120"
+              data-virtual-height="700"
+              aria-label="浏览站内知识库"
+            >
+              <div class="live-slide is-active" data-frame-src="/docs/standards/" data-href="/docs/standards/"></div>
+              <div class="live-slide" data-frame-src="/docs/standards/standards/gb-t-2423-1/" data-href="/docs/standards/standards/gb-t-2423-1/"></div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚：居中备案信息 + 右下角举报入口 -->
+  <footer class="home-footer">
+    <div class="home-footer-inner">
       <p class="landing-record">
         <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">陕ICP备2026028018号-1</a>
         <span class="landing-record-sep" aria-hidden="true">|</span>
         <a class="landing-record-police" href="https://beian.mps.gov.cn/#/query/webSearch?code=61048102000236" rel="noreferrer" target="_blank"><img src="/static/site/gongan-beian.png" alt="" width="16" height="18" decoding="async">陕公网安备61048102000236号</a>
       </p>
+
+      <div class="home-footer-report">
+        <a
+          class="home-footer-report-link"
+          id="homeReportLink"
+          href="mailto:2873523107@qq.com"
+          aria-label="举报，举报邮箱：2873523107@qq.com"
+        >举报</a>
+        <div class="home-footer-report-tip" role="note">举报邮箱：2873523107@qq.com</div>
+      </div>
     </div>
-    <div class="rain-floor" id="rainFloor" aria-hidden="true"></div>
-  </main>
+  </footer>
 
   <div class="auth-modal" id="authModal" hidden>
     <div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
@@ -177,9 +379,11 @@
           <span>记住我（30 天）</span>
         </label>
         <button class="auth-submit" id="authSubmit" type="submit">登录</button>
-        <div class="auth-error" id="authError" hidden></div>
+        <div class="auth-error" id="authError" role="alert" tabindex="-1" hidden></div>
       </form>
-      <a class="auth-register-link" href="/register">还没有账号？申请注册</a>
+      <div class="auth-footer">
+        <a class="auth-register-link" href="/register">还没有账号？申请注册</a>
+      </div>
     </div>
   </div>
 
@@ -196,17 +400,12 @@
           <input id="nicknameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" required>
         </label>
         <button class="auth-submit" id="nicknameSubmit" type="submit">保存</button>
-        <div class="auth-error" id="nicknameError" hidden></div>
+        <div class="auth-error" id="nicknameError" role="alert" tabindex="-1" hidden></div>
       </form>
     </div>
   </div>
 
-<script src="/static/site/map-dock.js"></script>
-<script src="/static/site/hud.js"></script>
-<script src="/static/site/activity.js"></script>
-<script src="/static/site/rain.js"></script>
-<script src="/static/site/site.js"></script>
-<!-- 主题按钮的太阳↔月亮形变；加载失败时 site.js 会退回原来的文字字形 -->
-<script type="module" src="/static/site/morph-icons.js"></script>
+  <script src="/static/site/rain.js"></script>
+  <script src="/static/site/site.js"></script>
 </body>
 </html>

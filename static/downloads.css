@@ -15,9 +15,9 @@ html {
   --dl-muted: #7b8494;
   --dl-border: #e3e6eb;
   --dl-hover: #eef0f4;
-  --dl-accent: #6554d8;
-  --dl-accent-hover: #5546c4;
-  --dl-accent-soft: #efedff;
+  --dl-accent: #0969da;
+  --dl-accent-hover: #0550ae;
+  --dl-accent-soft: rgba(9, 105, 218, 0.08);
   /* 悬浮按钮的基础投影：呼吸动画从这里出发（只换 box-shadow，不动位移） */
   --dl-tab-shadow: 0 2px 10px rgba(24, 31, 45, 0.08);
   /* 纯图标按钮的悬停提示：浅色主题浅底深字 */
@@ -34,9 +34,9 @@ html {
   --dl-muted: #a1a1aa;
   --dl-border: #3f3f46;
   --dl-hover: #323238;
-  --dl-accent: #a78bfa;
-  --dl-accent-hover: #b8a3ff;
-  --dl-accent-soft: #322d4c;
+  --dl-accent: #1f6feb;
+  --dl-accent-hover: #2772e8;
+  --dl-accent-soft: rgba(88, 166, 255, 0.14);
   /* 深色主题深底浅字 */
   --dl-tip-bg: #20232a;
   --dl-tip-ink: #f4f4f5;
@@ -191,7 +191,7 @@ body {
   z-index: 5;
   opacity: 0.94;
   transform: scale(1.08);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--dl-accent) 28%, transparent);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
   cursor: grabbing;
 }
 
@@ -203,19 +203,19 @@ body {
 }
 
 .dl-tab.is-active {
-  border-color: color-mix(in srgb, var(--dl-accent) 46%, var(--dl-border));
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
+  border-color: var(--flat-border-strong, var(--dl-border));
+  background: var(--flat-selected, var(--dl-hover));
+  color: var(--dl-text);
 }
 
 .dl-tab.is-active svg {
-  color: var(--dl-accent);
+  color: var(--dl-text);
 }
 
-/* 有新内容还没看过的那一栏：边框点亮 + 整颗按钮按站内统一的 3.6s 节奏呼吸 */
+/* 有新内容还没看过的那一栏：中性边框 + 温和中性轮廓脉冲 */
 .dl-tab.has-pending {
-  border-color: color-mix(in srgb, var(--dl-accent) 46%, var(--dl-border));
-  animation: dlTabPulse 3.6s ease-in-out infinite;
+  border-color: color-mix(in srgb, var(--dl-text) 42%, var(--dl-border));
+  animation: dlTabPulse 3.2s ease-in-out infinite;
 }
 
 @keyframes dlTabPulse {
@@ -227,8 +227,7 @@ body {
   50% {
     box-shadow:
       var(--dl-tab-shadow),
-      0 0 0 3px color-mix(in srgb, var(--dl-accent) 16%, transparent),
-      0 0 18px color-mix(in srgb, var(--dl-accent) 36%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--dl-text) 18%, transparent);
   }
 }
 
@@ -241,14 +240,14 @@ body {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--dl-accent);
-  color: var(--on-accent);
+  background: var(--flat-badge-bg, var(--dl-text));
+  color: var(--flat-badge-ink, var(--dl-surface));
   font-size: var(--type-caption);
   font-style: normal;
   font-weight: 800;
   line-height: 18px;
   text-align: center;
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--dl-accent) 55%, transparent);
+  box-shadow: none;
 }
 
 /*

@@ -1,21 +1,17 @@
 /*
- * Error酱按钮反馈层。
+ * Error酱按钮反馈层（v2 扁平精简版）。
  *
- * 全站通用的按压 / 液态填充 / 磁吸光晕由 button-effects.js 自动挂载；
- * 加载对勾、成功微粒、长按确认由业务脚本按需调用。所有形变都走独立的
- * scale / translate 属性，避免覆盖各页面已有的 transform 过渡。
+ * 保留：轻按压（0.98 无回弹）、加载/成功/失败状态图标、危险操作长按确认进度条。
+ * 已全站移除：磁吸位移、彩色外发光、液态点击波纹、成功粒子扩散与过冲缩放。
  */
 :root {
-  --fx-press-scale: 0.96;
-  --fx-press-overshoot: 1.012;
-  --fx-press-duration: 430ms;
-  --fx-glow-color: var(--accent, var(--primary, #7b68ee));
-  --fx-liquid-soft: rgba(123, 104, 238, 0.24);
-  --fx-liquid-light: rgba(255, 255, 255, 0.3);
+  --fx-press-scale: 0.98;
+  --fx-hold-default: var(--flat-accent, var(--primary, #0969da));
 }
 
 .fx-press {
   transform-origin: center;
+  transition: scale var(--dur-fast, 150ms) ease-out;
 }
 
 .fx-press:active,
@@ -23,103 +19,16 @@
   scale: var(--fx-press-scale);
 }
 
-/*
- * 主操作保留稍微明显一点的反馈；图标、工具栏和高频行内按钮收得更轻。
- * 96% 是全站默认，95% 用于主按钮，97% 用于高频小控件。
- */
-.fx-press:is(
-  .btn-primary,
-  .mg-btn-primary,
-  .mo-btn-primary,
-  .mu-btn-primary,
-  .bk-btn-primary,
-  .rec-btn-primary,
-  .wb-btn-primary,
-  .nt-btn-primary,
-  .pin-header-btn-primary,
-  .pin-primary-btn,
-  .auth-submit,
-  .login-submit,
-  .register-submit,
-  .site-dialog-btn.primary,
-  .mp-btn-primary,
-  .mp-dialog-actions .mp-btn-primary,
-  .pr-action.primary,
-  .landing-module-btn,
-  .fin-btn-primary,
-  .fin-fab-primary
-) {
-  --fx-press-scale: 0.95;
-}
-
-.fx-press:is(
-  [class*="icon-btn"],
-  .theme-float,
-  .mp-tools > button,
-  .dl-tab,
-  .fin-fab:not(.fin-fab-primary),
-  .fin-row-btn,
-  .fin-expense-toggle,
-  .fin-mobile-events,
-  .mg-more-btn,
-  .mo-more-btn,
-  .nt-tool,
-  .pin-mobile-menu,
-  .pin-header-btn:not(.pin-header-btn-primary)
-) {
-  --fx-press-scale: 0.97;
-}
-
-.fx-magnetic {
-  translate: var(--fx-mx, 0px) var(--fx-my, 0px);
-  transition:
-    translate 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    filter 220ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
-.fx-magnetic.is-magnetic-hover {
-  transition:
-    translate 80ms linear,
-    filter 180ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
-  filter:
-    drop-shadow(0 10px 12px color-mix(in srgb, var(--fx-glow-color) 34%, transparent))
-    drop-shadow(0 3px 5px color-mix(in srgb, var(--fx-glow-color) 18%, transparent));
-}
-
-.fx-magnetic:focus-visible {
-  filter:
-    drop-shadow(0 8px 10px color-mix(in srgb, var(--fx-glow-color) 30%, transparent))
-    drop-shadow(0 2px 4px color-mix(in srgb, var(--fx-glow-color) 16%, transparent));
-}
-
-/*
- * 液态填充单独放在裁切层里，按钮本身不用 overflow:hidden，
- * 首页入口上的角标、焦点圈和弹出内容都不会被误裁。
- */
-.fx-liquid-host {
-  position: relative;
-}
-
-.fx-liquid-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
+/* 保留层级选择器的干净兼容，不再渲染液态波纹层或磁吸光晕 */
 .fx-liquid-host > :not(.fx-liquid-layer):not(.fx-state-mark):not(.pg-fill) {
   position: relative;
   z-index: 1;
 }
 
-.fx-liquid-ripple {
-  position: absolute;
-  border-radius: 50%;
-  background: var(--fx-liquid, var(--fx-liquid-soft));
-  pointer-events: none;
-  will-change: transform, opacity;
+.fx-liquid-layer,
+.fx-liquid-ripple,
+.fx-burst-layer {
+  display: none !important;
 }
 
 /*
@@ -203,64 +112,13 @@
   transform: rotate(-45deg) scale(1);
 }
 
-.fx-state-mark::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 28px;
-  height: 42px;
-  border-radius: 50%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.9) 48%,
-    transparent 100%
-  );
-  opacity: 0;
-  transform: translate(-50%, -50%) rotate(28deg) scaleX(0.15);
-  pointer-events: none;
-}
-
-.fx-is-done .fx-state-mark::after {
-  animation: fx-button-check-shine 460ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
 .fx-is-loading > :not(.fx-state-mark):not(.fx-liquid-layer),
 .fx-is-done > :not(.fx-state-mark):not(.fx-liquid-layer) {
   opacity: 0 !important;
 }
 
-.fx-is-done:not(.fx-is-loading) {
-  animation:
-    fx-button-success-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    fx-button-success-glow 560ms ease-out;
-}
-
 .fx-is-error:not(.fx-is-loading):not(.fx-is-done) {
-  animation: fx-button-error-shake 300ms ease-out;
-}
-
-.fx-burst-layer {
-  position: fixed;
-  z-index: 9999;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.fx-burst-particle {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--fx-size, 5px);
-  height: var(--fx-size, 5px);
-  border-radius: 2px;
-  background: var(--fx-color, var(--fx-glow-color));
-  opacity: 0;
-  transform: translate(var(--fx-sx), var(--fx-sy)) scale(0.4) rotate(0deg);
-  animation: fx-button-burst 640ms cubic-bezier(0.18, 0.72, 0.26, 1) var(--fx-delay, 0ms) forwards;
-  will-change: transform, opacity;
+  animation: fx-button-error-shake 260ms ease-out;
 }
 
 /*
@@ -280,82 +138,37 @@
   inset: 0;
   z-index: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--fx-hold-color, var(--fx-glow-color, #7b68ee)) 52%, transparent);
+  background: color-mix(in srgb, var(--fx-hold-color, var(--fx-hold-default)) 36%, transparent);
   transform: scaleX(var(--fx-hold-progress, 0));
   transform-origin: left center;
-  transition: transform 190ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: transform 180ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
   pointer-events: none;
 }
 
 .fx-hold.is-holding .fx-hold-fill {
   transition: none;
-  box-shadow: 2px 0 12px color-mix(in srgb, var(--fx-hold-color, var(--fx-glow-color, #7b68ee)) 58%, transparent);
 }
 
 .fx-hold:is(.btn-danger, .is-danger, .danger, .mp-btn-danger, .mu-btn-danger, .bk-btn-danger, .pin-danger-btn, .wb-btn-danger, .nt-btn-danger) {
-  --fx-hold-color: #e5484d;
+  --fx-hold-color: var(--flat-danger, #cf222e);
 }
 
-.fx-hold:is([data-cat-delete], [data-photo-remove], [data-music-delete], [data-reference-delete], [data-delete-asset], [data-delete-repair], [data-word-delete], [data-user-delete]) {
-  --fx-hold-color: #e5484d;
+.fx-hold:is([data-cat-delete], [data-photo-remove], [data-music-delete], [data-delete-asset], [data-delete-repair], [data-word-delete], [data-user-delete]) {
+  --fx-hold-color: var(--flat-danger, #cf222e);
 }
 
-.fx-hold > :not(.fx-hold-fill):not(.fx-state-mark):not(.fx-liquid-layer) {
+.fx-hold > :not(.fx-hold-fill):not(.fx-state-mark):not(.fx-liquid-layer):not(.pg-fill) {
   position: relative;
   z-index: 1;
 }
 
 .fx-hold.is-holding {
   cursor: progress;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, currentColor 18%, transparent),
-    0 10px 24px color-mix(in srgb, var(--fx-glow-color, #7b68ee) 22%, transparent);
 }
 
 @keyframes fx-button-spin {
   to {
     rotate: 360deg;
-  }
-}
-
-@keyframes fx-button-check-shine {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(28deg) scaleX(0.15);
-  }
-  35% {
-    opacity: 0.72;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-5%, -50%) rotate(28deg) scaleX(1);
-  }
-}
-
-@keyframes fx-button-success-pop {
-  0% {
-    scale: 1;
-  }
-  42% {
-    scale: 1.055;
-  }
-  68% {
-    scale: 0.986;
-  }
-  100% {
-    scale: 1;
-  }
-}
-
-@keyframes fx-button-success-glow {
-  0% {
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--fx-glow-color) 0%, transparent));
-  }
-  42% {
-    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--fx-glow-color) 50%, transparent));
-  }
-  100% {
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--fx-glow-color) 0%, transparent));
   }
 }
 
@@ -375,50 +188,18 @@
   }
 }
 
-@keyframes fx-button-burst {
-  0% {
-    opacity: 0;
-    transform: translate(var(--fx-sx), var(--fx-sy)) scale(0.4) rotate(0deg);
-  }
-  18% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--fx-tx), var(--fx-ty)) scale(0.08) rotate(var(--fx-rotate, 120deg));
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .fx-magnetic {
-    translate: none;
-    filter: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .fx-press {
+    transition: none;
+  }
+
   .fx-press:active,
   .fx-press.is-pressing {
     scale: 1;
   }
 
-  .fx-magnetic,
-  .fx-magnetic.is-magnetic-hover,
-  .fx-magnetic:focus-visible {
-    translate: none;
-    filter: none;
-    transition: none;
-  }
-
-  .fx-liquid-ripple,
-  .fx-burst-layer {
-    display: none;
-  }
-
-  .fx-is-done:not(.fx-is-loading),
   .fx-is-error:not(.fx-is-loading):not(.fx-is-done),
-  .fx-is-loading .fx-state-spinner,
-  .fx-is-done .fx-state-mark::after {
+  .fx-is-loading .fx-state-spinner {
     animation: none;
   }
 

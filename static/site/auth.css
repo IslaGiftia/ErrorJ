@@ -1,0 +1,355 @@
+/*
+ * Error酱 · 共享认证样式（登录页 / 注册页 / 首页登录与改昵称弹窗）
+ * 依赖 static/app-tokens.css 与 static/fonts.css。
+ * 认证卡片作为 L2 浮层盖在冷蓝雨景之上：实色表面 + 1px 边框 + 柔和中性投影，不使用毛玻璃。
+ */
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body.auth-page {
+  margin: 0;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: var(--rain-top, var(--flat-canvas));
+  color: var(--flat-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.auth-card,
+.auth-dialog {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(400px, 100%);
+  padding: 32px 28px 26px;
+  border: 1px solid var(--flat-border);
+  border-radius: var(--flat-radius-dialog, 12px);
+  background: var(--flat-surface);
+  color: var(--flat-ink);
+  box-shadow: var(--flat-shadow-pop);
+  text-align: center;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--flat-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.auth-card h1,
+.auth-dialog h2 {
+  margin: 0 0 8px;
+  color: var(--flat-ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.auth-subtitle,
+.auth-card > p,
+.auth-dialog > p {
+  margin: 0 0 24px;
+  color: var(--flat-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.auth-field,
+.login-field,
+.register-field {
+  display: block;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.auth-field span,
+.login-field span,
+.register-field span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--flat-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-field small,
+.login-field small,
+.register-field small {
+  display: block;
+  margin-top: 6px;
+  color: var(--flat-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-field input,
+.login-field input,
+.register-field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--flat-border);
+  border-radius: var(--flat-radius-control, 6px);
+  outline: none;
+  background: var(--flat-surface);
+  color: var(--flat-ink);
+  font: inherit;
+  font-size: 14px;
+  transition:
+    border-color var(--dur-fast, 150ms) ease-out,
+    box-shadow var(--dur-fast, 150ms) ease-out;
+}
+
+.auth-field input::placeholder,
+.login-field input::placeholder,
+.register-field input::placeholder {
+  color: var(--flat-faint);
+}
+
+.auth-field input:hover:not(:disabled),
+.login-field input:hover:not(:disabled),
+.register-field input:hover:not(:disabled) {
+  border-color: var(--flat-border-strong);
+}
+
+.auth-field input:focus,
+.login-field input:focus,
+.register-field input:focus {
+  border-color: var(--flat-ink);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
+}
+
+.auth-field input[aria-invalid="true"],
+.login-field input[aria-invalid="true"],
+.register-field input[aria-invalid="true"] {
+  border-color: var(--flat-danger);
+}
+
+.auth-field input[aria-invalid="true"]:focus,
+.login-field input[aria-invalid="true"]:focus,
+.register-field input[aria-invalid="true"]:focus {
+  border-color: var(--flat-danger);
+  box-shadow: 0 0 0 3px var(--flat-danger-soft);
+}
+
+.auth-field input:disabled,
+.login-field input:disabled,
+.register-field input:disabled {
+  background: var(--flat-surface-2);
+  color: var(--flat-muted);
+  cursor: not-allowed;
+}
+
+.auth-remember,
+.login-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--flat-ink-2);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.auth-remember input,
+.login-remember input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--flat-accent);
+  cursor: pointer;
+}
+
+.auth-submit,
+.login-submit,
+.register-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--flat-accent);
+  border-radius: var(--flat-radius-control, 6px);
+  background: var(--flat-accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast, 150ms) ease-out,
+    border-color var(--dur-fast, 150ms) ease-out,
+    opacity var(--dur-fast, 150ms) ease;
+}
+
+.auth-submit:hover:not(:disabled),
+.login-submit:hover:not(:disabled),
+.register-submit:hover:not(:disabled) {
+  background: var(--flat-accent-hover);
+  border-color: var(--flat-accent-hover);
+}
+
+.auth-submit:disabled,
+.login-submit:disabled,
+.register-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-error,
+.login-error,
+.register-message {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--flat-radius-control, 6px);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.auth-error,
+.login-error,
+.register-message.is-error {
+  border-color: color-mix(in srgb, var(--flat-danger) 28%, transparent);
+  background: var(--flat-danger-soft);
+  color: var(--flat-danger);
+}
+
+.register-message:not(.is-error) {
+  border-color: color-mix(in srgb, var(--flat-success) 28%, transparent);
+  background: var(--flat-success-soft);
+  color: var(--flat-success);
+}
+
+.auth-error[hidden],
+.login-error[hidden],
+.register-message[hidden] {
+  display: none;
+}
+
+.auth-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--flat-border-soft);
+  text-align: center;
+}
+
+.auth-footer a,
+.login-back,
+.register-back,
+.auth-register-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--flat-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--flat-border-strong);
+  transition:
+    color var(--dur-fast, 150ms) ease-out,
+    text-decoration-color var(--dur-fast, 150ms) ease-out;
+}
+
+.auth-footer a:hover,
+.login-back:hover,
+.register-back:hover,
+.auth-register-link:hover {
+  color: var(--flat-ink);
+  text-decoration-color: var(--flat-ink);
+}
+
+/* 首页模态弹窗复用认证卡视觉 */
+.auth-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--flat-backdrop-strong);
+  backdrop-filter: none;
+}
+
+.auth-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: var(--control-height, 36px);
+  height: var(--control-height, 36px);
+  border: 0;
+  border-radius: var(--flat-radius-control, 6px);
+  background: transparent;
+  color: var(--flat-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast, 150ms) ease-out,
+    color var(--dur-fast, 150ms) ease-out;
+}
+
+.auth-close:hover {
+  background: var(--flat-hover);
+  color: var(--flat-ink);
+}
+
+@media (max-width: 640px) {
+  .auth-card,
+  .auth-dialog {
+    padding: 24px 20px 22px;
+  }
+
+  .auth-field input,
+  .login-field input,
+  .register-field input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .auth-submit,
+  .login-submit,
+  .register-submit {
+    height: 44px;
+  }
+
+  .auth-footer a,
+  .login-back,
+  .register-back,
+  .auth-register-link {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .auth-close {
+    width: var(--touch-target, 44px);
+    height: var(--touch-target, 44px);
+  }
+}

@@ -113,67 +113,55 @@ class MessageDeletePermissionTests(unittest.TestCase):
         )
 
 
-class ReferenceProjectTests(unittest.TestCase):
-    def test_reference_api_is_public_for_reads(self):
-        self.assertEqual(app.required_permission("/api/references", "GET"), "")
-        self.assertIsNone(app.required_permission("/api/references", "POST"))
+class RemovedPagesAndAtmosphereTests(unittest.TestCase):
+    def test_references_and_standalone_reporting_pages_are_removed(self):
+        for name in ("references.html", "references.js", "reporting.html"):
+            self.assertFalse((app.STATIC_DIR / name).exists(), name)
+        self.assertNotIn("/references", app.GUEST_PAGE_RULES)
+        self.assertNotIn("/api/references", app.GUEST_API_RULES)
+        self.assertNotIn("/references", app.SITE_MEMBER_PAGES)
+        self.assertNotIn("/api/references", app.SITE_MEMBER_APIS)
+        self.assertNotIn("/reporting", app.ALWAYS_PUBLIC_PAGES)
+        self.assertNotIn("guest:page:references", app.GUEST_PAGE_PERMISSION_KEYS)
+        # 单条内容举报接口与工作台举报处理保留
+        self.assertIn("/api/site/reports", app.ALWAYS_PUBLIC_APIS)
+        self.assertEqual(app.required_permission("/api/site/reports", "POST"), "")
 
-    def test_reference_seed_parser_finds_existing_projects(self):
-        rows = app.reference_seed_rows()
-        self.assertGreater(len(rows), 5)
-        self.assertTrue(any(row[1] == "https://github.com/IslaGiftia/ErrorJ" for row in rows))
-
-    def test_december_release_reference_record_is_synced_to_existing_database(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            with patch.object(app, "DB_PATH", Path(temp_dir) / "inventory.db"):
-                app.init_db()
-                app.execute(
-                    "DELETE FROM reference_projects WHERE title = ?",
-                    ("Error酱 2026-12-29 发布记录",),
-                )
-                app.execute(
-                    "DELETE FROM app_meta WHERE key = ?",
-                    ("reference_projects_release_20261229",),
-                )
-                app.init_db()
-                row = app.query_one(
-                    "SELECT description FROM reference_projects WHERE title = ?",
-                    ("Error酱 2026-12-29 发布记录",),
-                )
-                self.assertIsNotNone(row)
-                self.assertIn("iQOO 12 Pro", row["description"])
-                self.assertIn("网页预览卡片", row["description"])
-
-    def test_december_release_followup_only_updates_the_existing_record(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            with patch.object(app, "DB_PATH", Path(temp_dir) / "inventory.db"):
-                app.init_db()
-                before = app.query_one(
-                    "SELECT id FROM reference_projects WHERE title = ?",
-                    ("Error酱 2026-12-29 发布记录",),
-                )
-                self.assertIsNotNone(before)
-                app.execute(
-                    "UPDATE reference_projects SET description = ? WHERE id = ?",
-                    ("上一版简介", before["id"]),
-                )
-                app.execute(
-                    "DELETE FROM app_meta WHERE key = ?",
-                    ("reference_projects_release_20261229_followup",),
-                )
-                app.init_db()
-                after = app.query_one(
-                    "SELECT id, description FROM reference_projects WHERE title = ?",
-                    ("Error酱 2026-12-29 发布记录",),
-                )
-                self.assertEqual(after["id"], before["id"])
-                self.assertIn("换一张", after["description"])
-                self.assertIn("Microlink", after["description"])
-                count = app.query_one(
-                    "SELECT COUNT(*) AS n FROM reference_projects WHERE title = ?",
-                    ("Error酱 2026-12-29 发布记录",),
-                )
-                self.assertEqual(count["n"], 1)
+    def test_all_synced_pages_enable_ds_atmosphere_and_embed_transparency(self):
+        synced = (
+            "index.html",
+            "bookmarks.html",
+            "workbench.html",
+            "finance.html",
+            "agent.html",
+            "login.html",
+            "register.html",
+            "books.html",
+            "music.html",
+            "files.html",
+            "recommendations.html",
+        )
+        for name in synced:
+            html = (app.STATIC_DIR / name).read_text(encoding="utf-8")
+            self.assertIn("/static/site/atmosphere.css", html, name)
+            self.assertIn("has-ds-atmosphere", html, name)
+        for notes_name in ("notes.html", "note-read.html"):
+            notes_html = (app.STATIC_DIR / notes_name).read_text(encoding="utf-8")
+            self.assertNotIn("has-ds-atmosphere", notes_html, notes_name)
+        atmo_css = (app.STATIC_DIR / "site" / "atmosphere.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("body.has-ds-atmosphere .wb-nav", atmo_css)
+        self.assertIn("body.has-ds-atmosphere .mo-filter-btn", atmo_css)
+        self.assertIn("body.has-ds-atmosphere .dl-tab", atmo_css)
+        files_css = (app.STATIC_DIR / "files.css").read_text(encoding="utf-8")
+        self.assertIn("color-scheme: light;", files_css)
+        self.assertIn("color-scheme: dark;", files_css)
+        self.assertIn("html.is-embed body {\n  background: transparent;", files_css)
+        embed_css = (app.STATIC_DIR / "site" / "embed.css").read_text(encoding="utf-8")
+        self.assertIn("html.is-embed .fl-item", embed_css)
+        site_js = (app.STATIC_DIR / "site" / "site.js").read_text(encoding="utf-8")
+        self.assertIn("homePreviewDocsSurface", site_js)
 
 
 class AAExpensePermissionTests(unittest.TestCase):
@@ -688,9 +676,9 @@ class HomeActivityTests(unittest.TestCase):
     def test_recommend_page_collects_four_subpages(self):
         """「下载」页把歌曲 / 书籍 / 网页 / 站内资源四个子页并进一个页面，首页只留一个入口。"""
         home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
-        self.assertIn('href="/downloads"', home)
+        self.assertIn('href="/downloads?tab=books"', home)
         self.assertIn('id="downloadsEntry"', home)
-        self.assertIn('id="downloadsPending"', home)
+        self.assertIn('id="downloadsMobilePending"', home)
         self.assertIn("下载", home)
         for gone in ('href="/music"', 'href="/books"', 'href="/recommendations"'):
             self.assertNotIn(gone, home)
@@ -4086,7 +4074,6 @@ class ComplianceWorkflowTests(unittest.TestCase):
             "messages.js",
             "moments.js",
             "prompts.js",
-            "references.js",
             "recommendations.js",
             "workbench.js",
             "start.js",
@@ -4107,7 +4094,6 @@ class ComplianceWorkflowTests(unittest.TestCase):
             "books.html",
             "notes.html",
             "recommendations.html",
-            "references.html",
             "workbench.html",
         )
         for relative in files:
@@ -4117,20 +4103,22 @@ class ComplianceWorkflowTests(unittest.TestCase):
     def test_home_footer_only_keeps_icp_record(self):
         html = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
         self.assertIn("陕ICP备2026028018号-1", html)
-        self.assertNotIn("举报邮箱：2873523107@qq.com", html)
+        self.assertIn('id="homeReportLink"', html)
+        self.assertIn('href="mailto:2873523107@qq.com"', html)
         self.assertNotIn("时光流转，愿你与珍爱之人，能够再次重逢。", html)
         self.assertNotIn("网页字体为 vivo Sans", html)
-        css = (app.STATIC_DIR / "site" / "site.css").read_text(encoding="utf-8")
-        self.assertIn(".landing-three .landing-credit-block", css)
-        start = css.index(".landing-three .landing-credit-block")
+        css = (app.STATIC_DIR / "site" / "showcase.css").read_text(encoding="utf-8")
+        self.assertIn(".home-footer {", css)
+        start = css.index(".home-footer {")
         end = css.index("}", start)
         footer_rule = css[start:end]
         self.assertNotIn("position: fixed", footer_rule)
-        self.assertIn("position: absolute", footer_rule)
-        self.assertIn("z-index: 3", footer_rule)
-        self.assertIn("bottom: max(", footer_rule)
-        self.assertIn("text-align: center", footer_rule)
-        self.assertIn('class="landing-credit-spacer"', html)
+        self.assertIn("position: relative", footer_rule)
+        self.assertIn(".home-footer-inner {", css)
+        inner_start = css.index(".home-footer-inner {")
+        inner_end = css.index("}", inner_start)
+        inner_rule = css[inner_start:inner_end]
+        self.assertIn("justify-content: center", inner_rule)
 
     def test_public_security_filing_link_and_icon_on_home_and_start(self):
         home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
@@ -4243,15 +4231,6 @@ class ComplianceWorkflowTests(unittest.TestCase):
         for filename in ("messages.js", "moments.js"):
             text = (app.STATIC_DIR / filename).read_text(encoding="utf-8")
             self.assertNotIn("errorShowRegion", text)
-
-    def test_reference_project_name_and_wording(self):
-        home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
-        references = (app.STATIC_DIR / "references.html").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn(">参考项目</a>", home)
-        self.assertIn("<h1>Error酱参考项目</h1>", references)
-        self.assertNotIn("搬运", references)
 
     def test_changelog_importer_uses_full_timestamp(self):
         script = (app.BASE_DIR / "tools" / "import_changelog_moments.py").read_text(
@@ -4793,38 +4772,13 @@ class StartPageTests(unittest.TestCase):
 
     def test_home_search_entry_mirrors_theme_toggle(self):
         home = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
-        self.assertIn('class="home-search-entry"', home)
-        self.assertIn('href="/start"', home)
-        self.assertIn('aria-label="打开起始页"', home)
+        self.assertIn('id="showcase-start"', home)
         self.assertIn('id="startEntry"', home)
-
-        css = (app.STATIC_DIR / "site" / "site.css").read_text(encoding="utf-8")
-        entry_rule = css[css.index(".home-search-entry {") :]
-        entry_rule = entry_rule[: entry_rule.index("}")]
-        self.assertIn("position: fixed", entry_rule)
-        self.assertIn("top: 18px", entry_rule)
-        self.assertIn("left: 18px", entry_rule)
-        self.assertIn("width: 40px", entry_rule)
-        self.assertIn("height: 40px", entry_rule)
-        self.assertIn("border-radius: 50%", entry_rule)
-
-        theme_rule = css[css.index(".theme-float {") :]
-        theme_rule = theme_rule[: theme_rule.index("}")]
-        self.assertIn("top: 18px", theme_rule)
-        self.assertIn("right: 18px", theme_rule)
-        self.assertIn("width: 40px", theme_rule)
-        self.assertIn("height: 40px", theme_rule)
-
-        # 入口只在桌面端显示：手机和触摸设备统一隐藏（含横屏手机）
-        hidden_at = css.index("起始页入口只服务桌面端")
-        hidden_block = css[hidden_at : hidden_at + 400]
-        self.assertIn(".home-search-entry", hidden_block)
-        self.assertIn("display: none", hidden_block)
-        self.assertIn("(pointer: coarse)", hidden_block)
-
-        size_block = css[css.index("/* 手机上把浮动按钮") :]
-        size_block = size_block[: size_block.index("}")]
-        self.assertNotIn(".home-search-entry", size_block)
+        self.assertIn('href="/start"', home)
+        self.assertIn('data-live-stage="start"', home)
+        self.assertIn('aria-label="打开起始页"', home)
+        self.assertIn('id="themeToggle"', home)
+        self.assertIn('class="home-icon-btn theme-float ds-radial-btn"', home)
 
     def test_start_page_assets_and_controls(self):
         page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")

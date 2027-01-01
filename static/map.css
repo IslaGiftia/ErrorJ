@@ -7,9 +7,9 @@
   --mp-faint: #a4acb9;
   --mp-border: #e3e6eb;
   --mp-hover: #eef0f4;
-  --mp-accent: var(--primary);
-  --mp-accent-hover: var(--primary-strong);
-  --mp-accent-soft: #efedff;
+  --mp-accent: var(--flat-accent, #0969da);
+  --mp-accent-hover: var(--flat-accent-hover, #0550ae);
+  --mp-accent-soft: var(--flat-accent-soft, rgba(9, 105, 218, 0.08));
   --mp-danger: #d64545;
   --mp-danger-soft: #fff0f0;
   --mp-shadow: 0 10px 30px rgba(24, 31, 45, 0.16);
@@ -29,9 +29,9 @@
   --mp-faint: #71717a;
   --mp-border: #3f3f46;
   --mp-hover: #323238;
-  --mp-accent: #a78bfa;
-  --mp-accent-hover: #b8a3ff;
-  --mp-accent-soft: #322d4c;
+  --mp-accent: var(--flat-accent, #1f6feb);
+  --mp-accent-hover: var(--flat-accent-hover, #2772e8);
+  --mp-accent-soft: var(--flat-accent-soft, rgba(88, 166, 255, 0.14));
   --mp-danger: #f87171;
   --mp-danger-soft: #3d2020;
   --mp-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -190,7 +190,8 @@ body {
 }
 
 .mp-search input:focus {
-  border-color: var(--mp-accent);
+  border-color: var(--mp-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
   background: var(--mp-surface);
 }
 
@@ -239,8 +240,8 @@ body {
 
 .mp-owner-option:hover,
 .mp-owner-option.is-active {
-  border-color: var(--mp-accent);
-  background: var(--mp-accent-soft);
+  border-color: var(--flat-border-strong, var(--mp-border));
+  background: var(--flat-selected, var(--mp-hover));
 }
 
 .mp-list {
@@ -566,8 +567,9 @@ body {
 
 .mp-tools > button.is-on,
 .mp-search-slot > button.is-on {
-  border-color: var(--mp-accent);
-  color: var(--mp-accent);
+  border-color: var(--flat-border-strong, var(--mp-border));
+  background: var(--flat-selected, var(--mp-hover));
+  color: var(--mp-text);
 }
 
 .mp-tools > button svg,
@@ -583,11 +585,11 @@ body {
 .mp-search-slot > button,
 .mp-search-slot > button.is-on {
   background: color-mix(in srgb, var(--mp-surface) 94%, transparent);
-  color: var(--mp-accent);
+  color: var(--mp-text);
 }
 
 .mp-search-slot > button.is-on {
-  border-color: var(--mp-accent);
+  border-color: var(--flat-border-strong, var(--mp-border));
 }
 
 .mp-search-slot > button:hover {
@@ -670,7 +672,8 @@ body {
 }
 
 .mp-search-bar:focus-within {
-  border-color: var(--mp-accent);
+  border-color: var(--mp-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
   background: var(--mp-surface);
 }
 
@@ -750,8 +753,8 @@ body {
 }
 
 .mp-base-item.is-on {
-  background: var(--mp-accent-soft);
-  color: var(--mp-accent);
+  background: var(--flat-selected, var(--mp-hover));
+  color: var(--mp-text);
   font-weight: 700;
 }
 
@@ -783,8 +786,8 @@ body {
 }
 
 .mp-base-item.is-on .mp-base-tag {
-  background: color-mix(in srgb, var(--mp-accent) 18%, var(--mp-surface));
-  color: var(--mp-accent);
+  background: var(--mp-surface);
+  color: var(--mp-text);
 }
 
 .mp-map.is-darkmap .leaflet-tile-pane {
@@ -870,8 +873,9 @@ body {
 
 /* 有筛选生效时按钮点亮（添加者 / 分类共用） */
 .mp-actions .mp-btn.is-active {
-  border-color: var(--mp-accent);
-  color: var(--mp-accent);
+  border-color: var(--flat-border-strong, var(--mp-border));
+  background: var(--flat-selected, var(--mp-hover));
+  color: var(--mp-text);
 }
 
 /* 浮层开着的时候别再叠一个悬停气泡上去 */
@@ -1111,10 +1115,10 @@ body {
   min-height: 36px;
   margin-top: 2px;
   padding: 0 10px;
-  border: 1px solid var(--mp-accent);
+  border: 1px solid var(--flat-border-strong, var(--mp-border));
   border-radius: 7px;
-  background: var(--mp-accent-soft);
-  color: var(--mp-accent);
+  background: var(--flat-surface-2, var(--mp-hover));
+  color: var(--mp-text);
   font: inherit;
   font-size: var(--type-caption);
   font-weight: 700;
@@ -1137,8 +1141,8 @@ body {
   }
   50% {
     box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--pin-color, #7b68ee) 35%, transparent),
-      0 0 18px color-mix(in srgb, var(--pin-color, #7b68ee) 65%, transparent);
+      0 0 0 5px color-mix(in srgb, var(--pin-color, #0969da) 35%, transparent),
+      0 0 18px color-mix(in srgb, var(--pin-color, #0969da) 65%, transparent);
   }
 }
 
@@ -1166,7 +1170,7 @@ body {
   height: 32px;
   border: 2px solid #fff;
   border-radius: 50%;
-  background: var(--pin-color, #7b68ee);
+  background: var(--pin-color, #0969da);
   color: var(--pin-ink, #fff);
   font-size: 14px;
   font-weight: 700;
@@ -1181,7 +1185,7 @@ body {
   width: 9px;
   height: 9px;
   transform: translateX(-50%) rotate(45deg);
-  background: var(--pin-color, #7b68ee);
+  background: var(--pin-color, #0969da);
   border-right: 2px solid #fff;
   border-bottom: 2px solid #fff;
   border-radius: 0 0 2px 0;
@@ -1194,7 +1198,7 @@ body {
   width: 2px;
   height: 8px;
   transform: translateX(-50%);
-  background: color-mix(in srgb, var(--pin-color, #7b68ee) 60%, transparent);
+  background: color-mix(in srgb, var(--pin-color, #0969da) 60%, transparent);
 }
 
 .mp-cluster {
@@ -1495,7 +1499,7 @@ body {
 }
 
 .leaflet-control-attribution a {
-  color: var(--mp-accent) !important;
+  color: var(--mp-muted) !important;
 }
 
 .mp-locate-dot {
@@ -1612,7 +1616,8 @@ body {
 .mp-field input:focus,
 .mp-field select:focus,
 .mp-field textarea:focus {
-  border-color: var(--mp-accent);
+  border-color: var(--mp-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
   background: var(--mp-surface);
 }
 
@@ -1684,8 +1689,8 @@ body {
   right: 9px;
   padding: 3px 7px;
   border-radius: var(--radius-sm);
-  background: var(--mp-accent-soft);
-  color: var(--mp-accent) !important;
+  background: var(--flat-surface-2, var(--mp-hover));
+  color: var(--mp-text) !important;
   font-size: 11px !important;
   font-weight: 700;
   transform: translateY(-50%);
@@ -1714,7 +1719,7 @@ body {
 
 .mp-seg button.is-on {
   background: var(--mp-surface);
-  color: var(--mp-accent);
+  color: var(--mp-text);
   box-shadow: 0 1px 3px rgba(15, 20, 30, 0.15);
 }
 
@@ -1862,7 +1867,7 @@ body {
 
 .mp-cat-row.is-child {
   margin-left: 26px;
-  border-left: 3px solid color-mix(in srgb, var(--mp-accent) 45%, var(--mp-border));
+  border-left: 3px solid var(--flat-border-strong, var(--mp-border));
 }
 
 .mp-cat-group {
@@ -1890,8 +1895,8 @@ body {
 }
 
 .mp-cat-toggle:hover {
-  background: color-mix(in srgb, var(--mp-accent) 14%, transparent);
-  color: var(--mp-accent);
+  background: var(--mp-hover);
+  color: var(--mp-text);
 }
 
 .mp-cat-toggle.is-empty {
@@ -1933,8 +1938,8 @@ body {
 }
 
 .mp-cat-addchild:hover {
-  border-color: var(--mp-accent);
-  color: var(--mp-accent);
+  border-color: var(--flat-border-strong, var(--mp-text));
+  color: var(--mp-text);
 }
 
 .mp-cat-row input {

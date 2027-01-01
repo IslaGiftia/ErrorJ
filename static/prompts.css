@@ -4,8 +4,8 @@
   --pr-text: #1f2329;
   --pr-muted: #7b8494;
   --pr-line: #e3e6eb;
-  --pr-accent: #6554d8;
-  --pr-accent-soft: #efedff;
+  --pr-accent: #0969da;
+  --pr-accent-soft: rgba(9, 105, 218, 0.08);
   --pr-code: #f2f3f7;
   --pr-shadow: 0 14px 38px rgba(24, 31, 45, 0.08);
   color-scheme: light;
@@ -17,8 +17,8 @@
   --pr-text: #f4f4f5;
   --pr-muted: #a1a1aa;
   --pr-line: #3f3f46;
-  --pr-accent: #a78bfa;
-  --pr-accent-soft: #322d4c;
+  --pr-accent: #1f6feb;
+  --pr-accent-soft: rgba(88, 166, 255, 0.14);
   --pr-code: #18181c;
   --pr-shadow: 0 14px 42px rgba(0, 0, 0, 0.34);
   color-scheme: dark;
@@ -36,9 +36,7 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  background:
-    radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--pr-accent) 9%, transparent), transparent 32rem),
-    var(--pr-bg);
+  background: var(--pr-bg);
   color: var(--pr-text);
   font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   line-height: 1.6;
@@ -101,8 +99,8 @@ input {
 }
 
 .pr-back:hover {
-  border-color: var(--pr-accent);
-  color: var(--pr-accent);
+  border-color: var(--flat-border-strong, var(--pr-line));
+  color: var(--pr-text);
 }
 
 .pr-main {
@@ -118,7 +116,7 @@ input {
 
 .pr-eyebrow {
   margin: 0 0 8px;
-  color: var(--pr-accent);
+  color: var(--pr-muted);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -192,9 +190,9 @@ input {
 
 .pr-tab:hover,
 .pr-tab.active {
-  border-color: var(--pr-accent);
-  background: var(--pr-accent-soft);
-  color: var(--pr-accent);
+  border-color: var(--flat-border-strong, var(--pr-line));
+  background: var(--flat-selected, var(--pr-code));
+  color: var(--pr-text);
 }
 
 .pr-grid {
@@ -254,14 +252,14 @@ input {
   margin-top: 2px;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--pr-accent) 13%, transparent);
-  color: var(--pr-accent);
+  background: var(--flat-surface-2, var(--pr-code));
+  color: var(--pr-text);
   font-size: 9px;
   font-weight: 800;
 }
 
 .pr-card.is-pinned {
-  border-color: color-mix(in srgb, var(--pr-accent) 46%, var(--pr-line));
+  border-color: var(--flat-border-strong, var(--pr-line));
 }
 
 .pr-category {
@@ -273,8 +271,8 @@ input {
   line-height: 1.2;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  background: var(--pr-accent-soft);
-  color: var(--pr-accent);
+  background: var(--flat-surface-2, var(--pr-code));
+  color: var(--pr-muted);
   font-size: 10px;
   font-weight: 700;
 }
@@ -372,8 +370,8 @@ input {
 }
 
 .pr-action:hover {
-  border-color: var(--pr-accent);
-  color: var(--pr-accent);
+  border-color: var(--flat-border-strong, var(--pr-line));
+  color: var(--pr-text);
 }
 
 .pr-action.primary {
@@ -439,7 +437,7 @@ input {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 12px 30px color-mix(in srgb, var(--pr-accent) 36%, transparent);
+  box-shadow: var(--flat-shadow-pop, 0 8px 24px rgba(15, 23, 42, 0.14));
 }
 
 .pr-add:hover {
@@ -550,8 +548,8 @@ input {
 
 .pr-dialog input:focus,
 .pr-dialog textarea:focus {
-  border-color: var(--pr-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr-accent) 14%, transparent);
+  border-color: var(--pr-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .pr-dialog textarea {
@@ -623,8 +621,8 @@ input {
   margin-bottom: 8px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: var(--pr-accent-soft);
-  color: var(--pr-accent);
+  background: var(--flat-surface-2, var(--pr-code));
+  color: var(--pr-muted);
   font-size: 11px;
   font-weight: 800;
 }

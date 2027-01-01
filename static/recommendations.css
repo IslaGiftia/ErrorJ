@@ -6,9 +6,9 @@
   --rec-muted: #7b8494;
   --rec-faint: #a4acb9;
   --rec-line: #e3e6eb;
-  --rec-accent: #6554d8;
-  --rec-accent-2: #16a6a2;
-  --rec-accent-3: #e57c3c;
+  --rec-accent: #0969da;
+  --rec-accent-2: #59636e;
+  --rec-accent-3: #9a6700;
   --rec-danger: #d64545;
   --rec-code: #eef0f5;
   --rec-shadow: 0 12px 34px rgba(28, 35, 50, 0.08);
@@ -23,9 +23,9 @@
   --rec-muted: #a1a1aa;
   --rec-faint: #71717a;
   --rec-line: #3f3f46;
-  --rec-accent: #a78bfa;
-  --rec-accent-2: #4ecdc4;
-  --rec-accent-3: #f0a05a;
+  --rec-accent: #1f6feb;
+  --rec-accent-2: #8b949e;
+  --rec-accent-3: #d29922;
   --rec-danger: #f87171;
   --rec-code: #191a1f;
   --rec-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
@@ -48,10 +48,7 @@ body {
 body {
   margin: 0;
   overflow-x: hidden;
-  background:
-    radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--rec-accent-2) 13%, transparent), transparent 30rem),
-    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--rec-accent-3) 10%, transparent), transparent 28rem),
-    var(--rec-bg);
+  background: var(--rec-bg);
   color: var(--rec-text);
   font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
 }
@@ -105,8 +102,8 @@ a {
   width: 30px;
   height: 30px;
   border-radius: var(--radius);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rec-accent) 22%, transparent), color-mix(in srgb, var(--rec-accent-2) 20%, transparent));
-  color: var(--rec-accent);
+  background: var(--flat-icon-bg, var(--rec-panel-soft));
+  color: var(--rec-text);
 }
 
 .rec-brand-icon svg {
@@ -177,36 +174,37 @@ a {
 
 .rec-btn:hover,
 .rec-action:hover {
-  border-color: color-mix(in srgb, var(--rec-accent) 60%, var(--rec-line));
-  color: var(--rec-accent);
+  border-color: var(--flat-border-strong, var(--rec-line));
+  background: var(--flat-hover, var(--rec-panel-soft));
+  color: var(--rec-text);
 }
 
-/* 主按钮（编辑弹窗右下角「保存」等）：Error酱 主题色的实心按钮 */
+/* 主按钮（编辑弹窗右下角「保存」等）：GitHub 蓝实心主操作按钮 */
 .rec-btn-primary,
 .rec-action.primary {
-  border-color: transparent;
+  border-color: var(--primary);
   background: var(--primary);
   color: var(--on-accent);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 28%, transparent);
+  box-shadow: none;
 }
 
 .rec-btn-primary:hover,
 .rec-action.primary:hover {
-  background: var(--primary-strong);
+  border-color: var(--flat-accent-hover, var(--primary-strong));
+  background: var(--flat-accent-hover, var(--primary-strong));
   color: var(--on-accent);
 }
 
-/* 深色主题跟站内其它页面同一颗紫：--mg-accent / --mo-accent 的深色值 */
 [data-theme="dark"] .rec-btn-primary,
 [data-theme="dark"] .rec-action.primary {
   background: var(--primary);
   color: var(--on-accent);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34);
+  box-shadow: none;
 }
 
 [data-theme="dark"] .rec-btn-primary:hover,
 [data-theme="dark"] .rec-action.primary:hover {
-  background: var(--primary-strong);
+  background: var(--flat-accent-hover, #2772e8);
 }
 
 .rec-btn svg {
@@ -248,9 +246,9 @@ a {
 
 .rec-tabs button:hover,
 .rec-tabs button.active {
-  border-color: var(--rec-accent);
-  background: color-mix(in srgb, var(--rec-accent) 12%, var(--rec-panel));
-  color: var(--rec-accent);
+  border-color: var(--flat-border-strong, var(--rec-line));
+  background: var(--flat-selected, var(--rec-panel-soft));
+  color: var(--rec-text);
 }
 
 .rec-grid {
@@ -305,13 +303,13 @@ a {
 }
 
 .rec-card:hover {
-  border-color: color-mix(in srgb, var(--rec-accent) 42%, var(--rec-line));
-  box-shadow: 0 18px 44px color-mix(in srgb, var(--rec-accent) 13%, transparent);
-  transform: translateY(-5px);
+  border-color: var(--flat-border-strong, var(--rec-line));
+  box-shadow: var(--rec-shadow);
+  transform: translateY(-2px);
 }
 
 .rec-card.is-pinned {
-  border-color: color-mix(in srgb, var(--rec-accent) 52%, var(--rec-line));
+  border-color: var(--flat-border-strong, var(--rec-line));
 }
 
 .rec-card.is-hidden {
@@ -335,8 +333,7 @@ a {
 .rec-card-cover {
   position: relative;
   overflow: hidden;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--rec-accent) 12%, var(--rec-panel-soft)), color-mix(in srgb, var(--rec-accent-2) 10%, var(--rec-panel-soft)));
+  background: var(--rec-panel-soft);
 }
 
 /* 站内资源和电影动漫：封面高度和正文高度固定，保证同类卡片大小完全一致。 */
@@ -380,7 +377,7 @@ a {
   width: 100%;
   height: 100%;
   place-items: center;
-  color: color-mix(in srgb, var(--rec-accent) 78%, var(--rec-text));
+  color: var(--rec-muted);
   font-size: 46px;
   font-weight: 900;
 }
@@ -568,14 +565,20 @@ a {
 }
 
 .rec-link-row a:hover {
-  border-color: var(--rec-accent);
-  color: var(--rec-accent);
+  border-color: var(--flat-border-strong, var(--rec-line));
+  background: var(--flat-hover, var(--rec-panel-soft));
+  color: var(--rec-text);
 }
 
 .rec-link-row a.primary {
-  border-color: transparent;
-  background: var(--rec-accent);
-  color: var(--on-accent);
+  border-color: var(--flat-badge-bg, var(--rec-text));
+  background: var(--flat-badge-bg, var(--rec-text));
+  color: var(--flat-badge-ink, var(--rec-panel));
+}
+
+.rec-link-row a.primary:hover {
+  opacity: 0.88;
+  color: var(--flat-badge-ink, var(--rec-panel));
 }
 
 .rec-resource-missing {
@@ -688,8 +691,8 @@ body[data-notify-module="recommendations"] textarea {
 .rec-field input:focus,
 .rec-field select:focus,
 .rec-field textarea:focus {
-  border-color: var(--rec-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rec-accent) 13%, transparent);
+  border-color: var(--rec-text);
+  box-shadow: 0 0 0 3px var(--flat-focus-neutral, rgba(31, 35, 40, 0.1));
 }
 
 .rec-cover-field {
@@ -713,7 +716,7 @@ body[data-notify-module="recommendations"] textarea {
   padding: 12px 13px;
   border: 1px solid var(--rec-line);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--rec-accent) 6%, var(--rec-panel-soft));
+  background: var(--rec-panel-soft);
 }
 
 .rec-bookmark-field strong,
@@ -788,6 +791,10 @@ body[data-notify-module="recommendations"] textarea {
   gap: 8px;
   color: var(--rec-muted);
   font-size: 13px;
+}
+
+.rec-check input {
+  accent-color: var(--flat-accent, var(--rec-accent));
 }
 
 .rec-form-error {
@@ -918,8 +925,8 @@ body[data-notify-module="recommendations"] textarea {
 
 .rec-bookmark-option:hover,
 .rec-bookmark-option.selected {
-  border-color: var(--rec-accent);
-  background: color-mix(in srgb, var(--rec-accent) 9%, var(--rec-panel));
+  border-color: var(--flat-border-strong, var(--rec-line));
+  background: var(--flat-selected, var(--rec-panel-soft));
 }
 
 .rec-bookmark-option strong,
@@ -1162,9 +1169,9 @@ body[data-notify-module="recommendations"] textarea {
 
 .rec-pick-tabs button:hover,
 .rec-pick-tabs button.active {
-  border-color: var(--rec-accent);
-  background: color-mix(in srgb, var(--rec-accent) 12%, var(--rec-panel));
-  color: var(--rec-accent);
+  border-color: var(--flat-border-strong, var(--rec-line));
+  background: var(--flat-selected, var(--rec-panel-soft));
+  color: var(--rec-text);
 }
 
 .rec-pick-search {
@@ -1251,7 +1258,7 @@ body[data-notify-module="recommendations"] textarea {
 }
 
 .rec-web-fallback {
-  color: color-mix(in srgb, var(--rec-accent) 72%, var(--rec-text));
+  color: var(--rec-muted);
   font-size: 20px;
   font-weight: 700;
 }
@@ -1280,7 +1287,7 @@ body[data-notify-module="recommendations"] textarea {
 }
 
 .rec-web-card:hover .rec-web-title {
-  color: var(--rec-accent);
+  color: var(--rec-text);
 }
 
 .rec-web-desc {

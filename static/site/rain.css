@@ -4,15 +4,25 @@
  * 两个文件都不要单独改，保证各页面完全一致。
  */
 :root {
-  --rain-top: #ffffff;
-  --rain-bottom: #f5f5f5;
-  --rain-floor: #f5f5f5;
+  --rain-top: #f8fafc;
+  --rain-bottom: #eef2f6;
+  --rain-floor: #eef2f6;
+  --rain-beam-start: rgba(9, 105, 218, 0.52);
+  --rain-beam-mid: rgba(84, 174, 255, 0.24);
+  --rain-flash: rgba(9, 105, 218, 0.45);
+  --rain-particle-start: rgba(9, 105, 218, 0.68);
+  --rain-particle-end: rgba(84, 174, 255, 0.45);
 }
 
 [data-theme="dark"] {
-  --rain-top: #0a0a0a;
-  --rain-bottom: #262626;
-  --rain-floor: #f5f5f5;
+  --rain-top: #0f1115;
+  --rain-bottom: #181b20;
+  --rain-floor: #181b20;
+  --rain-beam-start: rgba(88, 166, 255, 0.62);
+  --rain-beam-mid: rgba(31, 111, 235, 0.26);
+  --rain-flash: rgba(88, 166, 255, 0.5);
+  --rain-particle-start: rgba(88, 166, 255, 0.72);
+  --rain-particle-end: rgba(31, 111, 235, 0.48);
 }
 
 .rain-scene {
@@ -64,7 +74,7 @@
   width: 1px;
   height: 3.5rem;
   border-radius: var(--radius-pill);
-  background: linear-gradient(to top, #7b68ee, #a855f7, transparent);
+  background: linear-gradient(to top, var(--rain-beam-start), var(--rain-beam-mid), transparent);
   pointer-events: none;
   will-change: transform;
 }
@@ -98,7 +108,7 @@
   width: 2.5rem;
   height: 0.5rem;
   border-radius: var(--radius-pill);
-  background: linear-gradient(to right, transparent, #7b68ee, transparent);
+  background: linear-gradient(to right, transparent, var(--rain-flash), transparent);
   filter: blur(4px);
   transform: translateX(-50%);
 }
@@ -108,7 +118,7 @@
   width: 0.25rem;
   height: 0.25rem;
   border-radius: 50%;
-  background: linear-gradient(to bottom, #7b68ee, #a855f7);
+  background: linear-gradient(to bottom, var(--rain-particle-start), var(--rain-particle-end));
   animation-name: rain-particle;
   animation-timing-function: ease-out;
   animation-fill-mode: both;

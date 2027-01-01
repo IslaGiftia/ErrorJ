@@ -11144,8 +11144,10 @@ class AgentConsoleUiTests(unittest.TestCase):
         )
         self.assertIn("<title>鲸鲸 · 配置中心</title>", html)
         self.assertIn("<strong>鲸鲸</strong>", html)
-        self.assertIn('title="鲸鲸"', landing)
-        self.assertIn('aria-label="打开鲸鲸"', landing)
+        self.assertIn('id="agentEntry"', landing)
+        self.assertIn('href="/agent"', landing)
+        self.assertIn('title="鲸鲸 Agent"', landing)
+        self.assertIn('aria-label="鲸鲸 Agent"', landing)
         self.assertNotIn("折兮颜", html + script + landing)
         self.assertNotIn("ErrorJ Agent", html + script + landing)
         self.assertIn('class="agent-console-shell"', html)
@@ -11224,16 +11226,13 @@ class AgentConsoleUiTests(unittest.TestCase):
         recommendations = (app.STATIC_DIR / "recommendations.css").read_text(
             encoding="utf-8"
         )
-        references = (app.STATIC_DIR / "references.html").read_text(
-            encoding="utf-8"
-        )
 
         self.assertIn("--type-caption: 12px;", fonts)
         self.assertIn("--touch-target: 44px;", fonts)
-        self.assertIn("--focus-ring: #5546c4;", fonts)
+        self.assertIn("--focus-ring: #0969da;", fonts)
         self.assertIn("):focus-visible {", fonts)
         self.assertIn("outline: 2px solid var(--focus-ring) !important;", fonts)
-        self.assertIn("--primary: #6554d8;", site)
+        self.assertIn("--primary: #0969da;", site)
         self.assertIn("min-height: var(--touch-target);", site)
         self.assertIn(
             "font-size: max(var(--type-caption), 0.923em);",
@@ -11244,8 +11243,6 @@ class AgentConsoleUiTests(unittest.TestCase):
         self.assertIn("width: var(--touch-target);", downloads)
         self.assertIn("background: var(--primary);", recommendations)
         self.assertIn("color: var(--on-accent);", recommendations)
-        self.assertIn(".reference-item a {", references)
-        self.assertIn("min-height: var(--touch-target);", references)
 
     def test_second_and_third_ui_batches(self):
         notes_html = (app.STATIC_DIR / "notes.html").read_text(encoding="utf-8")
@@ -11258,12 +11255,6 @@ class AgentConsoleUiTests(unittest.TestCase):
             encoding="utf-8"
         )
         workbench_css = (app.STATIC_DIR / "workbench.css").read_text(
-            encoding="utf-8"
-        )
-        references_html = (app.STATIC_DIR / "references.html").read_text(
-            encoding="utf-8"
-        )
-        references_js = (app.STATIC_DIR / "references.js").read_text(
             encoding="utf-8"
         )
         map_js = (app.STATIC_DIR / "map.js").read_text(encoding="utf-8")
@@ -11279,9 +11270,6 @@ class AgentConsoleUiTests(unittest.TestCase):
         )
         self.assertIn(".wb-mobile-nav-picker", workbench_css)
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr));", workbench_css)
-        self.assertIn("data-reference-expand", references_js)
-        self.assertIn("enhanceStaticDescriptions", references_js)
-        self.assertIn("-webkit-line-clamp: 3;", references_html)
         self.assertIn('return "amap";', map_js)
         self.assertIn(".mp-map.is-darkmap-amap .leaflet-tile-pane", map_css)
 
@@ -11290,7 +11278,6 @@ class AgentConsoleUiTests(unittest.TestCase):
             "messages.html",
             "downloads.html",
             "recommendations.html",
-            "references.html",
         ):
             html = (app.STATIC_DIR / name).read_text(encoding="utf-8")
             self.assertNotIn("rainScene", html)

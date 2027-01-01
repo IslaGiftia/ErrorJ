@@ -1,0 +1,579 @@
+/*
+ * DeepSeek Harness 风格全站共享大气磨砂光晕固定壁纸（日/夜同构双版）
+ * 适用于：首页、留言、动态、下载（含四子页独立页）、仓库、书签、
+ *         工作台、财务、鲸鲸配置、登录/注册（笔记页保持纯净纸面画布）
+ * - 深色模式：1:1 对齐 DeepSeek Harness 官网顶栏光源（86% 16% 银灰微暖高光 → #204a7e 深海蓝 → #0a0c10 深邃夜色 + 底部柔和蓝光）
+ * - 浅色模式：完全一致的光源位置与构图，仅切换为通透冰川浅蓝 → 柔雾珍珠白（日/夜同构固定壁纸）
+ */
+
+body.has-ds-atmosphere {
+  position: relative;
+  background-color: #f4f6fa;
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere {
+  background-color: #090b0f;
+}
+
+/* 覆盖页面级 body 实色背景（如登录页 --rain-top、鲸鲸 --bg-soft、各模块 --*-bg），让固定磨砂光晕底层透出 */
+body.has-ds-atmosphere,
+body.has-ds-atmosphere.agent-page,
+body.has-ds-atmosphere.auth-page {
+  background-image: none;
+}
+
+/* 内嵌子页模式（?embed=1）：由外层宿主页面提供固定磨砂壁纸，子页自身透明不叠双层壁纸 */
+html.is-embed body.has-ds-atmosphere {
+  background: transparent !important;
+}
+
+html.is-embed body.has-ds-atmosphere::before,
+html.is-embed body.has-ds-atmosphere::after {
+  display: none !important;
+}
+
+/* 底层主大气光晕固定层 */
+body.has-ds-atmosphere::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 68% 58% at 86% 16%,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(186, 214, 248, 0.66) 24%,
+      rgba(147, 197, 253, 0.42) 48%,
+      rgba(219, 234, 254, 0.22) 74%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 76% 52% at 30% 6%,
+      rgba(191, 219, 254, 0.56) 0%,
+      rgba(219, 234, 254, 0.34) 48%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 70% 38% at 50% 102%,
+      rgba(191, 219, 254, 0.4) 0%,
+      rgba(226, 238, 252, 0.22) 48%,
+      transparent 80%
+    ),
+    linear-gradient(
+      180deg,
+      #dbe8f8 0%,
+      #e8f0fa 36%,
+      #f2f5fb 74%,
+      #f6f8fb 100%
+    );
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere::before {
+  background:
+    radial-gradient(
+      ellipse 68% 58% at 86% 16%,
+      rgba(206, 200, 187, 0.24) 0%,
+      rgba(119, 127, 137, 0.36) 16%,
+      rgba(32, 74, 126, 0.66) 44%,
+      rgba(15, 31, 58, 0.34) 70%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 76% 52% at 30% 6%,
+      rgba(45, 95, 158, 0.36) 0%,
+      rgba(26, 56, 112, 0.24) 46%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 70% 38% at 50% 102%,
+      rgba(45, 95, 158, 0.26) 0%,
+      rgba(26, 56, 112, 0.16) 46%,
+      transparent 78%
+    ),
+    linear-gradient(
+      180deg,
+      #142744 0%,
+      #0e182a 36%,
+      #0a0d13 74%,
+      #090b0f 100%
+    );
+}
+
+/* 顶层极柔和漫射光雾 + 细腻磨砂微粒层（消除色带，营造高级磨砂质感） */
+body.has-ds-atmosphere::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      ellipse 54% 42% at 82% 20%,
+      rgba(255, 255, 255, 0.55) 0%,
+      transparent 72%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, repeat;
+  background-size: cover, 160px 160px;
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere::after {
+  background-image:
+    radial-gradient(
+      ellipse 54% 42% at 82% 20%,
+      rgba(122, 168, 224, 0.16) 0%,
+      transparent 72%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+}
+
+/* 首页雨幕透明叠于蓝黑/浅蓝磨砂光晕之上，不再用纯色渐变遮盖大气壁纸 */
+body.has-ds-atmosphere .rain-scene--fixed {
+  z-index: 1;
+  background: transparent;
+}
+
+body.has-ds-atmosphere .rain-floor {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 全站各页主容器置于壁纸（z:0）与雨幕（z:1）层之上（注意不覆盖 position: sticky/fixed 元素） */
+body.has-ds-atmosphere > .landing,
+body.has-ds-atmosphere > .sb-shell,
+body.has-ds-atmosphere > .dl-app,
+body.has-ds-atmosphere > .mg-app,
+body.has-ds-atmosphere > .mo-app,
+body.has-ds-atmosphere > #app,
+body.has-ds-atmosphere > .pin-app,
+body.has-ds-atmosphere > .wb-app,
+body.has-ds-atmosphere > .fin-layout,
+body.has-ds-atmosphere > .agent-console-shell,
+body.has-ds-atmosphere > .auth-card,
+body.has-ds-atmosphere > .bk-main,
+body.has-ds-atmosphere > .mu-app,
+body.has-ds-atmosphere > .fl-main,
+body.has-ds-atmosphere > .rec-app {
+  position: relative;
+  z-index: 2;
+}
+
+/* 独立子页的内层画布改为透明，让固定磨砂壁纸在区块间隙与空状态处自然透出 */
+body.has-ds-atmosphere .pin-content,
+body.has-ds-atmosphere .wb-app,
+body.has-ds-atmosphere .wb-main,
+body.has-ds-atmosphere .fin-main,
+body.has-ds-atmosphere .bk-main,
+body.has-ds-atmosphere .mu-stage,
+body.has-ds-atmosphere .fl-main,
+body.has-ds-atmosphere .rec-main {
+  background: transparent;
+}
+
+/* 留言 / 动态 / 下载页高通透磨砂卡片（浅色 88% / 深色 82% + blur(10px)） */
+body.has-ds-atmosphere .sb-card,
+body.has-ds-atmosphere .mg-panel,
+body.has-ds-atmosphere #messageComposerPanel,
+body.has-ds-atmosphere .mg-item,
+body.has-ds-atmosphere .mo-card,
+body.has-ds-atmosphere .mo-item {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .sb-card,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-panel,
+html[data-theme="dark"] body.has-ds-atmosphere #messageComposerPanel,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-item,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-card,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-item {
+  background: rgba(22, 26, 34, 0.82);
+  border-color: hsla(0, 0%, 100%, 0.09);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+/* 动态 / 下载 / 留言 顶部悬浮操作排：与两侧 .sb-card 一致的通透磨砂玻璃，取消实色纯白/纯黑块 */
+body.has-ds-atmosphere .mo-filter-btn,
+body.has-ds-atmosphere .dl-tab,
+body.has-ds-atmosphere .mg-filter-btn {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: rgba(15, 23, 42, 0.09);
+  -webkit-backdrop-filter: blur(12px) saturate(1.28);
+  backdrop-filter: blur(12px) saturate(1.28);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+}
+
+body.has-ds-atmosphere .mo-filter-btn:hover,
+body.has-ds-atmosphere .dl-tab:hover,
+body.has-ds-atmosphere .mg-filter-btn:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+body.has-ds-atmosphere .mo-kind-btn.is-active,
+body.has-ds-atmosphere .dl-tab.is-active {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(15, 23, 42, 0.24);
+  color: var(--flat-ink, #1f2328);
+  font-weight: 600;
+  box-shadow:
+    0 3px 12px rgba(15, 23, 42, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .dl-tab,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn {
+  background: rgba(22, 26, 34, 0.78);
+  border-color: hsla(0, 0%, 100%, 0.10);
+  color: rgba(240, 244, 250, 0.88);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .dl-tab:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-btn:hover {
+  background: rgba(34, 42, 56, 0.86);
+  border-color: hsla(0, 0%, 100%, 0.18);
+  color: #f4f7fb;
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .mo-kind-btn.is-active,
+html[data-theme="dark"] body.has-ds-atmosphere .dl-tab.is-active {
+  background: rgba(42, 54, 74, 0.88);
+  border-color: hsla(0, 0%, 100%, 0.24);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 hsla(0, 0%, 100%, 0.14);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .mo-kind-btn.is-active svg,
+html[data-theme="dark"] body.has-ds-atmosphere .dl-tab.is-active svg {
+  color: #ffffff;
+}
+
+/* Chrome 层（顶栏 / 左侧栏）：浅色 76% / 深色 74% + blur(16px) */
+body.has-ds-atmosphere .ea-appbar,
+body.has-ds-atmosphere #app .app-sidebar,
+body.has-ds-atmosphere .pin-folder-panel,
+body.has-ds-atmosphere .pin-sort-bar,
+body.has-ds-atmosphere .pin-list-toolbar,
+body.has-ds-atmosphere .fin-sidebar,
+body.has-ds-atmosphere .agent-console-topbar,
+body.has-ds-atmosphere .bk-top,
+body.has-ds-atmosphere .mu-top,
+body.has-ds-atmosphere .fl-top,
+body.has-ds-atmosphere .rec-header {
+  background: rgba(255, 255, 255, 0.76);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .ea-appbar,
+html[data-theme="dark"] body.has-ds-atmosphere #app .app-sidebar,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-folder-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-sort-bar,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-list-toolbar,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-sidebar,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-topbar,
+html[data-theme="dark"] body.has-ds-atmosphere .bk-top,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-top,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-top,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-header {
+  background: rgba(14, 18, 26, 0.74);
+  border-color: hsla(0, 0%, 100%, 0.09);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+}
+
+/*
+ * 工作台左侧导航栏修复：
+ * 桌面端（>=901px）app-flat.css 将 .wb-header 压成 height: 0，把子元素 .wb-nav 设为 position: fixed。
+ * 绝不能给桌面端 .wb-header 加 backdrop-filter（否则会为 fixed 子元素建 0px 包含块导致侧栏塌陷消失），
+ * 仅在移动端对 .wb-header 启用磨砂，桌面端直接把磨砂挂在 .wb-nav 上。
+ */
+@media (max-width: 900px) {
+  body.has-ds-atmosphere .wb-header {
+    background: rgba(255, 255, 255, 0.76);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+
+  html[data-theme="dark"] body.has-ds-atmosphere .wb-header {
+    background: rgba(14, 18, 26, 0.74);
+    border-color: hsla(0, 0%, 100%, 0.09);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+}
+
+@media (min-width: 901px) {
+  body.has-ds-atmosphere .wb-header {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  body.has-ds-atmosphere .wb-nav {
+    background: rgba(255, 255, 255, 0.76);
+    border-right-color: rgba(15, 23, 42, 0.08);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+
+  html[data-theme="dark"] body.has-ds-atmosphere .wb-nav {
+    background: rgba(14, 18, 26, 0.74);
+    border-right-color: hsla(0, 0%, 100%, 0.09);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+}
+
+/* 仓库 & 工作台页头：取消直角灰底块，直接透明融于磨砂光晕画布并随内容自然滚动 */
+body.has-ds-atmosphere #app .page-head,
+body.has-ds-atmosphere .wb-page-head {
+  position: static;
+  transform: none !important;
+  margin-bottom: 14px;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 仓库元件 / 库存筛选工具栏：升级为 12px 圆角磨砂浮条（消除直角灰条） */
+body.has-ds-atmosphere #app #page-parts .toolbar,
+body.has-ds-atmosphere #app #page-stock .toolbar {
+  top: calc(var(--ea-appbar-h) + 10px);
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.80);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app #page-parts .toolbar,
+html[data-theme="dark"] body.has-ds-atmosphere #app #page-stock .toolbar {
+  border-color: hsla(0, 0%, 100%, 0.09);
+  background: rgba(18, 22, 30, 0.78);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+}
+
+body.has-ds-atmosphere #app .location-panel {
+  top: calc(var(--ea-appbar-h) + 12px);
+  max-height: calc(100vh - var(--ea-appbar-h) - 24px);
+}
+
+/* 仓库 & 工作台卡片与面板统一 12px 柔和圆角 */
+body.has-ds-atmosphere #app .stat-card,
+body.has-ds-atmosphere #app .panel,
+body.has-ds-atmosphere #app .item-row,
+body.has-ds-atmosphere #app .table-wrap,
+body.has-ds-atmosphere #app .location-panel,
+body.has-ds-atmosphere #app .project-card,
+body.has-ds-atmosphere #app .import-card,
+body.has-ds-atmosphere #app .tree-list,
+body.has-ds-atmosphere .wb-stat,
+body.has-ds-atmosphere .wb-panel,
+body.has-ds-atmosphere .wb-card,
+body.has-ds-atmosphere .wb-toolbar,
+body.has-ds-atmosphere .wb-account-panel,
+body.has-ds-atmosphere .wb-review-card,
+body.has-ds-atmosphere .wb-log-list {
+  border-radius: 12px;
+}
+
+/* 高密度数据卡片与面板层：浅色 90% / 深色 84% + blur(10px) */
+body.has-ds-atmosphere .stat-card,
+body.has-ds-atmosphere .panel,
+body.has-ds-atmosphere .item-row,
+body.has-ds-atmosphere .table-wrap,
+body.has-ds-atmosphere .location-panel,
+body.has-ds-atmosphere .project-card,
+body.has-ds-atmosphere .import-card,
+body.has-ds-atmosphere .tree-list,
+body.has-ds-atmosphere .pin-grid-section,
+body.has-ds-atmosphere .pin-bookmark-list,
+body.has-ds-atmosphere .wb-stat,
+body.has-ds-atmosphere .wb-panel,
+body.has-ds-atmosphere .wb-card,
+body.has-ds-atmosphere .wb-toolbar,
+body.has-ds-atmosphere .wb-account-panel,
+body.has-ds-atmosphere .wb-review-card,
+body.has-ds-atmosphere .wb-log-list,
+body.has-ds-atmosphere .fin-panel,
+body.has-ds-atmosphere .fin-overview,
+body.has-ds-atmosphere .fin-fab:not(.fin-fab-primary):not(.fin-fab-danger),
+body.has-ds-atmosphere .agent-console-section,
+body.has-ds-atmosphere .agent-console-runtime,
+body.has-ds-atmosphere .auth-card,
+body.has-ds-atmosphere .fl-item,
+body.has-ds-atmosphere .mu-row,
+body.has-ds-atmosphere .rec-card {
+  background: rgba(255, 255, 255, 0.90);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .stat-card,
+html[data-theme="dark"] body.has-ds-atmosphere .panel,
+html[data-theme="dark"] body.has-ds-atmosphere .item-row,
+html[data-theme="dark"] body.has-ds-atmosphere .table-wrap,
+html[data-theme="dark"] body.has-ds-atmosphere .location-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .project-card,
+html[data-theme="dark"] body.has-ds-atmosphere .import-card,
+html[data-theme="dark"] body.has-ds-atmosphere .tree-list,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-grid-section,
+html[data-theme="dark"] body.has-ds-atmosphere .pin-bookmark-list,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-stat,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-card,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-toolbar,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-account-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-review-card,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-log-list,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-panel,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-overview,
+html[data-theme="dark"] body.has-ds-atmosphere .fin-fab:not(.fin-fab-primary):not(.fin-fab-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-section,
+html[data-theme="dark"] body.has-ds-atmosphere .agent-console-runtime,
+html[data-theme="dark"] body.has-ds-atmosphere .auth-card,
+html[data-theme="dark"] body.has-ds-atmosphere .fl-item,
+html[data-theme="dark"] body.has-ds-atmosphere .mu-row,
+html[data-theme="dark"] body.has-ds-atmosphere .rec-card {
+  background: rgba(20, 24, 32, 0.84);
+  border-color: hsla(0, 0%, 100%, 0.09);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+}
+
+/* 仓库表格表头与粘性操作列：消除实心生硬灰块，与磨砂表格外壳自然融合 */
+body.has-ds-atmosphere #app th {
+  background: rgba(15, 23, 42, 0.035);
+}
+
+body.has-ds-atmosphere #app #stockList th:last-child {
+  background: rgba(244, 247, 252, 0.96);
+}
+
+body.has-ds-atmosphere #app #stockList td:last-child {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app th {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app #stockList th:last-child {
+  background: rgba(26, 31, 42, 0.96);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app #stockList td:last-child {
+  background: rgba(20, 24, 32, 0.94);
+}
+
+/* 仓库 & 工作台卡片内部控件（输入框 / 下拉 / 次级按钮 / 标签栏 / 拖拽区）：柔和半透明融层 */
+body.has-ds-atmosphere .ea-module-switch > summary,
+body.has-ds-atmosphere #app input:not([type="checkbox"]):not([type="radio"]),
+body.has-ds-atmosphere #app select,
+body.has-ds-atmosphere #app textarea,
+body.has-ds-atmosphere #app .btn:not(.btn-primary):not(.btn-danger),
+body.has-ds-atmosphere .wb-btn:not(.wb-btn-primary):not(.wb-btn-danger),
+body.has-ds-atmosphere .wb-icon-btn,
+body.has-ds-atmosphere .wb-search,
+body.has-ds-atmosphere .wb-toolbar select,
+body.has-ds-atmosphere .wb-log-input,
+body.has-ds-atmosphere .wb-tabs button:not(.active) {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(15, 23, 42, 0.11);
+  border-radius: 8px;
+}
+
+body.has-ds-atmosphere #app .manage-tabs,
+body.has-ds-atmosphere #app .dropzone,
+body.has-ds-atmosphere #app .bom-result .stat,
+body.has-ds-atmosphere .wb-file-field {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.10);
+  border-radius: 10px;
+}
+
+body.has-ds-atmosphere #app .manage-tab,
+body.has-ds-atmosphere .wb-tabs button {
+  border-radius: 8px;
+}
+
+body.has-ds-atmosphere #app .manage-tab.active,
+body.has-ds-atmosphere .wb-tabs button.active {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .ea-module-switch > summary,
+html[data-theme="dark"] body.has-ds-atmosphere #app input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] body.has-ds-atmosphere #app select,
+html[data-theme="dark"] body.has-ds-atmosphere #app textarea,
+html[data-theme="dark"] body.has-ds-atmosphere #app .btn:not(.btn-primary):not(.btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-btn:not(.wb-btn-primary):not(.wb-btn-danger),
+html[data-theme="dark"] body.has-ds-atmosphere .wb-icon-btn,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-search,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-toolbar select,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-log-input,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-tabs button:not(.active) {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: hsla(0, 0%, 100%, 0.11);
+  border-radius: 8px;
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app .btn:not(.btn-primary):not(.btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-btn:not(.wb-btn-primary):not(.wb-btn-danger):hover,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-icon-btn:hover,
+html[data-theme="dark"] body.has-ds-atmosphere .ea-module-switch > summary:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: hsla(0, 0%, 100%, 0.18);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app .manage-tabs,
+html[data-theme="dark"] body.has-ds-atmosphere #app .dropzone,
+html[data-theme="dark"] body.has-ds-atmosphere #app .bom-result .stat,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-file-field {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: hsla(0, 0%, 100%, 0.10);
+  border-radius: 10px;
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere #app .manage-tab.active,
+html[data-theme="dark"] body.has-ds-atmosphere .wb-tabs button.active {
+  background: rgba(42, 54, 74, 0.86);
+  border-color: hsla(0, 0%, 100%, 0.20);
+  color: #ffffff;
+}
+
+/* 浮层菜单（模块切换 / 筛选下拉）：高不透明度磨砂，保证叠层下文字零串扰 */
+body.has-ds-atmosphere .ea-module-menu,
+body.has-ds-atmosphere .mo-filter-menu,
+body.has-ds-atmosphere .mg-filter-menu {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.10);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+}
+
+html[data-theme="dark"] body.has-ds-atmosphere .ea-module-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .mo-filter-menu,
+html[data-theme="dark"] body.has-ds-atmosphere .mg-filter-menu {
+  background: rgba(20, 24, 32, 0.92);
+  border-color: hsla(0, 0%, 100%, 0.11);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+}

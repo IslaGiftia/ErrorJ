@@ -58,7 +58,7 @@
 .activity-feed-time,
 .activity-feed-user {
   flex: 0 0 auto;
-  color: var(--primary-strong);
+  color: var(--flat-accent-ink, var(--primary-strong));
   font-weight: 400;
 }
 
