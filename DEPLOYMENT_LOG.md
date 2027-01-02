@@ -9556,3 +9556,57 @@ seed：SHA256 = ea5b128ea00574fa5b7cd2d5fa1e82e293ae85dea73c36642273a7dfdde169ae
             及浅/深色 Toast 气泡对比度全部通过
 回滚      -> /data/errorjiang-backup/20270102-d56358e
 ```
+
+## 197. 2027-01-02 18:29 起始页搜索与 7×3 捷径云同步改版、首页图库后仰与右侧栏交互修复
+
+来源：修复首页 AI 图库 3D 后仰速度过快、右侧 Line Sidebar 点击后锁死展开及点击瞬间波浪提前缩回问题；按参考截图重做起始页四引擎单色矢量 Logo、按压同步显隐与主题蓝放大镜、独立叠层切换引擎不退输入态、`<title>Home</title>`、7×3 精致网格与云同步按钮，并同步更新网站开发日志。
+
+完成内容：
+
+- 首页图库 3D 后仰与右侧导航栏修复（`static/site/site.html`、`static/site/button-effects.js`、`static/site/showcase.css`、`static/site/site.js`）：
+  - 为 `#galleryEntry` 增加 `data-no-button-fx` 并在 `button-effects.js` 的 `EXCLUDED_SELECTOR` 中排除 `.live-stage`，消除 `.fx-press` 对 `.live-stage--tilt` 340ms 倾角过渡的覆盖。
+  - 右侧 Line Sidebar 将 `:focus-within` 改为 `:has(:focus-visible)`，点击后主动 `btn.blur()` 并在 `focusout` 中保护 `hovering || sidebar.matches(":hover")`：鼠标留在侧边栏触发区时保持展开及波浪左凸动效，鼠标移出触发区后立即平滑隐藏。
+- 起始页搜索体验、四引擎 Logo 与首页实时预览修复（`static/start.html`、`static/start.css`、`static/start.js`）：
+  - 页面 `<title>` 改为 `Home`；删除搜狗与 360 搜索，仅保留百度、必应、谷歌、Yandex 四引擎；搜索框左侧与 `212px` 紧凑下拉菜单改用无边框单色矢量 Logo（去掉 `Alt+1~4` 文案），右侧放大镜改为主题蓝（浅色 `#0969da`、深色 `#58a6ff`）。
+  - 移除 `.ls-search:hover .ls-icon`，改为仅在 `body.is-searching`（鼠标按下 / 聚焦触发）时同步显示左右图标，同步修复首页起始页实时预览键入「大雁塔」不显示引擎图标与蓝色放大镜的问题。
+  - 提升 `.ls-engine-menu` 至 `z-index: 16` 叠于最近搜索下拉之上，打开菜单不再调用 `hideHistory()`；点击引擎项时阻止事件冒泡并保持 `body.is-searching` 与输入框聚焦，解决重绘拆离 DOM 节点触发全局点击误退搜索态的问题。
+- 起始页 7×3 全屏捷径与服务器云同步按钮（`app.py`、`static/start.css`、`static/start.js`、`tests/test_security.py`）：
+  - 自定义快捷上限由 `8` 提高至 `16`（`START_SHORTCUT_LIMIT = 16` / `CUSTOM_LIMIT = 16`）；全屏捷径改为每行 7 个、共 3 行（21 格）的紧凑精致卡片网格（`--sc-tile: clamp(54px, 4.3vw, 66px)`）。
+  - 全屏捷径内新增固定不可拖拽的 `#spShortcutSync`「同步」卡片（不入底部 Dock）：已登录用户的增删改排自动保存至 `/api/start/shortcuts`，新设备登录后默认干净可一键拉取同步，再次点击仅清除本机同步视图并保留服务器备份。
+
+部署步骤：
+
+```text
+提交：ed45937  feat: refine start page logos, 7x3 grid & cloud sync; fix gallery tilt & sidebar
+seed：SHA256 = c5609c62e379cde54d4cb8d401f271cdc50305dd72ffac611d03bec3dc3835ad
+备份：/data/errorjiang-backup/20270102-ed45937
+      （发布前 inventory.db 与 changelog-seed.json）
+流程：stop errorjiang -> 备份
+      -> 服务器直连 github.com 执行 git pull --ff-only 同步至 ed45937
+      -> chmod -R a+rX static apps/player -> py_compile app.py
+      -> 安装更新后的 changelog-seed.json（SHA256 与本机一致）-> runuser -u errorjiang 导入 2027-01-02（新增 1 条，跳过 3 条）
+      -> start errorjiang
+本次没有表结构变更，未执行 init_db()。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / nginx 均为 active
+健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 均同步至 ed45937（本文档提交另记）
+更新日志  -> 2027-01-02 18:28:00（id 871），kind=log，584 字
+            标题「起始页搜索与 7×3 捷径云同步改版、首页图库后仰与右侧栏交互修复」（保留同日 id 868、869、870）；
+            线上 /api/moments?kind=log 首位命中
+线上页面  -> https://zhexiyan.cc/ 返回 200（命中 #galleryEntry data-no-button-fx）；
+            https://zhexiyan.cc/start 返回 200（命中 <title>Home</title> 与 .ls-engine-logo）；
+            未登录访问 /map、/player/ 均返回 302 跳转 /login?next=...
+静态资源  -> site.html / showcase.css / site.js / button-effects.js / start.html / start.css / start.js（7/7）
+            线上全部返回 200，LF 归一化 SHA256 与本地逐一匹配
+日志      -> journalctl -u errorjiang 无异常报错
+测试      -> node --check（3 份 JS）、py_compile app.py、git diff --check、
+            tests/test_security.py + tests/test_player.py（252/252）全部通过；
+            本地无头 Chrome 实测图库 3D 倾角过渡、右侧栏点击后悬停保波浪与移出隐藏、
+            首页起始页预览及起始页切换引擎保输入态与 7×3 网格全部通过
+回滚      -> /data/errorjiang-backup/20270102-ed45937
+```
