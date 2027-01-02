@@ -1148,6 +1148,12 @@
     return '<div class="wb-audit-list">' + state.auditRows.map(auditRowHtml).join("") + "</div>";
   }
 
+  function notifyStatusLabel(status) {
+    if (status === "ok") return "成功";
+    if (status === "skip") return "已跳过";
+    return "失败";
+  }
+
   function notifyHtml(data) {
     const channels = data.channels || [];
     const eventOptions = data.event_options || [];
@@ -1169,7 +1175,7 @@
         <article class="wb-audit-row">
           <span class="wb-audit-time">${formatTime(row.created_at)}</span>
           <span class="wb-audit-actor">${escapeHtml(row.channel || "")}</span>
-          <span class="wb-audit-action">${row.status === "ok" ? "成功" : "失败"}</span>
+          <span class="wb-audit-action">${notifyStatusLabel(row.status)}</span>
           <span class="wb-audit-target">${escapeHtml(row.title || "")}</span>
           <span class="wb-audit-detail">${escapeHtml(row.detail || "")}</span>
         </article>`
@@ -1183,7 +1189,7 @@
           <span class="wb-chip${data.enabled ? " wb-chip-approved" : ""}">${data.enabled ? "已开启" : "已关闭"}</span>
         </div>
         <div class="wb-panel-body">
-          <p class="wb-hint">普通留言直接推送新留言通知；命中敏感词的留言只推送待审核通知。注册申请和内容举报照常提醒，站内的工作台呼吸提醒仍然保留。</p>
+          <p class="wb-hint">普通用户留言直接推送新留言通知；游客留言或命中敏感词只推送待审核通知；管理员自己的留言与标记点不重复推给自己。发送时会自动校验上游业务返回码并在瞬时网络故障时退避重试。</p>
           <div class="wb-notify-grid">
             <label class="wb-perm-item"><input type="checkbox" id="notifyEnabled"${data.enabled ? " checked" : ""}><span>开启通知</span></label>
             <label class="wb-field"><span>渠道</span>
@@ -1204,6 +1210,14 @@
           </div>
           <p class="wb-hint" id="notifyHint">${escapeHtml(currentChannel.hint || "")}${
             data.url_set ? ` · 当前：${escapeHtml(data.url_masked || "")}` : ""
+          }</p>
+          <div class="wb-notify-grid">
+            <label class="wb-perm-item"><input type="checkbox" id="notifyAgentEnabled"${data.agent_enabled ? " checked" : ""}><span>同步转发给鲸鲸（OneBot）</span></label>
+          </div>
+          <p class="wb-hint">${
+            data.agent_configured
+              ? "已配置鲸鲸内部令牌。仅通过 OneBot 通道转发（不消耗官方 QQBot 每月主动消息额度）；未部署 OneBot 时保持关闭即可。"
+              : "当前未配置鲸鲸内部令牌（ERRORJIANG_AGENT_TOKEN），开启后也不会产生实际转发。"
           }</p>
           <div class="wb-perm-items wb-notify-events">
             <h4>推送哪些事件</h4>
@@ -1266,6 +1280,7 @@
   function notifyFormPayload() {
     const panel = $("accountPanel");
     const enabled = panel.querySelector("#notifyEnabled");
+    const agentEnabled = panel.querySelector("#notifyAgentEnabled");
     const channel = panel.querySelector("#notifyChannel");
     const url = panel.querySelector("#notifyUrl");
     const events = Array.from(panel.querySelectorAll("[data-notify-event]"))
@@ -1273,6 +1288,7 @@
       .map((box) => box.dataset.notifyEvent);
     return {
       enabled: Boolean(enabled && enabled.checked),
+      agent_enabled: Boolean(agentEnabled && agentEnabled.checked),
       channel: channel ? channel.value : "wecom",
       url: url ? url.value.trim() : "",
       events,
@@ -2068,7 +2084,7 @@
         <article class="wb-audit-row">
           <span class="wb-audit-time">${formatTime(row.created_at)}</span>
           <span class="wb-audit-actor">${escapeHtml(row.channel || "")}</span>
-          <span class="wb-audit-action">${row.status === "ok" ? "成功" : "失败"}</span>
+          <span class="wb-audit-action">${notifyStatusLabel(row.status)}</span>
           <span class="wb-audit-target">${escapeHtml(row.title || "")}</span>
           <span class="wb-audit-detail">${escapeHtml(row.detail || "")}</span>
         </article>`

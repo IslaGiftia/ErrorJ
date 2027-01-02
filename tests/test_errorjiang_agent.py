@@ -11361,6 +11361,48 @@ class AgentNotificationTests(unittest.TestCase):
         self.assertEqual(len(service.onebot.private_messages), 1)
         self.assertEqual(service.onebot.private_messages[0][0], 2873523107)
 
+    def test_send_notification_reports_real_delivery_and_failure(self):
+        service = self.make_service()
+        ok_result = service.send_notification(
+            {
+                "event": "register",
+                "title": "Error酱：新的注册申请",
+                "body": "新用户提交了申请",
+            }
+        )
+        self.assertTrue(ok_result["ok"])
+        self.assertEqual(ok_result["delivered"], 1)
+        self.assertEqual(ok_result["failed"], 0)
+        self.assertFalse(ok_result["skipped"])
+
+        def fail_private(_user_id, _text):
+            raise AgentError("OneBot 连接被拒绝")
+
+        service.onebot.send_private = fail_private
+        fail_result = service.send_notification(
+            {
+                "event": "register",
+                "title": "Error酱：新的注册申请",
+                "body": "新用户提交了申请",
+            }
+        )
+        self.assertFalse(fail_result["ok"])
+        self.assertEqual(fail_result["delivered"], 0)
+        self.assertEqual(fail_result["failed"], 1)
+        self.assertFalse(fail_result["skipped"])
+        self.assertIn("OneBot 投递失败", fail_result["detail"])
+
+        service.store.admin_ids = lambda _platform: []
+        skip_result = service.send_notification(
+            {
+                "event": "register",
+                "title": "Error酱：新的注册申请",
+                "body": "新用户提交了申请",
+            }
+        )
+        self.assertFalse(skip_result["ok"])
+        self.assertTrue(skip_result["skipped"])
+
     def test_proactive_quiet_hours_cross_midnight(self):
         self.assertTrue(
             AgentService.in_quiet_hours(

@@ -292,7 +292,7 @@
   }
   function savedBaseForTheme() {
     if (isHomePreview) {
-      return isDarkTheme() ? "esriDark" : "osm";
+      return isDarkTheme() ? "esriDark" : "amap";
     }
     try {
       var id = localStorage.getItem(BASE_STORAGE_PREFIX + themeKey());
@@ -361,15 +361,29 @@
   function applyBaseLayer(id, options) {
     if (!BASE_LAYERS[id]) return;
     var opts = options || {};
+    var prevGcj = Boolean(state.gcj);
+    var nextGcj = Boolean(BASE_LAYERS[id].gcj);
+    var wgsCenter = null;
+    if (prevGcj !== nextGcj) {
+      var curCenter = map.getCenter();
+      wgsCenter = dataLatLng(curCenter.lat, curCenter.lng);
+    }
     if (id !== activeBaseId) {
       map.removeLayer(BASE_LAYERS[activeBaseId].layer);
       activeBaseId = id;
       map.addLayer(BASE_LAYERS[id].layer);
     }
-    state.gcj = BASE_LAYERS[id].gcj;
+    state.gcj = nextGcj;
     var cap = BASE_LAYERS[id].zoomCap || 19;
     map.setMaxZoom(cap);
-    if (map.getZoom() > cap) map.setZoom(cap);
+    var targetZoom = Math.min(map.getZoom(), cap);
+    if (wgsCenter) {
+      map.setView(displayLatLng(wgsCenter[0], wgsCenter[1]), targetZoom, {
+        animate: false
+      });
+    } else if (map.getZoom() > cap) {
+      map.setZoom(cap);
+    }
     if (id === "esriDark") {
       if (!map.hasLayer(darkRefLayer)) darkRefLayer.addTo(map);
     } else if (map.hasLayer(darkRefLayer)) {

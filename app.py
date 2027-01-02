@@ -769,6 +769,7 @@ NOTIFY_EVENTS = (
 NOTIFY_DEFAULT_EVENTS = tuple(
     item["key"] for item in NOTIFY_EVENTS if item.get("default")
 )
+NOTIFY_RETRY_DELAYS = (3, 10)
 LOGIN_FAILURES = {}
 LOGIN_ALERT_SENT = {}
 LOGIN_ALERT_THRESHOLD = 5
@@ -9593,6 +9594,9 @@ def notify_settings():
                             events.append(item["key"])
                     app_meta_set("notify_events", json.dumps(events, ensure_ascii=False))
                     app_meta_set("notify_events_migrated_v7", "1")
+                # 清理历史已下线的事件键（如 download_request / moment_comment / map_interaction）
+                if events != parsed:
+                    app_meta_set("notify_events", json.dumps(events, ensure_ascii=False))
         except json.JSONDecodeError:
             events = list(NOTIFY_DEFAULT_EVENTS)
     channel = app_meta_get("notify_channel", "wecom")
@@ -9600,6 +9604,7 @@ def notify_settings():
         channel = "wecom"
     return {
         "enabled": app_meta_get("notify_enabled", "0") == "1",
+        "agent_enabled": app_meta_get("notify_agent_enabled", "0") == "1",
         "channel": channel,
         "url": app_meta_get("notify_url", ""),
         "events": events,
@@ -9614,8 +9619,50 @@ def notify_log_write(event, title, body, channel, status, detail=""):
     )
 
 
-def deliver_notification(channel, url, title, body, event, link="/workbench"):
-    """按渠道组装请求并发送，返回 (是否成功, 说明)。"""
+def _check_notify_response_payload(channel, status, raw_body):
+    """校验各推送渠道的 JSON 业务返回码，避免 HTTP 200 但业务报错被误记为成功。"""
+    if channel == "json" or not raw_body:
+        return True, f"HTTP {status}"
+    try:
+        data = json.loads(raw_body.decode("utf-8", errors="replace"))
+    except ValueError:
+        return True, f"HTTP {status}"
+    if not isinstance(data, dict):
+        return True, f"HTTP {status}"
+
+    if channel in ("wecom", "dingtalk"):
+        errcode = data.get("errcode")
+        if errcode is not None and errcode != 0:
+            errmsg = str(data.get("errmsg") or "").strip()
+            return False, f"HTTP {status}: errcode={errcode} {errmsg}".strip()
+    elif channel == "feishu":
+        code = data.get("code")
+        status_code = data.get("StatusCode")
+        if code is not None and code != 0:
+            msg = str(data.get("msg") or "").strip()
+            return False, f"HTTP {status}: code={code} {msg}".strip()
+        if status_code is not None and status_code != 0:
+            msg = str(data.get("StatusMessage") or "").strip()
+            return False, f"HTTP {status}: StatusCode={status_code} {msg}".strip()
+    elif channel == "bark":
+        code = data.get("code")
+        if code is not None and code != 200:
+            msg = str(data.get("message") or "").strip()
+            return False, f"HTTP {status}: code={code} {msg}".strip()
+    elif channel == "serverchan":
+        code = data.get("code")
+        errno = data.get("errno")
+        if code is not None and code != 0:
+            msg = str(data.get("message") or data.get("info") or "").strip()
+            return False, f"HTTP {status}: code={code} {msg}".strip()
+        if errno is not None and errno != 0:
+            msg = str(data.get("errmsg") or "").strip()
+            return False, f"HTTP {status}: errno={errno} {msg}".strip()
+    return True, f"HTTP {status}"
+
+
+def _deliver_notification_once(channel, url, title, body, event, link="/workbench"):
+    """单次投递 Webhook，返回 (是否成功, 说明, 是否适合重试)。"""
     text = f"{title}\n{body}"
     try:
         if channel in ("wecom", "dingtalk"):
@@ -9658,11 +9705,42 @@ def deliver_notification(channel, url, title, body, event, link="/workbench"):
             method="POST",
         )
         with urlopen(request, timeout=8) as response:
-            return True, f"HTTP {response.status}"
+            raw_body = response.read(4096)
+            ok, detail = _check_notify_response_payload(
+                channel, response.status, raw_body
+            )
+            return ok, detail, False
     except HTTPError as exc:
-        return False, f"HTTP {exc.code}"
-    except (URLError, ValueError, OSError) as exc:
-        return False, str(exc)[:200]
+        detail = f"HTTP {exc.code}"
+        try:
+            err_raw = exc.read(512)
+            if err_raw:
+                err_data = json.loads(err_raw.decode("utf-8", errors="replace"))
+                if isinstance(err_data, dict):
+                    msg = (
+                        err_data.get("message")
+                        or err_data.get("errmsg")
+                        or err_data.get("msg")
+                        or err_data.get("info")
+                    )
+                    if msg:
+                        detail = f"HTTP {exc.code}: {str(msg).strip()[:160]}"
+        except Exception:
+            pass
+        retryable = exc.code == 429 or 500 <= exc.code < 600
+        return False, detail, retryable
+    except (URLError, OSError) as exc:
+        return False, str(exc)[:200], True
+    except ValueError as exc:
+        return False, str(exc)[:200], False
+
+
+def deliver_notification(channel, url, title, body, event, link="/workbench"):
+    """按渠道组装请求并发送，返回 (是否成功, 说明)。"""
+    ok, detail, _retryable = _deliver_notification_once(
+        channel, url, title, body, event, link
+    )
+    return ok, detail
 
 
 def agent_internal_request(path, payload=None, timeout=15):
@@ -9717,7 +9795,7 @@ def notify_agent_async(event, title, body, link="/workbench"):
 
     def worker():
         try:
-            agent_internal_request(
+            result = agent_internal_request(
                 "/internal/notify",
                 {
                     "event": str(event or ""),
@@ -9725,9 +9803,35 @@ def notify_agent_async(event, title, body, link="/workbench"):
                     "body": str(body or ""),
                     "link": absolute_link,
                 },
-                timeout=10,
+                timeout=15,
             )
-            notify_log_write(event, title, body, "agent", "ok", "HTTP 200")
+            if isinstance(result, dict) and result.get("skipped"):
+                notify_log_write(
+                    event,
+                    title,
+                    body,
+                    "agent",
+                    "skip",
+                    result.get("detail") or "未配置推送目标",
+                )
+            elif isinstance(result, dict) and result.get("ok") is False:
+                notify_log_write(
+                    event,
+                    title,
+                    body,
+                    "agent",
+                    "fail",
+                    result.get("detail") or "投递失败",
+                )
+            else:
+                detail = (
+                    str(result.get("detail") or "").strip()
+                    if isinstance(result, dict)
+                    else ""
+                )
+                notify_log_write(
+                    event, title, body, "agent", "ok", detail or "HTTP 200"
+                )
         except HTTPError as exc:
             notify_log_write(
                 event, title, body, "agent", "fail", f"HTTP {exc.code}"
@@ -9753,23 +9857,46 @@ def notify_agent_async(event, title, body, link="/workbench"):
 
 
 def notify_async(event, title, body, link="/workbench"):
-    """事件触发时异步推送，不阻塞请求。"""
-    notify_agent_async(event, title, body, link)
+    """事件触发时异步推送，不阻塞请求；瞬时网络/5xx 失败按退避自动重试。"""
     settings = notify_settings()
+    agent_dispatched = False
+    if settings.get("agent_enabled"):
+        agent_dispatched = bool(notify_agent_async(event, title, body, link))
+    webhook_dispatched = False
     if (
-        not settings["enabled"]
-        or not settings["url"]
-        or event not in settings["events"]
+        settings["enabled"]
+        and settings["url"]
+        and event in settings["events"]
     ):
-        return False
-    channel, url = settings["channel"], settings["url"]
+        channel, url = settings["channel"], settings["url"]
+        webhook_dispatched = True
 
-    def worker():
-        ok, detail = deliver_notification(channel, url, title, body, event, link)
-        notify_log_write(event, title, body, channel, "ok" if ok else "fail", detail)
+        def worker():
+            attempts = 0
+            ok, detail, retryable = _deliver_notification_once(
+                channel, url, title, body, event, link
+            )
+            while not ok and retryable and attempts < len(NOTIFY_RETRY_DELAYS):
+                delay = NOTIFY_RETRY_DELAYS[attempts]
+                attempts += 1
+                if delay > 0:
+                    time.sleep(delay)
+                ok, detail, retryable = _deliver_notification_once(
+                    channel, url, title, body, event, link
+                )
+            if attempts > 0:
+                suffix = (
+                    f"（重试 {attempts} 次后成功）"
+                    if ok
+                    else f"（已重试 {attempts} 次）"
+                )
+                detail = f"{detail}{suffix}"
+            notify_log_write(
+                event, title, body, channel, "ok" if ok else "fail", detail
+            )
 
-    threading.Thread(target=worker, daemon=True).start()
-    return True
+        threading.Thread(target=worker, daemon=True).start()
+    return webhook_dispatched or agent_dispatched
 
 
 def notify_test(channel, url):
@@ -12506,6 +12633,10 @@ class InventoryHandler(BaseHTTPRequestHandler):
             200,
             {
                 "enabled": settings["enabled"],
+                "agent_enabled": settings["agent_enabled"],
+                "agent_configured": bool(
+                    os.environ.get("ERRORJIANG_AGENT_TOKEN", "").strip()
+                ),
                 "channel": settings["channel"],
                 "url_set": bool(settings["url"]),
                 "url_masked": mask_notify_url(settings["url"]),
@@ -12532,6 +12663,11 @@ class InventoryHandler(BaseHTTPRequestHandler):
         )
         enabled = bool(payload.get("enabled"))
         current = notify_settings()
+        agent_enabled = (
+            bool(payload.get("agent_enabled"))
+            if "agent_enabled" in payload
+            else current["agent_enabled"]
+        )
         url = str(payload.get("url") or "").strip()
         if payload.get("clear_url"):
             url = ""
@@ -12544,13 +12680,14 @@ class InventoryHandler(BaseHTTPRequestHandler):
             api_error(self, 400, "开启通知前请先填写 Webhook 地址。")
             return
         app_meta_set("notify_enabled", "1" if enabled else "0")
+        app_meta_set("notify_agent_enabled", "1" if agent_enabled else "0")
         app_meta_set("notify_channel", channel)
         app_meta_set("notify_url", url)
         app_meta_set("notify_events", json.dumps(events, ensure_ascii=False))
         write_audit(
             self.session_identity(),
             "notify_settings",
-            f"通知{'开启' if enabled else '关闭'}，渠道 {channel}，事件 {','.join(events) or '无'}",
+            f"通知{'开启' if enabled else '关闭'}，渠道 {channel}，鲸鲸转发{'开启' if agent_enabled else '关闭'}，事件 {','.join(events) or '无'}",
         )
         self.send_json(200, {"ok": True, "url_masked": mask_notify_url(url)})
 
@@ -16142,19 +16279,21 @@ class InventoryHandler(BaseHTTPRequestHandler):
             ip=client_ip,
             ip_region=ip_region,
         )
-        excerpt = content[:60] if content else "（仅附件）"
-        if needs_review:
-            notify_async(
-                "attachment",
-                "Error酱：新的待审核留言",
-                f"{nickname} 提交了一条留言，请到工作台「留言审核」处理。",
-            )
-        else:
-            notify_async(
-                "message",
-                "Error酱：新的留言",
-                f"{nickname}：{excerpt}",
-            )
+        # 管理员自己发留言不推通知（与足迹标点保持一致）
+        if not self.is_admin():
+            excerpt = content[:60] if content else "（仅附件）"
+            if needs_review:
+                notify_async(
+                    "attachment",
+                    "Error酱：新的待审核留言",
+                    f"{nickname} 提交了一条留言，请到工作台「留言审核」处理。",
+                )
+            else:
+                notify_async(
+                    "message",
+                    "Error酱：新的留言",
+                    f"{nickname}：{excerpt}",
+                )
         if is_guest:
             quota = guest_message_quota(client_ip)
             response_daily_limit = min(

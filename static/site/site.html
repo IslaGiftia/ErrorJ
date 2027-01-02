@@ -42,11 +42,11 @@
           href="https://github.com/IslaGiftia/ErrorJ"
           target="_blank"
           rel="noopener noreferrer"
-          title="Error酱 GitHub 仓库"
-          aria-label="Error酱 GitHub 仓库"
+          title="ErrorJ GitHub 仓库"
+          aria-label="ErrorJ GitHub 仓库"
         >
           <svg class="home-brand-github" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg>
-          <span>Error酱</span>
+          <span>ErrorJ</span>
         </a>
 
         <nav class="home-nav" aria-label="快捷导航">
@@ -58,7 +58,7 @@
             <span class="home-nav-label">动态</span>
             <em class="home-nav-badge" id="momentsPending" hidden></em>
           </a>
-          <a class="home-nav-link" href="/finance" id="aaEntry" data-nav-guard="finance">
+          <a class="home-nav-link" href="/finance" id="aaEntry" data-nav-guard="finance" data-permission-any="aa:view" hidden>
             <span class="home-nav-label">财务</span>
           </a>
         </nav>
@@ -139,7 +139,7 @@
           <span>动态</span>
           <em class="home-nav-badge" id="momentsMobilePending" hidden></em>
         </a>
-        <a class="home-mobile-item" href="/finance" id="aaMobileEntry" data-nav-guard="finance">
+        <a class="home-mobile-item" href="/finance" id="aaMobileEntry" data-nav-guard="finance" data-permission-any="aa:view" hidden>
           <span>财务</span>
         </a>
       </div>
@@ -147,6 +147,7 @@
       <div class="home-mobile-list">
         <a class="home-mobile-item" href="#showcase-map"><span>足迹地图</span></a>
         <a class="home-mobile-item" href="#showcase-player"><span>私人云音乐</span></a>
+        <a class="home-mobile-item" href="#showcase-gallery"><span>AI 图库</span></a>
         <a class="home-mobile-item" href="#showcase-start"><span>浏览器起始页</span></a>
         <a class="home-mobile-item" href="#showcase-downloads">
           <span>下载站内资源</span>
@@ -171,6 +172,52 @@
     <button type="button" id="nicknameBtn" hidden>修改昵称</button>
     <button type="button" id="logoutBtn">退出登录</button>
   </div>
+
+  <!-- 右侧悬停呼出式 Line Sidebar 导航（去主题色、保留光标邻近波浪动效与小屏防侵占缩放） -->
+  <aside class="home-line-sidebar" id="homeLineSidebar" aria-label="页面导航">
+    <nav class="line-sidebar-track" id="homeLineSidebarTrack" aria-label="首页快捷定位">
+      <button class="line-sidebar-item is-active" type="button" data-scroll-target="top" aria-label="回到顶部">
+        <span class="line-sidebar-label">顶部</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <button class="line-sidebar-item" type="button" data-scroll-target="#showcase-map" aria-label="定位到足迹">
+        <span class="line-sidebar-label">足迹</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <button class="line-sidebar-item" type="button" data-scroll-target="#showcase-player" aria-label="定位到私人云音乐">
+        <span class="line-sidebar-label">音乐</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <button class="line-sidebar-item" type="button" data-scroll-target="#showcase-gallery" aria-label="定位到 AI 图库">
+        <span class="line-sidebar-label">图库</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <button class="line-sidebar-item" type="button" data-scroll-target="#showcase-start" aria-label="定位到起始页">
+        <span class="line-sidebar-label">起始</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <button class="line-sidebar-item" type="button" data-scroll-target="#showcase-downloads" aria-label="定位到下载">
+        <span class="line-sidebar-label">下载</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <span class="line-sidebar-tick" aria-hidden="true"></span>
+      <button class="line-sidebar-item" type="button" data-scroll-target="#showcase-docs" aria-label="定位到文档">
+        <span class="line-sidebar-label">文档</span>
+        <span class="line-sidebar-line" aria-hidden="true"></span>
+      </button>
+    </nav>
+  </aside>
 
   <!-- 首屏：四大核心模块入口，透明铺于全页雨幕之上 -->
   <section class="landing landing-three">
@@ -253,7 +300,10 @@
               <img class="theme-art--light" src="/static/site/showcase/xian-art-light.webp" alt="西安足迹线稿（浅色）" loading="lazy" decoding="async">
               <img class="theme-art--dark" src="/static/site/showcase/xian-art-dark.webp" alt="西安足迹线稿（深色）" loading="lazy" decoding="async">
             </div>
-            <div class="live-slide is-active" data-frame-src="/map?home_preview=1" data-href="/map"></div>
+            <div class="live-slide is-active" data-frame-src="/map?home_preview=1" data-href="/map">
+              <img class="live-fallback-img theme-art--light" src="/static/site/showcase/map-light.webp" alt="足迹地图界面预览（浅色）" loading="lazy" decoding="async" hidden>
+              <img class="live-fallback-img theme-art--dark" src="/static/site/showcase/map-dark.webp" alt="足迹地图界面预览（深色）" loading="lazy" decoding="async" hidden>
+            </div>
           </a>
         </div>
       </div>
@@ -294,7 +344,33 @@
       </div>
     </section>
 
-    <!-- 3. 起始页 -->
+    <!-- 3. 图库（占位入口 · 1:1 GridMotion 倾斜视差墙） -->
+    <section class="showcase-section" id="showcase-gallery" aria-labelledby="showcaseGalleryTitle">
+      <div class="showcase-inner">
+        <header class="showcase-head">
+          <h2 class="showcase-title" id="showcaseGalleryTitle">AI 灵感与视觉图库</h2>
+          <p class="showcase-desc">记录用 AI 创作的画面，分享对应的提示词、生成参数与使用工具，慢慢沉淀属于自己的视觉灵感墙。</p>
+        </header>
+
+        <div class="showcase-perspective">
+          <div
+            class="live-stage live-stage--gallery live-stage--tilt"
+            id="galleryEntry"
+            role="button"
+            tabindex="0"
+            data-landing-placeholder="AI 图库正在筹备中，敬请期待"
+            aria-label="AI 灵感与视觉图库（筹备中）"
+          >
+            <div class="grid-motion-wrap" id="galleryGridMotion" aria-hidden="true">
+              <div class="grid-motion-container" id="galleryGridContainer"></div>
+              <div class="grid-motion-vignette"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 起始页 -->
     <section class="showcase-section" id="showcase-start" aria-labelledby="showcaseStartTitle">
       <div class="showcase-inner">
         <header class="showcase-head">
@@ -312,7 +388,10 @@
             data-virtual-height="800"
             aria-label="打开起始页"
           >
-            <div class="live-slide is-active" data-frame-src="/start" data-href="/start"></div>
+            <div class="live-slide is-active" data-frame-src="/start" data-href="/start">
+              <img class="live-fallback-img theme-art--light" src="/static/site/showcase/start-light.webp" alt="浏览器起始页界面预览（浅色）" loading="lazy" decoding="async" hidden>
+              <img class="live-fallback-img theme-art--dark" src="/static/site/showcase/start-dark.webp" alt="浏览器起始页界面预览（深色）" loading="lazy" decoding="async" hidden>
+            </div>
           </a>
         </div>
       </div>
@@ -367,7 +446,10 @@
               data-virtual-height="700"
               aria-label="浏览站内知识库"
             >
-              <div class="live-slide is-active" data-frame-src="/docs/standards/" data-href="/docs/standards/"></div>
+              <div class="live-slide is-active" data-frame-src="/docs/standards/" data-href="/docs/standards/">
+                <img class="live-fallback-img theme-art--light" src="/static/site/showcase/docs-home-light.webp" alt="站内知识库界面预览（浅色）" loading="lazy" decoding="async" hidden>
+                <img class="live-fallback-img theme-art--dark" src="/static/site/showcase/docs-home-dark.webp" alt="站内知识库界面预览（深色）" loading="lazy" decoding="async" hidden>
+              </div>
               <div class="live-slide" data-frame-src="/docs/standards/standards/gb-t-2423-1/" data-href="/docs/standards/standards/gb-t-2423-1/"></div>
             </a>
           </div>

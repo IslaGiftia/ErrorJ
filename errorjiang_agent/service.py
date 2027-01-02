@@ -7578,7 +7578,7 @@ class AgentService:
                 )
         return inserted
 
-    def send_notification(self, payload: dict[str, Any]) -> None:
+    def send_notification(self, payload: dict[str, Any]) -> dict[str, Any]:
         event = str(payload.get("event") or "").strip()
         title = str(payload.get("title") or "Error酱通知").strip()
         body = str(payload.get("body") or "").strip()
@@ -7587,14 +7587,56 @@ class AgentService:
         if link:
             text += f"\n{link}"
         group_events = {"message", "moment", "moment_comment", "place"}
+        delivered = 0
+        failed = 0
+        errors: list[str] = []
         if event in group_events and self.config.group_enabled:
             for group_id in self.config.group_ids:
-                self.onebot.send_group(group_id, text)
+                try:
+                    self.onebot.send_group(group_id, text)
+                    delivered += 1
+                except (ValueError, AgentError, OSError) as exc:
+                    failed += 1
+                    errors.append(f"群 {group_id}: {exc}")
         for owner_id in self.store.admin_ids("qq"):
             try:
                 self.onebot.send_private(int(owner_id), text)
-            except (ValueError, AgentError):
-                continue
+                delivered += 1
+            except (ValueError, AgentError, OSError) as exc:
+                failed += 1
+                errors.append(f"私聊 {owner_id}: {exc}")
+        if delivered == 0 and failed == 0:
+            return {
+                "ok": False,
+                "delivered": 0,
+                "failed": 0,
+                "skipped": True,
+                "detail": "未配置 OneBot 推送目标",
+            }
+        if delivered > 0 and failed == 0:
+            return {
+                "ok": True,
+                "delivered": delivered,
+                "failed": 0,
+                "skipped": False,
+                "detail": f"OneBot 已送达 {delivered} 处",
+            }
+        summary = "; ".join(errors)[:240]
+        if delivered > 0:
+            return {
+                "ok": True,
+                "delivered": delivered,
+                "failed": failed,
+                "skipped": False,
+                "detail": f"部分送达（成功 {delivered}，失败 {failed}）：{summary}",
+            }
+        return {
+            "ok": False,
+            "delivered": 0,
+            "failed": failed,
+            "skipped": False,
+            "detail": f"OneBot 投递失败：{summary}",
+        }
 
     def web_chat(self, user_id: int, text: str) -> str:
         owner = f"web:{int(user_id)}"
@@ -8029,8 +8071,8 @@ class AgentHttpHandler(BaseHTTPRequestHandler):
             if payload is None:
                 return
             if parsed.path == "/internal/notify":
-                self.service.executor.submit(self.service.send_notification, payload)
-                self.send_json(200, {"ok": True})
+                result = self.service.send_notification(payload)
+                self.send_json(200, result)
                 return
             if parsed.path == "/internal/settings":
                 platform = str(payload.get("platform") or "web")

@@ -43,6 +43,23 @@ html {
   scroll-padding-top: 80px;
 }
 
+/* 仅首页隐藏浏览器最右侧原生垂直滚动条（保留滚轮/触控板/键盘滚动），避免与右侧 Line Sidebar 抢边缘位置 */
+html.is-home-no-scrollbar,
+html:has(body[data-page="home"]),
+body[data-page="home"] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overflow-x: clip;
+}
+
+html.is-home-no-scrollbar::-webkit-scrollbar,
+html:has(body[data-page="home"])::-webkit-scrollbar,
+body[data-page="home"]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 body {
   margin: 0;
   font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
@@ -2317,24 +2334,55 @@ body[data-page] .under-construction {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .landing-three {
     --dock-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    padding: 72px 14px 24px;
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding:
+      calc(68px + env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      max(18px, env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .landing-three .landing-inner {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
   }
 
   .landing-three .landing-title {
-    margin-bottom: 16px;
-    font-size: 34px;
+    margin-bottom: 12px;
+    font-size: clamp(23px, 7.2vw, 31px);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
   }
 
   .landing-three .landing-desc {
-    margin-bottom: 32px;
-    font-size: 16px;
+    max-width: min(336px, 100%);
+    margin: 0 auto 24px;
+    font-size: clamp(13.5px, 3.8vw, 15.5px);
+    line-height: 1.58;
   }
 
   .repo-grid {
-    gap: 22px;
+    gap: 14px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .repo-grid .repo-entry {
+    padding: 16px 16px;
+    gap: 8px;
+    border-radius: 15px;
+    transition:
+      background-color 180ms ease-out,
+      border-color 180ms ease-out;
+  }
+
+  .repo-grid .repo-entry-label {
+    font-size: 16.5px;
   }
 
   .landing-module-btn {
@@ -2352,10 +2400,56 @@ body[data-page] .under-construction {
   }
 
   .repo-grid .repo-thumb {
-    flex-basis: 34px;
-    width: 34px;
-    height: 34px;
-    margin-left: -11px;
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+    margin-left: -10px;
+  }
+}
+
+/* 触控手机横屏（如 iQOO 12 Pro / S20 旋转横屏）：双列紧凑排布避免纵向过长 */
+@media (hover: none) and (pointer: coarse) and (max-height: 500px) and (min-width: 560px) {
+  .landing-three {
+    padding:
+      calc(64px + env(safe-area-inset-top, 0px))
+      max(16px, env(safe-area-inset-right, 0px))
+      max(16px, env(safe-area-inset-bottom, 0px))
+      max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  .landing-three .landing-title {
+    margin-bottom: 8px;
+    font-size: 26px;
+  }
+
+  .landing-three .landing-desc {
+    max-width: 520px;
+    margin: 0 auto 16px;
+    font-size: 14px;
+  }
+
+  .repo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 680px;
+  }
+
+  .repo-grid .repo-entry {
+    padding: 13px 14px;
+  }
+}
+
+/* 移动端轻量动效：关闭无意义悬停 blur 伪元素与待办脉冲动画，保留毛玻璃和基础点按反馈 */
+@media (max-width: 767px),
+  (hover: none) and (pointer: coarse) and (max-width: 1023px),
+  (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .repo-entry::before,
+  .repo-entry::after {
+    display: none;
+  }
+
+  .repo-entry.has-pending {
+    animation: none;
   }
 }
 
@@ -2434,7 +2528,7 @@ body[data-page] .under-construction {
 
 @media (max-width: 420px) {
   .repo-grid .repo-entry-label {
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 

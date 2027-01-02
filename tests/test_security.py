@@ -5982,5 +5982,358 @@ class StartShortcutStorageTests(unittest.TestCase):
         self.assertEqual(sent[-1][1]["role"], "member")
 
 
+class NotificationReliabilityAndMapPreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.orig_db = app.DB_PATH
+        app.DB_PATH = Path(self.temp_dir.name) / "inventory.db"
+        app.init_db()
+
+    def tearDown(self):
+        app.DB_PATH = self.orig_db
+        self.temp_dir.cleanup()
+
+    def make_handler(self, identity, admin=False):
+        sent = []
+        handler = object.__new__(app.InventoryHandler)
+        handler.headers = {"User-Agent": "test"}
+        handler.client_address = ("127.0.0.1", 12345)
+        handler.session_identity = lambda: identity
+        handler.is_admin = lambda: admin
+        handler.send_json = lambda status, payload, **kwargs: sent.append(
+            (status, payload)
+        )
+        return handler, sent
+
+    def test_home_preview_uses_amap_light_and_esri_dark_with_coord_sync(self):
+        source = (app.BASE_DIR / "static" / "map.js").read_text(encoding="utf-8")
+        self.assertIn('return isDarkTheme() ? "esriDark" : "amap";', source)
+        self.assertIn("if (prevGcj !== nextGcj)", source)
+        self.assertIn("map.setView(displayLatLng(wgsCenter[0], wgsCenter[1])", source)
+
+    def test_deliver_notification_validates_channel_business_codes(self):
+        class FakeResp:
+            def __init__(self, status, payload):
+                self.status = status
+                self._raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+            def read(self, _limit=-1):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        cases = [
+            ("serverchan", {"code": 0, "message": ""}, True),
+            ("serverchan", {"code": 40001, "message": "bad sendkey"}, False),
+            ("wecom", {"errcode": 0, "errmsg": "ok"}, True),
+            ("wecom", {"errcode": 93000, "errmsg": "invalid webhook"}, False),
+            ("dingtalk", {"errcode": 310000, "errmsg": "keywords not in content"}, False),
+            ("feishu", {"code": 0, "msg": "success"}, True),
+            ("feishu", {"code": 19021, "msg": "sign match fail"}, False),
+            ("bark", {"code": 200, "message": "success"}, True),
+            ("bark", {"code": 400, "message": "failed to get device token"}, False),
+            ("json", {"anything": "goes"}, True),
+        ]
+        for channel, body, expected_ok in cases:
+            with self.subTest(channel=channel, expected_ok=expected_ok):
+                with patch.object(
+                    app, "urlopen", return_value=FakeResp(200, body)
+                ):
+                    ok, detail = app.deliver_notification(
+                        channel,
+                        "https://example.com/hook",
+                        "标题",
+                        "正文",
+                        "message",
+                    )
+                self.assertEqual(ok, expected_ok, detail)
+                if not expected_ok:
+                    self.assertIn("HTTP 200:", detail)
+
+    def test_notify_async_retries_transient_error_and_stops_on_business_error(self):
+        app.app_meta_set("notify_enabled", "1")
+        app.app_meta_set("notify_channel", "serverchan")
+        app.app_meta_set("notify_url", "https://sctapi.ftqq.com/SCTtest.send")
+        app.app_meta_set("notify_events", json.dumps(["message"]))
+
+        calls = []
+
+        def flaky(*_args):
+            calls.append(len(calls) + 1)
+            if len(calls) == 1:
+                return False, "Temporary failure in name resolution", True
+            return True, "HTTP 200", False
+
+        threads = []
+        orig_thread = app.threading.Thread
+
+        def capture_thread(*args, **kwargs):
+            t = orig_thread(*args, **kwargs)
+            threads.append(t)
+            return t
+
+        with patch.object(app, "NOTIFY_RETRY_DELAYS", (0, 0)), patch.object(
+            app, "_deliver_notification_once", side_effect=flaky
+        ), patch.object(app.threading, "Thread", side_effect=capture_thread):
+            dispatched = app.notify_async("message", "标题", "正文")
+        for t in threads:
+            t.join(timeout=2)
+        self.assertTrue(dispatched)
+        self.assertEqual(len(calls), 2)
+        row = app.query_one("SELECT status, detail FROM notify_log ORDER BY id DESC LIMIT 1")
+        self.assertEqual(row["status"], "ok")
+        self.assertIn("重试 1 次后成功", row["detail"])
+
+        # 非瞬时业务错误不应重试
+        biz_calls = []
+        threads.clear()
+
+        def biz_fail(*_args):
+            biz_calls.append(1)
+            return False, "HTTP 200: code=40001 bad sendkey", False
+
+        with patch.object(app, "NOTIFY_RETRY_DELAYS", (0, 0)), patch.object(
+            app, "_deliver_notification_once", side_effect=biz_fail
+        ), patch.object(app.threading, "Thread", side_effect=capture_thread):
+            app.notify_async("message", "标题", "正文")
+        for t in threads:
+            t.join(timeout=2)
+        self.assertEqual(len(biz_calls), 1)
+        row = app.query_one("SELECT status, detail FROM notify_log ORDER BY id DESC LIMIT 1")
+        self.assertEqual(row["status"], "fail")
+        self.assertNotIn("重试", row["detail"])
+
+    def test_notify_settings_prunes_obsolete_events_and_controls_agent_channel(self):
+        app.app_meta_set(
+            "notify_events",
+            json.dumps(
+                [
+                    "register",
+                    "attachment",
+                    "message",
+                    "download_request",
+                    "moment_comment",
+                    "map_interaction",
+                ]
+            ),
+        )
+        for v in ("v2", "v3", "v4", "v5", "v6", "v7"):
+            app.app_meta_set(f"notify_events_migrated_{v}", "1")
+
+        settings = app.notify_settings()
+        self.assertEqual(settings["events"], ["register", "attachment", "message"])
+        self.assertFalse(settings["agent_enabled"])
+        persisted = json.loads(app.app_meta_get("notify_events", "[]"))
+        self.assertEqual(persisted, ["register", "attachment", "message"])
+
+        # 默认关闭鲸鲸转发时，不应触发 notify_agent_async
+        with patch.object(app, "notify_agent_async") as agent_push:
+            self.assertFalse(app.notify_async("message", "标题", "正文"))
+            agent_push.assert_not_called()
+
+        # 开启鲸鲸转发后，应按真实响应写入 fail / skip / ok
+        app.app_meta_set("notify_agent_enabled", "1")
+        threads = []
+        orig_thread = app.threading.Thread
+
+        def capture_thread(*args, **kwargs):
+            t = orig_thread(*args, **kwargs)
+            threads.append(t)
+            return t
+
+        with patch.dict(os.environ, {"ERRORJIANG_AGENT_TOKEN": "tok"}), patch.object(
+            app,
+            "agent_internal_request",
+            return_value={
+                "ok": False,
+                "delivered": 0,
+                "failed": 1,
+                "skipped": False,
+                "detail": "OneBot 投递失败：Connection refused",
+            },
+        ), patch.object(app.threading, "Thread", side_effect=capture_thread):
+            self.assertTrue(app.notify_async("message", "标题", "正文"))
+        for t in threads:
+            t.join(timeout=2)
+        row = app.query_one(
+            "SELECT channel, status, detail FROM notify_log ORDER BY id DESC LIMIT 1"
+        )
+        self.assertEqual(row["channel"], "agent")
+        self.assertEqual(row["status"], "fail")
+        self.assertIn("OneBot 投递失败", row["detail"])
+
+    def test_admin_notify_api_permissions_and_self_message_filter(self):
+        now = app.now_text()
+        member_id = app.execute(
+            """INSERT INTO users (username, nickname, password_hash, role, status, created_at, updated_at)
+               VALUES (?, ?, 'x', 'member', 'approved', ?, ?)""",
+            ("member_notify", "普通用户", now, now),
+        )
+        member_identity = {
+            "kind": "member",
+            "user_id": member_id,
+            "username": "member_notify",
+            "nickname": "普通用户",
+            "role": "member",
+        }
+        member_handler, member_sent = self.make_handler(member_identity, admin=False)
+        member_handler.api_admin_notify({})
+        self.assertEqual(member_sent[-1][0], 403)
+        member_handler.api_admin_notify_save({"enabled": False, "agent_enabled": True})
+        self.assertEqual(member_sent[-1][0], 403)
+        member_handler.api_admin_notify_test({})
+        self.assertEqual(member_sent[-1][0], 403)
+
+        admin_identity = {"kind": "owner", "user_id": 0, "username": "管理员", "role": "owner"}
+        admin_handler, admin_sent = self.make_handler(admin_identity, admin=True)
+        admin_handler.api_admin_notify_save(
+            {"enabled": False, "agent_enabled": True, "channel": "serverchan", "events": ["message"]}
+        )
+        self.assertEqual(admin_sent[-1][0], 200)
+        admin_handler.api_admin_notify({})
+        self.assertEqual(admin_sent[-1][0], 200)
+        self.assertTrue(admin_sent[-1][1]["agent_enabled"])
+
+        # 管理员自己发留言不推通知，普通用户发留言正常推通知
+        with patch.object(app, "rate_allow", return_value=True), patch.object(
+            app, "notify_async"
+        ) as pushed:
+            admin_handler.api_site_message_create({"content": "管理员自测留言"})
+        self.assertEqual(admin_sent[-1][0], 200)
+        pushed.assert_not_called()
+
+        with patch.object(app, "rate_allow", return_value=True), patch.object(
+            app, "notify_async"
+        ) as pushed:
+            member_handler.api_site_message_create({"content": "普通成员留言"})
+        self.assertEqual(member_sent[-1][0], 200)
+        pushed.assert_called_once()
+        self.assertEqual(pushed.call_args[0][0], "message")
+
+    def test_homepage_brand_finance_guard_line_sidebar_and_gallery_grid(self):
+        html = (app.BASE_DIR / "static" / "site" / "site.html").read_text(
+            encoding="utf-8"
+        )
+        site_css = (app.BASE_DIR / "static" / "site" / "site.css").read_text(
+            encoding="utf-8"
+        )
+        showcase_css = (
+            app.BASE_DIR / "static" / "site" / "showcase.css"
+        ).read_text(encoding="utf-8")
+        site_js = (app.BASE_DIR / "static" / "site" / "site.js").read_text(
+            encoding="utf-8"
+        )
+
+        # 顶栏品牌文字改为 ErrorJ，财务入口恢复 aa:view 权限隐藏
+        self.assertIn("<span>ErrorJ</span>", html)
+        self.assertNotIn("<span>Error酱</span>", html)
+        self.assertIn(
+            'id="aaEntry" data-nav-guard="finance" data-permission-any="aa:view" hidden',
+            html,
+        )
+        self.assertIn(
+            'id="aaMobileEntry" data-nav-guard="finance" data-permission-any="aa:view" hidden',
+            html,
+        )
+
+        # 仅首页隐藏右侧原生滚动条
+        self.assertIn('body[data-page="home"]', site_css)
+        self.assertIn("scrollbar-width: none;", site_css)
+        self.assertIn("is-home-no-scrollbar", site_js)
+
+        # 右侧 Line Sidebar 7 项按序存在，且去掉紫色主题色
+        ordered_targets = [
+            ('data-scroll-target="top"', "顶部"),
+            ('data-scroll-target="#showcase-map"', "足迹"),
+            ('data-scroll-target="#showcase-player"', "音乐"),
+            ('data-scroll-target="#showcase-gallery"', "图库"),
+            ('data-scroll-target="#showcase-start"', "起始"),
+            ('data-scroll-target="#showcase-downloads"', "下载"),
+            ('data-scroll-target="#showcase-docs"', "文档"),
+        ]
+        prev_pos = -1
+        for attr, label in ordered_targets:
+            pos = html.find(attr)
+            self.assertGreater(pos, prev_pos, f"Missing or out-of-order {attr}")
+            self.assertIn(f'<span class="line-sidebar-label">{label}</span>', html)
+            prev_pos = pos
+        self.assertNotIn("#A855F7", showcase_css.upper())
+
+        # 图库占位入口位于私人云音乐下方、起始页上方，且 10 张 WebP 测试素材齐备
+        player_pos = html.find('id="showcase-player"')
+        gallery_pos = html.find('id="showcase-gallery"')
+        start_pos = html.find('id="showcase-start"')
+        self.assertLess(player_pos, gallery_pos)
+        self.assertLess(gallery_pos, start_pos)
+        self.assertIn('id="galleryGridContainer"', html)
+        for i in range(1, 11):
+            img_path = (
+                app.BASE_DIR
+                / "static"
+                / "site"
+                / "showcase"
+                / "gallery"
+                / f"gallery-{i:02d}.webp"
+            )
+            self.assertTrue(img_path.is_file(), f"Missing {img_path}")
+
+    def test_homepage_mobile_alignment_and_lite_rendering(self):
+        html = (app.BASE_DIR / "static" / "site" / "site.html").read_text(
+            encoding="utf-8"
+        )
+        site_css = (app.BASE_DIR / "static" / "site" / "site.css").read_text(
+            encoding="utf-8"
+        )
+        showcase_css = (
+            app.BASE_DIR / "static" / "site" / "showcase.css"
+        ).read_text(encoding="utf-8")
+        site_js = (app.BASE_DIR / "static" / "site" / "site.js").read_text(
+            encoding="utf-8"
+        )
+
+        # 横向裁剪防止 118vw 艺术底纹撑宽手机视口导致偏左
+        self.assertIn("overflow-x: clip;", site_css)
+        self.assertIn("overflow-x: clip;", showcase_css)
+
+        # 移动端首屏卡片与顶栏同宽对齐，标题响应式防孤字换行
+        self.assertIn("clamp(23px, 7.2vw, 31px)", site_css)
+        self.assertIn("min-height: 100svh;", site_css)
+
+        # 移动端轻量模式：静态 WebP 预览图齐备、不挂载 iframe、跳过右侧栏/3D 倾角/60fps 图库循环
+        for name in (
+            "map-light.webp",
+            "map-dark.webp",
+            "player-preview.webp",
+            "start-light.webp",
+            "start-dark.webp",
+            "downloads-books-light.webp",
+            "downloads-books-dark.webp",
+            "docs-home-light.webp",
+            "docs-home-dark.webp",
+        ):
+            self.assertIn(f"/static/site/showcase/{name}", html)
+            self.assertTrue(
+                (app.BASE_DIR / "static" / "site" / "showcase" / name).is_file(),
+                f"Missing showcase static preview {name}",
+            )
+
+        self.assertIn("is-home-mobile-lite", site_js)
+        self.assertIn("function showStaticPreviewImages()", site_js)
+        self.assertIn("if (isHomeMobileLite) return;", site_js)
+        self.assertIn("if (isHomeMobileLite || reducedMotion) return;", site_js)
+
+        # 浅色磨砂 Toast 气泡文字必须覆盖为深色墨迹，深色模式恢复纯白，避免白底白字
+        atmo_css = (
+            app.BASE_DIR / "static" / "site" / "atmosphere.css"
+        ).read_text(encoding="utf-8")
+        self.assertIn("--toast-ink: var(--flat-ink, #1f2328);", atmo_css)
+        self.assertIn("color: var(--flat-ink, #1f2328);", atmo_css)
+        self.assertIn("--toast-ink: #ffffff;", atmo_css)
+
+
 if __name__ == "__main__":
     unittest.main()
