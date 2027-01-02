@@ -118,6 +118,7 @@
     ".leaflet-control-container",
     ".mg-gallery-cell",
     ".mo-gallery-cell",
+    ".live-stage",
   ].join(",");
   var HOLD_DURATION = 900;
   var states = new WeakMap();

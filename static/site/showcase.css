@@ -61,7 +61,7 @@
 
 .home-line-sidebar.is-open .line-sidebar-track,
 .home-line-sidebar:hover .line-sidebar-track,
-.home-line-sidebar:focus-within .line-sidebar-track {
+.home-line-sidebar:has(:focus-visible) .line-sidebar-track {
   opacity: 1;
   visibility: visible;
   transform: translateX(0) scale(calc(var(--lsb-scale) * var(--lsb-h-scale)));

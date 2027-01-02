@@ -4824,7 +4824,7 @@ class StartPageTests(unittest.TestCase):
 
     def test_start_page_assets_and_controls(self):
         page = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
-        self.assertIn("起始页", page)
+        self.assertIn("<title>Home</title>", page)
         self.assertIn("/static/start.css", page)
         self.assertIn("/static/start.js", page)
         self.assertIn('id="spQuery"', page)
@@ -4845,10 +4845,13 @@ class StartPageTests(unittest.TestCase):
             "https://www.baidu.com/s?wd=",
             "https://www.google.com/search?q=",
             "https://yandex.com/search/?text=",
+        ):
+            self.assertIn(marker, script)
+        for removed in (
             "https://www.sogou.com/web?query=",
             "https://www.so.com/s?q=",
         ):
-            self.assertIn(marker, script)
+            self.assertNotIn(removed, script)
         # 快捷入口地址只允许 http(s) / 站内绝对路径，防止 localStorage 被改成 javascript:
         self.assertIn("normalizeLink", script)
         self.assertIn("errorStartShortcutsV2", script)
@@ -5010,9 +5013,9 @@ class StartPageTests(unittest.TestCase):
     def test_start_page_compact_shortcut_grid_gaussian_menu_and_exit_animation(self):
         css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
         script = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
-        self.assertIn("grid-template-columns: repeat(5, var(--sc-tile));", css)
-        self.assertIn("--sc-tile: clamp(72px, 5.56vw, 96px);", css)
-        self.assertIn("--sc-gap: clamp(45px, 3.475vw, 60px);", css)
+        self.assertIn("grid-template-columns: repeat(7, var(--sc-tile));", css)
+        self.assertIn("--sc-tile: clamp(54px, 4.3vw, 66px);", css)
+        self.assertIn("--sc-gap-x: clamp(24px, 2.5vw, 42px);", css)
         self.assertIn("grid-auto-rows: calc(var(--sc-tile) + var(--sc-extra));", css)
         self.assertIn("--ls-suggest-bg: rgba(0, 0, 0, 0.08);", css)
         self.assertIn("--ls-suggest-bg: rgba(255, 255, 255, 0.08);", css)
@@ -5052,7 +5055,12 @@ class StartPageTests(unittest.TestCase):
         search = css[css.index('html[data-theme="light"] .ls-search {') :]
         search = search[: search.index("}")]
         self.assertIn("background: rgba(255, 255, 255, 0.22);", search)
-        focus = css[css.index('html[data-theme="light"] .ls-search:focus-within {') :]
+        focus = css[
+            css.index(
+                'html[data-theme="light"] .ls-search:focus-within,\n'
+                'html[data-theme="light"] body.is-searching .ls-search {'
+            ) :
+        ]
         focus = focus[: focus.index("}")]
         self.assertIn("background: rgba(255, 252, 242, 0.88);", focus)
         self.assertIn("color: rgba(255, 255, 255, 0.88);", css)
@@ -5353,8 +5361,9 @@ class StartPageTests(unittest.TestCase):
             "function readGuestShortcutPayload",
             "function historyStorageKey",
             "scopeForAccess",
-            "ADMIN_SHORTCUT_MIGRATION_KEY",
-            "已将本机快捷方式复制到管理员账号。",
+            "CLOUD_SYNC_KEY_PREFIX",
+            "function handleShortcutSyncClick",
+            "已清除本机同步的快捷方式（服务器备份已保留）。",
             "快捷方式保存失败，已恢复服务器上的数据。",
             "正在加载你的快捷方式，请稍候。",
             "historyStorageKey()",
@@ -5838,8 +5847,9 @@ class StartShortcutStorageTests(unittest.TestCase):
         )
 
     def test_shortcut_sanitizer_enforces_limits_and_safe_urls(self):
+        self.assertEqual(app.START_SHORTCUT_LIMIT, 16)
         custom = []
-        for index in range(10):
+        for index in range(app.START_SHORTCUT_LIMIT + 4):
             custom.append(
                 {
                     "id": f"custom-item-{index}",
@@ -6333,6 +6343,41 @@ class NotificationReliabilityAndMapPreviewTests(unittest.TestCase):
         self.assertIn("--toast-ink: var(--flat-ink, #1f2328);", atmo_css)
         self.assertIn("color: var(--flat-ink, #1f2328);", atmo_css)
         self.assertIn("--toast-ink: #ffffff;", atmo_css)
+
+    def test_homepage_gallery_tilt_sidebar_dismiss_and_start_enhancements(self):
+        site_html = (app.STATIC_DIR / "site" / "site.html").read_text(encoding="utf-8")
+        showcase_css = (app.STATIC_DIR / "site" / "showcase.css").read_text(encoding="utf-8")
+        site_js = (app.STATIC_DIR / "site" / "site.js").read_text(encoding="utf-8")
+        btn_js = (app.STATIC_DIR / "site" / "button-effects.js").read_text(encoding="utf-8")
+        start_html = (app.STATIC_DIR / "start.html").read_text(encoding="utf-8")
+        start_css = (app.STATIC_DIR / "start.css").read_text(encoding="utf-8")
+        start_js = (app.STATIC_DIR / "start.js").read_text(encoding="utf-8")
+
+        # 首页图库排除 .fx-press 覆盖，确保 3D 后仰过渡速度一致
+        self.assertIn('id="galleryEntry"', site_html)
+        self.assertIn("data-no-button-fx", site_html)
+        self.assertIn('".live-stage"', btn_js)
+
+        # 右侧导航栏点击后仅清除焦点：鼠标留在触发区时保持展开与波浪展开态，移出触发区才由 pointerleave 自动隐藏
+        self.assertIn(".home-line-sidebar:has(:focus-visible) .line-sidebar-track", showcase_css)
+        self.assertNotIn("is-dismissed", showcase_css)
+        self.assertNotIn("dismissSidebarImmediately", site_js)
+        self.assertIn("btn.blur()", site_js)
+        self.assertIn('sidebar.matches(":hover")', site_js)
+
+        # 起始页标题、4 引擎 Logo、悬停不显示按下才显示、主题蓝放大镜、7x3 网格与云同步按钮
+        self.assertIn("<title>Home</title>", start_html)
+        self.assertNotIn(".ls-search:hover .ls-icon", start_css)
+        self.assertIn("body.is-searching .ls-search .ls-icon", start_css)
+        self.assertIn("z-index: 16;", start_css)
+        self.assertIn("color: #0969da;", start_css)
+        self.assertIn("color: #58a6ff;", start_css)
+        self.assertIn("grid-template-columns: repeat(7, var(--sc-tile));", start_css)
+        self.assertIn("var CUSTOM_LIMIT = 16;", start_js)
+        self.assertIn('sync.id = "spShortcutSync";', start_js)
+        self.assertIn("function handleShortcutSyncClick()", start_js)
+        self.assertIn("closeEngineMenu(false, true);", start_js)
+        self.assertNotIn("Alt+", start_js)
 
 
 if __name__ == "__main__":

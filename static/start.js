@@ -1,13 +1,14 @@
 /*
- * 起始页：时钟、六引擎搜索、最近搜索、每日一句、玻璃 Dock、捷径卡片与壁纸偏好。
- * 版式对齐青柠起始页；登录账号的自定义捷径保存在服务器，游客、壁纸和搜索历史仅保存在本机。
- * 内置壁纸 URL 由 /api/start/wallpaper 从 Bing 每日图取回，本地壁纸保存在当前浏览器。
+ * 起始页：时钟、四引擎搜索、最近搜索、每日一句、玻璃 Dock、7×3 捷径卡片、云同步与壁纸偏好。
+ * 版式对齐青柠起始页；登录账号的新增/修改自动保存到服务器，换设备可点击全屏捷径「同步」拉取或再次点击清除本机；
+ * 游客、壁纸和搜索历史仅保存在本机。内置壁纸 URL 由 /api/start/wallpaper 从 Bing 每日图取回。
  */
 (function () {
   "use strict";
 
   var ENGINE_KEY = "errorStartEngine";
   var SHORTCUTS_KEY = "errorStartShortcutsV2";
+  var CLOUD_SYNC_KEY_PREFIX = "errorStartCloudSyncV1:";
   var HISTORY_KEY = "errorStartHistoryV1";
   var THEME_KEY = "errorStartTheme";
   var WALLPAPER_KEY = "errorStartWallpaper";
@@ -15,22 +16,43 @@
   var DAILY_WALLPAPER_KEY = "errorStartDailyWallpaper";
   var DAILY_WALLPAPER_PICK_KEY = "errorStartDailyWallpaperPick";
   var FOOTER_HIDDEN_KEY = "errorStartFooterHidden";
-  var ADMIN_SHORTCUT_MIGRATION_KEY = "errorStartAdminShortcutMigrationV1";
   var HISTORY_LIMIT = 8;
   var SUGGEST_LIMIT = 8;
-  var CUSTOM_LIMIT = 8;
+  var CUSTOM_LIMIT = 16;
   var DOCK_LIMIT = 24;
   var SHORTCUT_SORT_DELAY = 150;
   var FALLBACK_ICON = "tabler-world";
   var TABLER_ICON_PREFIX = "tabler-";
 
   var ENGINES = [
-    { id: "baidu", name: "百度", mark: "百", url: "https://www.baidu.com/s?wd=" },
-    { id: "bing", name: "必应", mark: "必", url: "https://www.bing.com/search?q=" },
-    { id: "google", name: "谷歌", mark: "G", url: "https://www.google.com/search?q=" },
-    { id: "yandex", name: "Yandex", mark: "Y", url: "https://yandex.com/search/?text=" },
-    { id: "sogou", name: "搜狗", mark: "搜", url: "https://www.sogou.com/web?query=" },
-    { id: "so", name: "360 搜索", mark: "3", url: "https://www.so.com/s?q=" }
+    {
+      id: "baidu",
+      name: "百度",
+      url: "https://www.baidu.com/s?wd=",
+      icon:
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><ellipse cx="6.2" cy="10.2" rx="2.05" ry="2.75" transform="rotate(-18 6.2 10.2)"/><ellipse cx="10.1" cy="6.6" rx="2.05" ry="2.8" transform="rotate(-7 10.1 6.6)"/><ellipse cx="14.5" cy="6.7" rx="2.05" ry="2.8" transform="rotate(8 14.5 6.7)"/><ellipse cx="18.1" cy="10.5" rx="2.05" ry="2.75" transform="rotate(18 18.1 10.5)"/><path d="M12.1 11.2c-3.15 0-5.85 2.45-6.05 5.3-.18 2.42 1.68 4.1 4.05 4.1 1.02 0 1.65-.32 2.15-.32s1.12.32 2.12.32c2.38 0 4.22-1.72 4.03-4.15-.22-2.82-3.12-5.25-6.3-5.25Z"/></svg>'
+    },
+    {
+      id: "bing",
+      name: "必应",
+      url: "https://www.bing.com/search?q=",
+      icon:
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M5.4 3.2 9.2 4.55v11.65l5.45-3.15-2.65-1.25-1.65-4.1 8.45 2.95v4.3L9.2 20.8 5.4 18.65V3.2Z"/></svg>'
+    },
+    {
+      id: "google",
+      name: "谷歌",
+      url: "https://www.google.com/search?q=",
+      icon:
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.24 10.28v3.62h5.12c-.22 1.18-.88 2.18-1.88 2.84l3.04 2.36c1.77-1.64 2.8-4.05 2.8-6.92 0-.66-.06-1.3-.18-1.9H12.24Z"/><path d="M12.24 21.5c2.56 0 4.72-.85 6.29-2.3l-3.04-2.36c-.85.57-1.93.92-3.25.92-2.5 0-4.62-1.69-5.38-3.96l-3.14 2.43C5.28 19.35 8.51 21.5 12.24 21.5Z"/><path d="M6.86 13.8a5.65 5.65 0 0 1 0-3.6L3.72 7.77a9.48 9.48 0 0 0 0 8.46l3.14-2.43Z"/><path d="M12.24 6.24c1.4 0 2.65.48 3.64 1.42l2.73-2.73C16.95 3.38 14.8 2.5 12.24 2.5 8.51 2.5 5.28 4.65 3.72 7.77l3.14 2.43c.76-2.27 2.88-3.96 5.38-3.96Z"/></svg>'
+    },
+    {
+      id: "yandex",
+      name: "Yandex",
+      url: "https://yandex.com/search/?text=",
+      icon:
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14.35 3.2h2.35l-4.25 10.05V20.8h-2.1v-7.55L6.1 3.2h2.4l3.1 7.75L14.35 3.2Z"/></svg>'
+    }
   ];
 
   var SHORTCUT_ICONS = {
@@ -48,7 +70,8 @@
     chat: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6.2A2.2 2.2 0 0 1 6.2 4h11.6A2.2 2.2 0 0 1 20 6.2v7.6a2.2 2.2 0 0 1-2.2 2.2H11l-4.8 3.4V16H6.2A2.2 2.2 0 0 1 4 13.8z" fill="#34d399"/><circle cx="8.2" cy="10" r="1.2" fill="#ecfdf5"/><circle cx="12" cy="10" r="1.2" fill="#ecfdf5"/><circle cx="15.8" cy="10" r="1.2" fill="#ecfdf5"/></svg>',
     play: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4.2" fill="#a78bfa"/><path d="m10 8.1 6 3.9-6 3.9z" fill="#fff"/></svg>',
     code: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 7.8-4.2 4.2L9 16.2M15 7.8l4.2 4.2L15 16.2M13.2 5.6l-2.4 12.8" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    plus: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+    plus: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    sync: '<svg class="ls-flat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 0 0-13.66-5.66L4 8.7M4 4v4.7h4.7M4 12a8 8 0 0 0 13.66 5.66L20 15.3M20 20v-4.7h-4.7" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   var ICON_LIBRARY = Array.isArray(window.ErrorStartIconLibrary)
     ? window.ErrorStartIconLibrary.filter(function (item) {
@@ -206,6 +229,8 @@
     shortcutOrder: [],
     identityScope: null,
     shortcutsReady: false,
+    cloudSynced: false,
+    cloudSyncBusy: false,
     history: [],
     suggestions: [],
     suggestTimer: null,
@@ -721,7 +746,7 @@
 
   function renderEngineMenu() {
     engineMenu.textContent = "";
-    ENGINES.forEach(function (engine, index) {
+    ENGINES.forEach(function (engine) {
       var option = document.createElement("button");
       option.type = "button";
       option.className = "ls-engine-option";
@@ -734,16 +759,14 @@
 
       var badge = document.createElement("span");
       badge.className = "ls-engine-badge";
-      badge.textContent = engine.mark;
+      badge.setAttribute("aria-hidden", "true");
+      badge.innerHTML = engine.icon;
 
       var name = document.createElement("span");
       name.className = "ls-engine-name";
       name.textContent = engine.name;
 
-      var key = document.createElement("kbd");
-      key.textContent = "Alt+" + (index + 1);
-
-      option.append(badge, name, key);
+      option.append(badge, name);
       engineMenu.append(option);
     });
   }
@@ -751,7 +774,8 @@
   function setEngine(id) {
     state.engine = engineById(id).id;
     var engine = engineById(state.engine);
-    engineName.textContent = engine.mark;
+    engineName.innerHTML = engine.icon;
+    engineBtn.setAttribute("aria-label", "搜索引擎：" + engine.name);
     engineBtn.title = engine.name + "（Tab 切换）";
     writeText(ENGINE_KEY, state.engine);
     renderEngineMenu();
@@ -787,7 +811,6 @@
   }
 
   function openEngineMenu(focusOption) {
-    hideHistory();
     showMenu(engineMenu, "menuTimer");
     engineBtn.setAttribute("aria-expanded", "true");
     setSearching(true);
@@ -799,14 +822,18 @@
     }
   }
 
-  function closeEngineMenu(focusButton) {
+  function closeEngineMenu(focusButton, keepSearching) {
     if (engineMenu.hidden) return;
     hideMenu(engineMenu, "menuTimer");
     engineBtn.setAttribute("aria-expanded", "false");
     if (focusButton) engineBtn.focus({ preventScroll: true });
+    if (keepSearching) {
+      setSearching(true);
+      return;
+    }
     window.setTimeout(function () {
       if (
-        document.activeElement !== input &&
+        !searchForm.contains(document.activeElement) &&
         historyMenu.hidden &&
         !isAnyPanelOpen()
       ) {
@@ -815,9 +842,14 @@
     }, 0);
   }
 
-  engineBtn.addEventListener("click", function () {
-    if (engineMenu.hidden) openEngineMenu(false);
-    else closeEngineMenu(false);
+  engineBtn.addEventListener("click", function (event) {
+    event.stopPropagation();
+    if (engineMenu.hidden) {
+      openEngineMenu(false);
+    } else {
+      closeEngineMenu(false, true);
+      input.focus({ preventScroll: true });
+    }
   });
 
   engineBtn.addEventListener("keydown", function (event) {
@@ -830,8 +862,10 @@
   engineMenu.addEventListener("click", function (event) {
     var option = event.target.closest(".ls-engine-option");
     if (!option) return;
+    event.stopPropagation();
     setEngine(option.getAttribute("data-engine"));
-    closeEngineMenu(false);
+    closeEngineMenu(false, true);
+    setSearching(true);
     input.focus({ preventScroll: true });
   });
 
@@ -987,9 +1021,26 @@
     }
   });
 
+  searchForm.addEventListener("pointerdown", function (event) {
+    if (event.button !== undefined && event.button !== 0) return;
+    var wasSearching = body.classList.contains("is-searching");
+    setSearching(true);
+    if (
+      !engineMenu.hidden &&
+      !engineMenu.contains(event.target) &&
+      !engineBtn.contains(event.target)
+    ) {
+      closeEngineMenu(false, true);
+    }
+    if (!wasSearching && event.target !== input) {
+      input.focus({ preventScroll: true });
+    }
+  });
+
   searchForm.addEventListener("click", function (event) {
     if (event.target.closest("button")) return;
     if (event.target === input) return;
+    setSearching(true);
     input.focus({ preventScroll: true });
   });
 
@@ -1117,13 +1168,13 @@
   }
 
   function showHistory() {
-    if (!state.history.length || !engineMenu.hidden) return;
+    if (!state.history.length) return;
     renderHistory();
     showMenu(historyMenu, "historyTimer");
   }
 
   function showSuggestions() {
-    if (!state.suggestions.length || !engineMenu.hidden || !input.value.trim()) return;
+    if (!state.suggestions.length || !input.value.trim()) return;
     renderSuggestions();
     showMenu(historyMenu, "historyTimer");
   }
@@ -1964,6 +2015,14 @@
       });
   }
 
+  function cloudSyncStorageKey() {
+    return CLOUD_SYNC_KEY_PREFIX + (state.identityScope || "guest");
+  }
+
+  function isCloudSyncOptedIn() {
+    return isServerShortcutScope() && readText(cloudSyncStorageKey()) === "1";
+  }
+
   function saveShortcutState() {
     if (!state.shortcutsReady) return Promise.resolve(false);
     var payload = snapshotShortcutPayload();
@@ -1973,6 +2032,8 @@
     }
     var scope = state.identityScope;
     var revision = ++shortcutSaveRevision;
+    state.cloudSynced = true;
+    writeText(cloudSyncStorageKey(), "1");
     shortcutSaveChain = shortcutSaveChain
       .catch(function () {})
       .then(function () {
@@ -2001,7 +2062,6 @@
     options = options || {};
     var scope = state.identityScope;
     if (!isServerShortcutScope()) return Promise.resolve(false);
-    var migrated = false;
     return fetch("/api/start/shortcuts", {
       headers: { Accept: "application/json" },
       credentials: "same-origin",
@@ -2014,54 +2074,65 @@
       .then(function (data) {
         if (scope !== state.identityScope) return null;
         if (!data || !data.ok) throw new Error("shortcuts");
-        var payload = copyShortcutPayload(data);
-        if (!(access.owner || access.admin)) return payload;
-        if (readText(ADMIN_SHORTCUT_MIGRATION_KEY) === "1") return payload;
-        if (payload.custom.length > 0) {
-          writeText(ADMIN_SHORTCUT_MIGRATION_KEY, "1");
-          return payload;
-        }
-        var guestPayload = readGuestShortcutPayload();
-        if (!guestPayload.custom.length) return payload;
-        return postServerShortcuts(guestPayload)
-          .then(function (saved) {
-            if (scope !== state.identityScope) return null;
-            writeText(ADMIN_SHORTCUT_MIGRATION_KEY, "1");
-            migrated = true;
-            return saved;
-          })
-          .catch(function () {
-            return payload;
-          });
+        return copyShortcutPayload(data);
       })
       .then(function (payload) {
         if (!payload || scope !== state.identityScope) return false;
         applyShortcutPayload(payload);
         state.shortcutsReady = true;
+        state.cloudSynced = true;
+        writeText(cloudSyncStorageKey(), "1");
         document.documentElement.setAttribute("data-shortcuts-ready", "1");
         renderDock();
         renderShortcutBoard();
         if (options.retryFavicons !== false) retryMissingFavicons();
-        if (migrated && !options.silent) {
-          showToast("已将本机快捷方式复制到管理员账号。");
+        if (options.announce) {
+          if (payload.custom.length > 0) {
+            showToast("已从服务器同步 " + payload.custom.length + " 个快捷方式。");
+          } else {
+            showToast("已开启云同步，当前账号在服务器暂无自定义快捷方式。");
+          }
         }
         return true;
       })
       .catch(function () {
         if (scope !== state.identityScope) return false;
         if (!options.silent) {
-          document.documentElement.setAttribute("data-shortcuts-ready", "0");
-        }
-        if (!options.silent) {
-          showToast("无法加载账号快捷方式，请刷新重试。");
+          showToast("无法加载服务器快捷方式，请稍后重试。");
         }
         return false;
       });
   }
 
+  function handleShortcutSyncClick() {
+    if (!isServerShortcutScope()) {
+      showToast("请先登录 Error酱 账号后再同步快捷方式。");
+      return;
+    }
+    if (state.cloudSyncBusy) return;
+    if (state.cloudSynced) {
+      closeShortcutForm();
+      state.cloudSynced = false;
+      writeText(cloudSyncStorageKey(), "0");
+      applyShortcutPayload({ order: [], custom: [] });
+      renderDock();
+      renderShortcutBoard();
+      showToast("已清除本机同步的快捷方式（服务器备份已保留）。");
+      return;
+    }
+    state.cloudSyncBusy = true;
+    renderShortcutBoard();
+    loadServerShortcutState({ announce: true }).then(function () {
+      state.cloudSyncBusy = false;
+      renderShortcutBoard();
+    });
+  }
+
   function loadIdentityData() {
     if (!state.identityScope) return;
     state.shortcutsReady = false;
+    state.cloudSynced = false;
+    state.cloudSyncBusy = false;
     document.documentElement.setAttribute("data-shortcuts-ready", "0");
     state.customShortcuts = [];
     state.shortcutOrder = [];
@@ -2070,7 +2141,15 @@
     renderShortcutBoard();
     loadHistoryForIdentity();
     if (isServerShortcutScope()) {
-      loadServerShortcutState();
+      if (isCloudSyncOptedIn()) {
+        loadServerShortcutState();
+      } else {
+        applyShortcutPayload({ order: [], custom: [] });
+        state.shortcutsReady = true;
+        document.documentElement.setAttribute("data-shortcuts-ready", "1");
+        renderDock();
+        renderShortcutBoard();
+      }
       return;
     }
     applyShortcutPayload(readGuestShortcutPayload());
@@ -2518,6 +2597,37 @@
       }
       shortcutGrid.append(entry);
     });
+
+    var sync = document.createElement("button");
+    sync.type = "button";
+    sync.id = "spShortcutSync";
+    sync.className =
+      "ls-shortcut-card ls-shortcut-sync" +
+      (state.cloudSynced ? " is-synced" : "") +
+      (state.cloudSyncBusy ? " is-busy" : "");
+    sync.disabled = Boolean(state.cloudSyncBusy);
+    sync.setAttribute("aria-pressed", state.cloudSynced ? "true" : "false");
+    sync.setAttribute(
+      "aria-label",
+      state.cloudSynced ? "已同步，点击清除本机已同步快捷方式" : "同步服务器快捷方式"
+    );
+    sync.title = state.cloudSynced
+      ? "已开启云同步（再次点击清除本机已同步快捷方式）"
+      : "从 Error酱 服务器同步快捷方式";
+    var syncIcon = document.createElement("span");
+    syncIcon.className = "ls-shortcut-icon";
+    syncIcon.setAttribute("aria-hidden", "true");
+    syncIcon.innerHTML = SHORTCUT_ICONS.sync;
+    var syncName = document.createElement("span");
+    syncName.className = "ls-shortcut-name";
+    syncName.textContent = state.cloudSyncBusy
+      ? "同步中"
+      : state.cloudSynced
+      ? "已同步"
+      : "同步";
+    sync.append(syncIcon, syncName);
+    sync.addEventListener("click", handleShortcutSyncClick);
+    shortcutGrid.append(sync);
 
     var add = document.createElement("button");
     add.type = "button";
@@ -3015,11 +3125,14 @@
       }
     }
 
-    if (event.altKey && !event.ctrlKey && !event.metaKey && /^[1-6]$/.test(event.key)) {
-      event.preventDefault();
-      setEngine(ENGINES[Number(event.key) - 1].id);
-      setSearching(true);
-      input.focus({ preventScroll: true });
+    if (event.altKey && !event.ctrlKey && !event.metaKey && /^[1-4]$/.test(event.key)) {
+      var engineIndex = Number(event.key) - 1;
+      if (ENGINES[engineIndex]) {
+        event.preventDefault();
+        setEngine(ENGINES[engineIndex].id);
+        setSearching(true);
+        input.focus({ preventScroll: true });
+      }
     }
   });
 

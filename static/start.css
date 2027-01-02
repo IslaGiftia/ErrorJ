@@ -255,7 +255,8 @@ body.is-panel-open .ls-stage {
   background: color-mix(in srgb, var(--ls-glass) 88%, rgba(255, 255, 255, 0.08));
 }
 
-.ls-search:focus-within {
+.ls-search:focus-within,
+body.is-searching .ls-search {
   border-color: rgba(255, 255, 255, 0.18);
   background: var(--ls-search-focus-bg);
   box-shadow:
@@ -294,7 +295,8 @@ body.is-panel-open .ls-stage {
   mask-composite: exclude;
 }
 
-.ls-search:focus-within::before {
+.ls-search:focus-within::before,
+body.is-searching .ls-search::before {
   opacity: 0.75;
   animation: ls-border-spin 4.8s linear infinite;
 }
@@ -367,15 +369,18 @@ body.is-searching .ls-input::placeholder {
   line-height: 1;
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
   transition:
-    opacity 0.25s var(--ls-ease),
+    opacity 0.22s var(--ls-ease),
     background 0.2s var(--ls-ease),
+    color 0.2s var(--ls-ease),
     transform 0.32s var(--ls-spring);
 }
 
-.ls-search:hover .ls-icon,
-.ls-search:focus-within .ls-icon {
+/* 鼠标仅悬停搜索框时不显示左右引擎 Logo 与放大镜，仅在鼠标按下 / 进入搜索态时同步显示 */
+body.is-searching .ls-search .ls-icon {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .ls-icon:hover {
@@ -388,16 +393,27 @@ body.is-searching .ls-input::placeholder {
   transition-duration: 0.08s;
 }
 
-.ls-engine-mark {
+.ls-engine-logo {
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: 700;
+}
+
+.ls-engine-logo svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.ls-submit {
+  color: #58a6ff;
+}
+
+.ls-submit:hover {
+  background: rgba(88, 166, 255, 0.14);
+  color: #79c0ff;
 }
 
 .ls-submit svg {
@@ -428,22 +444,32 @@ body.is-searching .ls-input::placeholder {
   opacity: 1;
 }
 
+.ls-engine-menu {
+  z-index: 16;
+  width: 212px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(28, 31, 38, 0.92);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
 .ls-engine-option {
   display: flex;
   width: 100%;
-  height: 40px;
+  height: 38px;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 11px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   background: transparent;
   color: var(--ls-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s var(--ls-ease);
+  transition: background 0.16s var(--ls-ease), color 0.16s var(--ls-ease);
 }
 
 .ls-engine-option:hover,
@@ -452,21 +478,31 @@ body.is-searching .ls-input::placeholder {
 }
 
 .ls-engine-option[aria-selected="true"] {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(88, 166, 255, 0.14);
+  color: #79c0ff;
 }
 
 .ls-engine-badge {
   display: inline-flex;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--ls-line-strong);
-  border-radius: 7px;
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 11px;
-  font-weight: 700;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ls-engine-badge svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.ls-engine-option[aria-selected="true"] .ls-engine-badge {
+  color: #79c0ff;
 }
 
 .ls-engine-name {
@@ -1417,10 +1453,6 @@ body.is-searching .ls-footer {
     font-size: 16px;
   }
 
-  .ls-icon {
-    opacity: 0.9;
-  }
-
   .ls-quote {
     bottom: 180px;
     width: calc(100vw - 32px);
@@ -1631,7 +1663,8 @@ html[data-theme="light"] .ls-search:hover {
   background: rgba(255, 255, 255, 0.3);
 }
 
-html[data-theme="light"] .ls-search:focus-within {
+html[data-theme="light"] .ls-search:focus-within,
+html[data-theme="light"] body.is-searching .ls-search {
   border-color: rgba(255, 255, 255, 0.88);
   background: rgba(255, 252, 242, 0.88);
   box-shadow:
@@ -1644,8 +1677,8 @@ html[data-theme="light"] .ls-search::before {
   background: conic-gradient(
     from var(--ls-angle),
     transparent 0deg 210deg,
-    rgba(85, 70, 196, 0.55) 250deg,
-    rgba(85, 70, 196, 0.3) 278deg,
+    rgba(9, 105, 218, 0.55) 250deg,
+    rgba(9, 105, 218, 0.3) 278deg,
     transparent 310deg
   );
 }
@@ -1660,39 +1693,53 @@ html[data-theme="light"] .ls-input::placeholder {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.14);
 }
 
-html[data-theme="light"] .ls-search:focus-within .ls-input {
+html[data-theme="light"] .ls-search:focus-within .ls-input,
+html[data-theme="light"] body.is-searching .ls-search .ls-input {
   color: #1b1d22;
   caret-color: #1b1d22;
 }
 
-html[data-theme="light"] .ls-search:focus-within .ls-input::placeholder {
+html[data-theme="light"] .ls-search:focus-within .ls-input::placeholder,
+html[data-theme="light"] body.is-searching .ls-search .ls-input::placeholder {
   color: rgba(27, 29, 34, 0.66);
   text-shadow: none;
 }
 
-html[data-theme="light"] .ls-icon {
-  color: rgba(27, 29, 34, 0.68);
+html[data-theme="light"] .ls-icon,
+html[data-theme="light"] .ls-search:focus-within .ls-icon,
+html[data-theme="light"] body.is-searching .ls-search .ls-icon {
+  color: #6b7280;
 }
 
-html[data-theme="light"] .ls-search:focus-within .ls-icon {
-  color: rgba(27, 29, 34, 0.68);
+html[data-theme="light"] .ls-icon:hover,
+html[data-theme="light"] .ls-search:focus-within .ls-icon:hover,
+html[data-theme="light"] body.is-searching .ls-search .ls-icon:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #374151;
 }
 
-html[data-theme="light"] .ls-icon:hover {
-  background: rgba(0, 0, 0, 0.07);
+html[data-theme="light"] .ls-submit,
+html[data-theme="light"] .ls-search:focus-within .ls-submit,
+html[data-theme="light"] body.is-searching .ls-search .ls-submit {
+  color: #0969da;
 }
 
-html[data-theme="light"] .ls-search:focus-within .ls-icon:hover {
-  background: rgba(0, 0, 0, 0.07);
-}
-
-html[data-theme="light"] .ls-engine-mark {
-  border-color: rgba(27, 29, 34, 0.22);
+html[data-theme="light"] .ls-submit:hover,
+html[data-theme="light"] .ls-search:focus-within .ls-submit:hover,
+html[data-theme="light"] body.is-searching .ls-search .ls-submit:hover {
+  background: rgba(9, 105, 218, 0.1);
+  color: #0550ae;
 }
 
 html[data-theme="light"] .ls-menu {
   border-color: rgba(255, 255, 255, 0.22);
   box-shadow: none;
+}
+
+html[data-theme="light"] .ls-engine-menu {
+  border-color: rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
 }
 
 html[data-theme="light"] .ls-history {
@@ -1725,19 +1772,26 @@ html[data-theme="light"] .ls-history .ls-history-item svg {
   opacity: 0.62;
 }
 
+html[data-theme="light"] .ls-engine-option {
+  color: #1f2328;
+}
+
 html[data-theme="light"] .ls-engine-option:hover,
 html[data-theme="light"] .ls-engine-option:focus-visible {
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(15, 23, 42, 0.05);
 }
 
 html[data-theme="light"] .ls-engine-option[aria-selected="true"] {
-  background: rgba(85, 70, 196, 0.08);
-  color: #5546c4;
+  background: rgba(9, 105, 218, 0.08);
+  color: #0969da;
 }
 
 html[data-theme="light"] .ls-engine-badge {
-  border-color: rgba(27, 29, 34, 0.18);
-  color: #1b1d22;
+  color: #6b7280;
+}
+
+html[data-theme="light"] .ls-engine-option[aria-selected="true"] .ls-engine-badge {
+  color: #0969da;
 }
 
 html[data-theme="light"] .ls-menu-clear:hover {
@@ -3141,7 +3195,7 @@ html[data-theme="light"] .ls-wallpaper-panel .ls-wallpaper-feature-actions butto
 /* ---------- 展开式捷径网格（主页面内） ---------- */
 
 .ls-shortcut-board {
-  width: min(840px, calc(100vw - 40px));
+  width: min(860px, calc(100vw - 48px));
   margin-top: 10px;
   opacity: 0;
   transition: opacity 0.08s linear;
@@ -3166,17 +3220,18 @@ body.is-shortcuts-open .ls-quote {
 }
 
 .ls-shortcut-grid {
-  --sc-tile: clamp(72px, 5.56vw, 96px);
-  --sc-gap: clamp(45px, 3.475vw, 60px);
-  --sc-extra: 27.5px;
+  --sc-tile: clamp(54px, 4.3vw, 66px);
+  --sc-gap-x: clamp(24px, 2.5vw, 42px);
+  --sc-gap-y: clamp(18px, 2vh, 26px);
+  --sc-extra: 24px;
   display: grid;
-  grid-template-columns: repeat(5, var(--sc-tile));
+  grid-template-columns: repeat(7, var(--sc-tile));
   grid-auto-rows: calc(var(--sc-tile) + var(--sc-extra));
   justify-content: center;
   align-content: start;
-  column-gap: var(--sc-gap);
-  row-gap: calc(var(--sc-gap) - var(--sc-extra));
-  min-height: calc(3 * var(--sc-tile) + 2 * var(--sc-gap) + var(--sc-extra));
+  column-gap: var(--sc-gap-x);
+  row-gap: var(--sc-gap-y);
+  min-height: calc(3 * (var(--sc-tile) + var(--sc-extra)) + 2 * var(--sc-gap-y));
   padding: 0;
 }
 
@@ -3186,7 +3241,7 @@ body.is-shortcuts-open .ls-quote {
 
 .ls-shortcut-card {
   width: 100%;
-  gap: 10px;
+  gap: 8px;
   color: var(--ls-text);
 }
 
@@ -3194,7 +3249,7 @@ body.is-shortcuts-open .ls-quote {
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid var(--ls-line);
-  border-radius: 18px;
+  border-radius: 15px;
   background: var(--ls-tile);
   color: var(--ls-text);
   box-shadow: none;
@@ -3204,21 +3259,21 @@ body.is-shortcuts-open .ls-quote {
 .ls-shortcut-card:focus-visible .ls-shortcut-icon {
   border-color: var(--ls-line-strong);
   background: var(--ls-tile-hover);
-  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.22);
-  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.22);
+  transform: translateY(-4px) scale(1.02);
 }
 
 .ls-shortcut-name {
   color: var(--ls-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .ls-shortcut-icon .ls-flat-icon {
-  width: 49%;
-  height: 49%;
+  width: 48%;
+  height: 48%;
 }
 
 .ls-tile-emoji {
@@ -3279,8 +3334,48 @@ html[data-theme="light"] .ls-flat-github {
 .ls-shortcut-add:focus-visible .ls-shortcut-icon {
   border-color: var(--ls-text);
   background: var(--ls-tile-hover);
-  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.22);
-  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.22);
+  transform: translateY(-4px) scale(1.02);
+}
+
+/* 全屏捷径云同步卡片（仅全屏展开态显示，不进入底部 Dock） */
+.ls-shortcut-sync {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ls-shortcut-sync .ls-shortcut-icon {
+  color: var(--ls-text);
+  border: 1px solid var(--ls-line);
+  background: var(--ls-tile);
+}
+
+.ls-shortcut-sync .ls-flat-icon {
+  width: 42%;
+  height: 42%;
+}
+
+.ls-shortcut-sync.is-synced .ls-shortcut-icon {
+  border-color: rgba(88, 166, 255, 0.72);
+  background: rgba(31, 111, 235, 0.22);
+  color: #79c0ff;
+}
+
+html[data-theme="light"] .ls-shortcut-sync.is-synced .ls-shortcut-icon {
+  border-color: rgba(9, 105, 218, 0.56);
+  background: rgba(9, 105, 218, 0.16);
+  color: #0969da;
+}
+
+.ls-shortcut-sync.is-busy {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 #spAllShortcuts[aria-expanded="true"] {

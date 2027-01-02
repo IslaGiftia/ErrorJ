@@ -1395,12 +1395,19 @@
       closeSidebarDelayed();
     });
 
-    sidebar.addEventListener("focusin", function () {
+    sidebar.addEventListener("focusin", function (event) {
+      var target = event.target;
+      if (target && typeof target.matches === "function" && !target.matches(":focus-visible")) {
+        return;
+      }
       window.clearTimeout(leaveTimer);
       sidebar.classList.add("is-open");
     });
 
     sidebar.addEventListener("focusout", function (event) {
+      if (hovering || (typeof sidebar.matches === "function" && sidebar.matches(":hover"))) {
+        return;
+      }
       if (!sidebar.contains(event.relatedTarget)) {
         closeSidebarDelayed();
       }
@@ -1425,6 +1432,8 @@
           manualDuoChoice = "";
         }
         setActiveTarget(target);
+        // 仅清除点击焦点，不强制收起：鼠标仍在触发区时保持展开，移出触发区后由 pointerleave 自动隐藏
+        if (typeof btn.blur === "function") btn.blur();
         scrollToHomepageTarget(target);
       });
     });
