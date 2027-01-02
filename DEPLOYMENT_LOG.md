@@ -9503,3 +9503,56 @@ seed：SHA256 = f753d9b2bac7daeb2dc028d851aecf45490dfeac825f9fcbd4183b85eee4ba59
             本地浏览器实测桌面日/夜（1280×800，368px 对齐零误差、标签零截断）与移动端（375×812，351px 对齐零溢出）通过
 回滚      -> /data/errorjiang-backup/20270102-a3daad6
 ```
+
+## 196. 2027-01-02 16:07 首页移动端对齐与流畅度优化、AI 图库展区、右侧导航、浅色 Toast 修复及通知加固
+
+来源：发布首页移动端 20:9 屏居中对齐与轻量渲染优化、浅色模式全站磨砂 Toast 气泡文字对比度修复，以及本地已完成的首页桌面端右侧 Line Sidebar、AI 图库 GridMotion 展区、品牌 ErrorJ 与财务权限显隐、地图底图坐标切换保持中心、通知上游业务码校验与重试及鲸鲸转发开关等改动，并同步更新网站开发日志。
+
+完成内容：
+
+- 首页移动端对齐与轻量渲染优化（`static/site/site.html`、`static/site/site.css`、`static/site/showcase.css`、`static/site/site.js`）：
+  - 对首页容器、`.home-showcase` 与 `.showcase-section` 补充 `overflow-x: clip`，消除足迹展区 `118vw` 艺术底纹在移动端造成的右侧横向溢出与整页偏左错位；移动端首屏、展演区与页脚统一按与顶栏一致的左右 `12px` 边距对齐。
+  - 按 iQOO 12 Pro 与三星 S20（20:9 屏，常见逻辑宽 360~412px）优化主标题字号（`clamp(23px, 7.2vw, 31px)`）避免孤字换行，收紧首屏纵向节奏使四枚入口卡片在一屏内垂直居中，并补充触控手机横屏双列布局。
+  - 移动端轻量模式保留全屏雨幕、毛玻璃、大气光晕壁纸与展演区滚动位移渐显，同时将足迹、私人云音乐、起始页、下载与知识库展演区切换为日/夜自适应静态 WebP 预览图（0 个移动端 `iframe`、关闭自动编排与轮播），AI 图库改为静态倾斜图墙（关闭 60fps `requestAnimationFrame` 巡航），JS 侧跳过右侧导航栏与 3D 滚动后仰初始化，并关闭向下箭头流光、待办脉冲与页脚返回顶部发光/扫光循环动效；桌面端体验保持不变。
+- 首页桌面端扩展与浅色 Toast 修复（`static/site/site.html`、`static/site/showcase.css`、`static/site/site.js`、`static/site/showcase/gallery/gallery-01..10.webp`、`static/site/atmosphere.css`）：
+  - 桌面端新增右侧悬停呼出式 Line Sidebar 快捷定位条并隐藏首页原生垂直滚动条；在私人云音乐与起始页之间新增「AI 灵感与视觉图库」1:1 GridMotion 倾斜多行视差墙占位入口与 10 张 WebP 素材；顶栏品牌更新为 `ErrorJ`，财务入口恢复按 `aa:view` 权限显隐。
+  - 修复 `atmosphere.css` 在浅色模式下为全站磨砂 Toast 气泡设置白磨砂底却沿用 `--toast-ink: #ffffff` 导致的白底白字不可读问题，浅色模式切回 `var(--flat-ink, #1f2328)`、深色模式保持 `#ffffff`。
+- 地图底图与通知/鲸鲸转发加固（`static/map.js`、`app.py`、`errorjiang_agent/service.py`、`static/workbench.js`、`tests/test_security.py`、`tests/test_errorjiang_agent.py`）：
+  - 首页足迹浅色预览改用高德底图，并在切换 GCJ-02 与 WGS-84 坐标系底图时保持中心点坐标不漂移。
+  - Webhook 推送新增各渠道 JSON 业务返回码校验与 429/5xx/网络故障指数退避重试，清理历史下线事件键，管理员自发留言不再重复推送；新增「同步转发给鲸鲸（OneBot）」独立开关与真实送达/跳过/失败回执记录，并补齐自动化测试。
+
+部署步骤：
+
+```text
+提交：d56358e  feat: optimize mobile homepage, add gallery & sidebar, fix light toast & notifications
+seed：SHA256 = ea5b128ea00574fa5b7cd2d5fa1e82e293ae85dea73c36642273a7dfdde169ae
+备份：/data/errorjiang-backup/20270102-d56358e
+      （发布前 inventory.db 与 changelog-seed.json）
+流程：stop errorjiang -> 备份
+      -> 服务器直连 github.com 执行 git pull --ff-only 同步至 d56358e
+      -> chmod -R a+rX static apps/player -> py_compile app.py errorjiang_agent/service.py
+      -> 安装更新后的 changelog-seed.json（SHA256 与本机一致）-> runuser -u errorjiang 导入 2027-01-02（新增 1 条，跳过 2 条）
+      -> start errorjiang -> restart errorjiang-agent
+本次没有表结构变更，未执行 init_db()。
+```
+
+最终验证：
+
+```text
+服务      -> errorjiang / errorjiang-agent / nginx 均为 active
+健康      -> 127.0.0.1:8000/api/health 与 https://zhexiyan.cc/api/health 均返回 200 {"ok": true}
+版本      -> 本地、origin/main 与服务器 HEAD 均同步至 d56358e（本文档提交另记）
+更新日志  -> 2027-01-02 16:05:00（id 870），kind=log，769 字
+            标题「首页移动端对齐与流畅度优化、AI 图库展区、右侧导航及通知加固」（保留同日 id 868、869）；
+            线上 /api/moments?kind=log 首位命中
+线上页面  -> https://zhexiyan.cc/ 返回 200，命中 ErrorJ、#homeLineSidebar、#showcase-gallery、aa:view 及静态 WebP 预览图；
+            未登录访问 /map、/player/、/workbench 均返回 302 跳转 /login?next=...
+静态资源  -> site.html / site.css / showcase.css / site.js / atmosphere.css / map.js / workbench.js（7/7）
+            及 gallery-01..10.webp（10/10）线上全部返回 200，SHA256 与本地逐一匹配
+日志      -> journalctl -u errorjiang 无异常报错
+测试      -> node --check（3 份 JS）、py_compile（2 份 PY）、git diff --check、
+            tests/test_security.py + tests/test_player.py + tests/test_errorjiang_agent.py（567/567）全部通过；
+            本地无头 Chrome 实测 S20（360×670）、iQOO 12 Pro（384×740 / 412×780）、横屏（800×360）、桌面（1440×900）
+            及浅/深色 Toast 气泡对比度全部通过
+回滚      -> /data/errorjiang-backup/20270102-d56358e
+```
